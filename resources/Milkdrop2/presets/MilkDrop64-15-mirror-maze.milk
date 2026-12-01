@@ -1,0 +1,22 @@
+[preset00]
+fDecay=0.97
+fGammaAdj=1.8
+nWaveMode=4
+fWaveAlpha=0.9
+fWaveScale=1.6
+bWaveThick=1
+fVideoEchoZoom=1.0
+fVideoEchoAlpha=0.5
+nVideoEchoOrientation=1
+zoom=0.985
+warp=0.4
+wave_x=0.5
+wave_y=0.5
+per_frame_1=cx = 0.5 + 0.15*sin(time*0.31);
+per_frame_2=cy = 0.5 + 0.15*cos(time*0.27);
+per_frame_3=rot = 0.04*sin(time*0.13);
+per_frame_4=wave_r = 0.4 + 0.6*above(treb,1.2);
+per_frame_5=wave_g = 0.5 + 0.5*sin(time*0.4);
+per_frame_6=wave_b = 1;
+per_frame_7=wave_y = 0.5 + 0.25*sin(time*0.6);
+per_frame_8=echo_orient = 1 + int(time*0.05)%2;

@@ -1,0 +1,20 @@
+[preset00]
+fDecay=0.92
+fGammaAdj=1.6
+nWaveMode=0
+fWaveAlpha=0.0
+fZoomExponent=1.6
+zoom=1.12
+warp=0.0
+wave_x=0.5
+wave_y=0.5
+per_frame_1=zoom = 1.06 + 0.08*bass_att;
+per_frame_2=rot = 0.01*sin(time*0.1);
+wavecode_0_enabled=1
+wavecode_0_samples=100
+wavecode_0_bUseDots=1
+wavecode_0_bDrawThick=1
+wavecode_0_a=1
+wave_0_per_point1=x = 0.5 + (int(rand(1000))/1000 - 0.5)*0.5;
+wave_0_per_point2=y = 0.5 + (int(rand(1000))/1000 - 0.5)*0.5;
+wave_0_per_point3=r = 0.7 + 0.3*int(rand(2)); g = 0.8; b = 1; a = above(int(rand(10)), 6);

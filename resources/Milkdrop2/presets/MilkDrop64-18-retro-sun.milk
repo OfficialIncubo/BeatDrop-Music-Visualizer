@@ -1,0 +1,41 @@
+[preset00]
+fDecay=0.9
+fGammaAdj=1.4
+nWaveMode=6
+fWaveAlpha=0.8
+fWaveScale=0.7
+bWaveThick=1
+zoom=1.0
+dy=0.0
+warp=0.0
+wave_y=0.3
+wave_r=1
+wave_g=0.2
+wave_b=0.8
+per_frame_1=wave_y = 0.32 + 0.02*sin(time);
+per_pixel_1=dy = above(y, 0.66)*(-0.012)*(y - 0.6);
+per_pixel_2=zoom = 1 + above(y,0.66)*0.01;
+shapecode_0_enabled=1
+shapecode_0_sides=40
+shapecode_0_x=0.5
+shapecode_0_y=0.62
+shapecode_0_rad=0.2
+shapecode_0_r=1
+shapecode_0_g=0.9
+shapecode_0_b=0.2
+shapecode_0_a=0.9
+shapecode_0_r2=1
+shapecode_0_g2=0.1
+shapecode_0_b2=0.5
+shapecode_0_a2=0.9
+shapecode_0_border_a=0
+shape_0_per_frame1=rad = 0.19 + 0.02*bass;
+wavecode_0_enabled=1
+wavecode_0_samples=40
+wavecode_0_bDrawThick=0
+wavecode_0_a=0.8
+wave_0_per_point1=n = int(sample*39);
+wave_0_per_point2=x = (n % 2)*1.0; x = if(equal(int(n/2)%2,0), x, 1-x);
+wave_0_per_point3=row = int(n/2);
+wave_0_per_point4=y = 0.33 - 0.33*pow(row/20, 1.6) - 0.02*(time*0.5 - int(time*0.5));
+wave_0_per_point5=r = 1; g = 0.1; b = 0.9; a = 0.7;

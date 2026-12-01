@@ -1,0 +1,36 @@
+[preset00]
+fDecay=0.95
+fGammaAdj=1.6
+nWaveMode=0
+fWaveAlpha=0.0
+fZoomExponent=1.3
+zoom=1.06
+warp=0.0
+wave_x=0.5
+wave_y=0.5
+per_frame_1=zoom = 1.04 + 0.05*bass_att;
+per_frame_2=rot = 0.02*sin(time*0.2);
+shapecode_0_enabled=1
+shapecode_0_sides=5
+shapecode_0_additive=1
+shapecode_0_thickOutline=1
+shapecode_0_rad=0.08
+shapecode_0_a=0.9
+shapecode_0_a2=0.2
+shapecode_0_border_a=0.8
+shape_0_per_frame1=ang = time*1.5;
+shape_0_per_frame2=rad = 0.04 + 0.06*bass;
+shape_0_per_frame3=r = 1; g = 0.6 + 0.4*sin(time*2); b = 0.2;
+shape_0_per_frame4=r2 = 1; g2 = 0.2; b2 = 0.6 + 0.4*sin(time);
+shape_0_per_frame5=sides = 5 + int(time*0.2) % 4;
+shapecode_1_enabled=1
+shapecode_1_sides=3
+shapecode_1_rad=0.02
+shapecode_1_num_inst=6
+shapecode_1_a=0.9
+shapecode_1_a2=0.9
+shapecode_1_border_a=0
+shape_1_per_frame1=ang2 = instance/6*6.2832 + time*0.6;
+shape_1_per_frame2=x = 0.5 + 0.22*cos(ang2)*0.75; y = 0.5 + 0.22*sin(ang2);
+shape_1_per_frame3=r = 0.5 + 0.5*sin(instance + time); g = 0.8; b = 1; r2 = r; g2 = g; b2 = b;
+shape_1_per_frame4=ang = time*3;

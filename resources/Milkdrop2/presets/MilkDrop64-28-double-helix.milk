@@ -1,0 +1,35 @@
+[preset00]
+fDecay=0.9
+fGammaAdj=1.7
+nWaveMode=0
+fWaveAlpha=0.0
+zoom=1.01
+rot=0.0
+warp=0.2
+wave_x=0.5
+wave_y=0.5
+fVideoEchoZoom=1.0
+fVideoEchoAlpha=0.0
+per_frame_1=q1 = time*1.4; q2 = 0.16 + 0.05*bass;
+wavecode_0_enabled=1
+wavecode_0_samples=120
+wavecode_0_bUseDots=1
+wavecode_0_bDrawThick=1
+wavecode_0_a=1
+wave_0_per_point1=p = sample*15 + q1;
+wave_0_per_point2=x = 0.5 + q2*sin(p)*0.75; y = 0.05 + sample*0.9;
+wave_0_per_point3=z = 0.5 + 0.5*cos(p); r = 0.2 + 0.8*z; g = 0.5*z; b = 1;
+wavecode_1_enabled=1
+wavecode_1_samples=120
+wavecode_1_bUseDots=1
+wavecode_1_bDrawThick=1
+wavecode_1_a=1
+wave_1_per_point1=p = sample*15 + q1 + $pi;
+wave_1_per_point2=x = 0.5 + q2*sin(p)*0.75; y = 0.05 + sample*0.9;
+wave_1_per_point3=z = 0.5 + 0.5*cos(p); r = 1; g = 0.3 + 0.7*z; b = 0.2*z;
+wavecode_2_enabled=1
+wavecode_2_samples=240
+wavecode_2_a=0.35
+wave_2_per_point1=k = int(sample*239); s = int(k/2)/119; p = s*15 + q1 + $pi*(k%2);
+wave_2_per_point2=x = 0.5 + q2*sin(p)*0.75; y = 0.05 + s*0.9;
+wave_2_per_point3=r = 0.7; g = 0.7; b = 0.8;

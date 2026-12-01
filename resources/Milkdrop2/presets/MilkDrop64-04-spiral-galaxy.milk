@@ -1,0 +1,17 @@
+[preset00]
+fDecay=0.975
+fGammaAdj=1.8
+nWaveMode=1
+fWaveAlpha=0.7
+fWaveScale=1.2
+bMaximizeWaveColor=1
+zoom=1.01
+warp=0.3
+wave_x=0.5
+wave_y=0.5
+per_frame_1=wave_r = 0.6 + 0.4*sin(time*0.8);
+per_frame_2=wave_g = 0.5 + 0.5*sin(time*0.5 + 1);
+per_frame_3=wave_b = 1;
+per_frame_4=q1 = 0.05 + 0.03*mid_att;
+per_pixel_1=rot = q1*(1 - rad)*2 - 0.01;
+per_pixel_2=zoom = 1.01 + 0.03*(1 - rad);

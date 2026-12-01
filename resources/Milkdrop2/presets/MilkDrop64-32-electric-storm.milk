@@ -1,0 +1,27 @@
+[preset00]
+fDecay=0.84
+fGammaAdj=1.8
+nWaveMode=0
+fWaveAlpha=0.0
+zoom=1.0
+warp=0.4
+wave_x=0.5
+wave_y=0.5
+fWarpAnimSpeed=2.0
+per_frame_1=q1 = above(bass, 1.5)*above(int(rand(100)), 40); q2 = int(rand(1000))/1000; q3 = int(rand(1000))/1000;
+per_frame_2=ob_size = 0.01; ob_r = 0.3; ob_g = 0.4; ob_b = 1; ob_a = 0.6*q1;
+wavecode_0_enabled=1
+wavecode_0_samples=40
+wavecode_0_bDrawThick=1
+wavecode_0_a=1
+wave_0_per_frame1=a = q1;
+wave_0_per_point1=y = 1 - sample;
+wave_0_per_point2=x = 0.2 + q2*0.6 + (int(rand(100))/100 - 0.5)*0.06*(1 + sample*2);
+wave_0_per_point3=r = 0.9; g = 0.95; b = 1;
+wavecode_1_enabled=1
+wavecode_1_samples=24
+wavecode_1_a=0.8
+wave_1_per_frame1=a = 0.6*q1;
+wave_1_per_point1=y = 0.7 - sample*0.5;
+wave_1_per_point2=x = 0.2 + q3*0.6 + (int(rand(100))/100 - 0.5)*0.08 + sample*0.1;
+wave_1_per_point3=r = 0.5; g = 0.6; b = 1;

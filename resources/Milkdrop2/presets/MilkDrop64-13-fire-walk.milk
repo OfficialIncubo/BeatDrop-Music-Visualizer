@@ -1,0 +1,19 @@
+[preset00]
+fDecay=0.96
+fGammaAdj=1.6
+nWaveMode=6
+fWaveAlpha=1.0
+fWaveScale=1.2
+bWaveThick=1
+zoom=1.0
+dy=-0.01
+warp=0.8
+wave_y=0.06
+wave_r=1
+wave_g=0.5
+wave_b=0.1
+per_frame_1=dy = -0.008 - 0.006*bass_att;
+per_frame_2=wave_g = 0.3 + 0.4*treb;
+per_frame_3=warp = 0.6 + 0.8*mid_att;
+per_pixel_1=dx = 0.004*sin(y*15 - time*3) * (1-y);
+per_pixel_2=sx = 1 + 0.01*(1-y);

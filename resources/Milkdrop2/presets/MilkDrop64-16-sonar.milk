@@ -1,0 +1,29 @@
+[preset00]
+fDecay=0.97
+fGammaAdj=1.5
+nWaveMode=0
+fWaveAlpha=0.0
+zoom=1.0
+warp=0.1
+per_frame_1=rot = 0.01*sin(time*0.2);
+per_frame_2=zoom = 1.0 + 0.01*bass_att;
+shapecode_0_enabled=1
+shapecode_0_sides=48
+shapecode_0_thickOutline=1
+shapecode_0_a=0
+shapecode_0_a2=0
+shapecode_0_border_a=1
+shapecode_0_num_inst=3
+shape_0_per_frame1=ph = (time*0.5 + instance/3) - int(time*0.5 + instance/3);
+shape_0_per_frame2=rad = ph*0.7;
+shape_0_per_frame3=border_r = 0.2; border_g = 1 - ph*0.5; border_b = 0.6 + 0.4*ph;
+shape_0_per_frame4=border_a = (1 - ph)*(0.4 + 0.6*min(bass,1.5));
+wavecode_0_enabled=1
+wavecode_0_samples=64
+wavecode_0_bUseDots=1
+wavecode_0_bDrawThick=1
+wavecode_0_a=1
+wave_0_per_point1=ang = sample*($pi*2)*3 + time*0.5;
+wave_0_per_point2=d = 0.1 + 0.3*sample + value1*0.05;
+wave_0_per_point3=x = 0.5 + d*cos(ang)*0.75; y = 0.5 + d*sin(ang);
+wave_0_per_point4=r = 0.3; g = 1; b = 0.5; a = above(value1, 0.05)*0.9;

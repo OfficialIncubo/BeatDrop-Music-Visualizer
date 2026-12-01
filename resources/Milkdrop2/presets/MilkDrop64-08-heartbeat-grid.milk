@@ -1,0 +1,26 @@
+[preset00]
+fDecay=0.9
+fGammaAdj=1.5
+nWaveMode=7
+fWaveAlpha=0.8
+fWaveScale=1.0
+nMotionVectorsX=16
+nMotionVectorsY=12
+mv_a=0.6
+mv_l=1.5
+zoom=1.03
+rot=0.0
+warp=0.4
+wave_x=0.5
+wave_y=0.5
+wave_r=1
+wave_g=0.2
+wave_b=0.3
+ob_size=0.01
+per_frame_1=mv_r = 0.3 + 0.7*above(bass,1.2);
+per_frame_2=mv_g = 0.4 + 0.3*sin(time);
+per_frame_3=mv_b = 1;
+per_frame_4=mv_a = 0.25 + 0.4*min(bass,1.5);
+per_frame_5=zoom = 1.0 + 0.06*bass;
+per_frame_6=rot = 0.02*sin(time*0.3);
+per_frame_7=ob_r = 1; ob_g = 0.1; ob_b = 0.2; ob_a = 0.3*bass;

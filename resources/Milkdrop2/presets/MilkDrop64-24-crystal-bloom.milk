@@ -1,0 +1,17 @@
+[preset00]
+fDecay=0.975
+fGammaAdj=1.6
+nWaveMode=0
+fWaveAlpha=0.0
+zoom=0.975
+rot=0.03
+warp=0.2
+wave_x=0.5
+wave_y=0.5
+ob_size=0.02
+ib_size=0.02
+per_frame_1=ob_r = 0.5 + 0.5*sin(time*0.5); ob_g = 0.2; ob_b = 1; ob_a = 0.6 + 0.4*bass*0.5;
+per_frame_2=ib_r = 1; ib_g = 0.6 + 0.4*sin(time); ib_b = 0.2; ib_a = 0.3 + 0.3*treb*0.5;
+per_frame_3=rot = 0.03 + 0.02*sin(time*0.2);
+per_frame_4=zoom = 0.975 - 0.01*bass_att;
+per_pixel_1=rot = rot*(0.6 + rad);

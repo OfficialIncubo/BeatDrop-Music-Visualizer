@@ -1,0 +1,41 @@
+[preset00]
+fDecay=0.95
+fGammaAdj=1.6
+nWaveMode=0
+fWaveAlpha=0.0
+zoom=1.02
+warp=0.2
+wave_x=0.5
+wave_y=0.5
+per_frame_1=rot = 0.02*sin(time*0.4);
+per_pixel_1=rot = rot + 0.02*sin(ang*3 + time);
+wavecode_0_enabled=1
+wavecode_0_samples=128
+wavecode_0_scaling=1
+wavecode_0_bDrawThick=1
+wavecode_0_r=1
+wavecode_0_g=0
+wavecode_0_b=0
+wavecode_0_a=0.8
+wave_0_per_point1=ang = sample*6.2832; d = 0.25 + value1*0.12;
+wave_0_per_point2=x = 0.5 + d*cos(ang)*0.75 - 0.01; y = 0.5 + d*sin(ang);
+wavecode_1_enabled=1
+wavecode_1_samples=128
+wavecode_1_scaling=1
+wavecode_1_bDrawThick=1
+wavecode_1_r=0
+wavecode_1_g=1
+wavecode_1_b=0
+wavecode_1_a=0.8
+wave_1_per_point1=ang = sample*6.2832; d = 0.25 + value1*0.12;
+wave_1_per_point2=x = 0.5 + d*cos(ang)*0.75; y = 0.5 + d*sin(ang) + 0.01;
+wavecode_2_enabled=1
+wavecode_2_samples=128
+wavecode_2_scaling=1
+wavecode_2_bDrawThick=1
+wavecode_2_r=0
+wavecode_2_g=0
+wavecode_2_b=1
+wavecode_2_a=0.8
+wave_2_per_point1=ang = sample*6.2832; d = 0.25 + value2*0.12;
+wave_2_per_point2=x = 0.5 + d*cos(ang)*0.75 + 0.01; y = 0.5 + d*sin(ang);

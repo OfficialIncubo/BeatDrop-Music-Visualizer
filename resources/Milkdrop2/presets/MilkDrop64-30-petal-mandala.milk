@@ -1,0 +1,33 @@
+[preset00]
+fDecay=0.93
+fGammaAdj=1.7
+nWaveMode=0
+fWaveAlpha=0.0
+zoom=1.025
+rot=0.02
+warp=0.0
+wave_x=0.5
+wave_y=0.5
+fVideoEchoZoom=1.0
+fVideoEchoAlpha=0.5
+nVideoEchoOrientation=3
+per_frame_1=q1 = time*0.4; q2 = 0.2 + 0.08*bass_att;
+per_frame_2=rot = 0.02*sin(time*0.2);
+shapecode_0_enabled=1
+shapecode_0_sides=3
+shapecode_0_num_inst=12
+shapecode_0_additive=1
+shapecode_0_a=0.7
+shapecode_0_a2=0.0
+shapecode_0_border_a=0.4
+shape_0_per_frame1=p = instance/12*($pi*2) + q1;
+shape_0_per_frame2=x = 0.5 + q2*cos(p)*0.75; y = 0.5 + q2*sin(p); ang = p + $pi; rad = 0.09 + 0.03*treb;
+shape_0_per_frame3=r = 0.5 + 0.5*sin(p*2 + time); g = 0.3; b = 0.6 + 0.4*cos(p); r2 = 0; g2 = 0; b2 = 0;
+shape_0_per_frame4=border_r = 1; border_g = 0.9; border_b = 0.6;
+shapecode_1_enabled=1
+shapecode_1_sides=16
+shapecode_1_additive=1
+shapecode_1_a=0.6
+shapecode_1_a2=0.0
+shape_1_per_frame1=x = 0.5; y = 0.5; rad = 0.03 + 0.04*bass;
+shape_1_per_frame2=r = 1; g = 0.8; b = 0.3;

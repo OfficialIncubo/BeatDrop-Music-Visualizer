@@ -1,0 +1,28 @@
+[preset00]
+fDecay=0.96
+fGammaAdj=1.6
+nWaveMode=0
+fWaveAlpha=0.0
+zoom=1.01
+dy=-0.003
+warp=0.7
+wave_x=0.5
+wave_y=0.5
+per_frame_init_1=q8 = 0;
+per_frame_1=q1 = bass;
+shapecode_0_enabled=1
+shapecode_0_sides=24
+shapecode_0_num_inst=10
+shapecode_0_additive=1
+shapecode_0_rad=0.04
+shapecode_0_a=0.15
+shapecode_0_a2=0.5
+shapecode_0_border_a=0.7
+shape_0_per_frame1=seed = instance*7.31;
+shape_0_per_frame2=life = time*0.15 + instance*0.137;
+shape_0_per_frame3=life = life - int(life);
+shape_0_per_frame4=x = 0.1 + 0.8*(0.5 + 0.5*sin(seed*3.7 + int(time*0.15 + instance*0.137)*1.9));
+shape_0_per_frame5=y = life*1.2 - 0.1;
+shape_0_per_frame6=rad = 0.02 + 0.03*(0.5 + 0.5*sin(seed)) + 0.02*q1;
+shape_0_per_frame7=r = 0.3 + 0.3*sin(seed); g = 0.7; b = 1; r2 = 1; g2 = 1; b2 = 1;
+shape_0_per_frame8=border_r = 0.6; border_g = 0.9; border_b = 1;

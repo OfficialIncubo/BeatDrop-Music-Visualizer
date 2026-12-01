@@ -1,0 +1,24 @@
+[preset00]
+fDecay=0.965
+fGammaAdj=1.7
+nWaveMode=0
+fWaveAlpha=0.0
+zoom=1.0
+warp=0.6
+wave_x=0.5
+wave_y=0.5
+fWarpAnimSpeed=0.5
+fWarpScale=2.5
+per_frame_1=dy = -0.003 - 0.004*bass_att;
+shapecode_0_enabled=1
+shapecode_0_sides=24
+shapecode_0_num_inst=6
+shapecode_0_additive=1
+shapecode_0_a=0.55
+shapecode_0_a2=0.0
+shapecode_0_border_a=0
+shape_0_per_frame1=p = instance*1.7;
+shape_0_per_frame2=x = 0.5 + 0.28*sin(time*0.21 + p)*0.75;
+shape_0_per_frame3=y = 0.5 + 0.34*sin(time*0.17*(1 + instance*0.13) + p*2.3);
+shape_0_per_frame4=rad = 0.07 + 0.04*sin(time*0.6 + p) + 0.03*bass;
+shape_0_per_frame5=r = 1; g = 0.25 + 0.25*sin(p + time*0.3); b = 0.05; r2 = 0.6; g2 = 0; b2 = 0.2;
