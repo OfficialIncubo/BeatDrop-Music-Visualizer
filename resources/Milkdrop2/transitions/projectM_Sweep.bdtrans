@@ -1,0 +1,35 @@
+name: projectM Sweep
+author: Kai Blaschke & Incubo_
+description:
+Side-to-side sweep with random angle and transition zone width | transpiled in HLSL and hand-written by Incubo_/Se7enSlasher
+
+code:
+float atan_y_over_x(float y, float x)
+{
+    if (x > 0) return atan(y / x);
+    else if (x < 0 && y >= 0) return atan(y / x) + M_PI;
+    else if (x < 0 && y < 0) return atan(y / x) - M_PI;
+    else return (M_PI/2) * sign(y);
+}
+
+shader_body
+{
+    float3 imgOld = tex2D(mainOld, uv).xyz;
+    float3 imgNew = tex2D(mainNew, uv).xyz;
+
+    // Blending
+    float currentAngle = fmod(float(randStatic.x), 360);
+    float blendWidth = fmod(float(randStatic.y) * .001, .3) + .1;
+
+    uv -= .5;
+    float angle = radians(90) - radians(currentAngle) + atan_y_over_x(uv.y, uv.x);
+    //radians() is also available in HLSL, check https://learn.microsoft.com/en-us/windows/win32/direct3dhlsl/dx-graphics-hlsl-radians
+
+    float len = length(uv) / sqrt(2);
+    uv = float2(cos(angle) * len, sin(angle) * len) + .5;
+
+    float3 col = lerp(imgNew, imgOld, smoothstep(progressCosine, progressCosine + blendWidth, (uv.x / (1 + 2 * blendWidth)) + blendWidth));
+
+    // Output to screen
+    ret = float4(col, 1);
+}

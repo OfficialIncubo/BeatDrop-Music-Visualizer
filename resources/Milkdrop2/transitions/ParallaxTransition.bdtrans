@@ -1,0 +1,21 @@
+name: Parallax Transition
+author: supah, ported by Incubo_
+description: Pixelates both presets toward the midpoint, then reveals the incoming preset at full resolution.
+license: CC-BY-NC-SA-4.0
+code:
+shader_body
+{
+    float m = progressCosine; // 0 <> 1
+    float m2 = sin(M_PI * m);
+    
+    float parallax = randStatic.x / (65536*2);
+    float3 col1 = tex2D(mainOld, uv + float2(m*parallax, 0)).rgb;
+    float3 col2 = tex2D(mainNew, uv + float2(-parallax + m*parallax, 0)).rgb;
+    
+    float curve = uv.y * sin(uv.y + m * M_PI) * .1 * m2;
+    float s = uv.x + curve;
+    float cut = smoothstep(.5, .501, s+m-.5);
+    float3 col = lerp(col1, col2, cut);
+
+    ret = float4(col,1);
+}

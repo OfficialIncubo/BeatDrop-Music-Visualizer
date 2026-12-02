@@ -44,6 +44,7 @@ Highlights:
 - 64 shared q variables (`q1`-`q64`) for preset, wave, shape and shader code; shader banks `_qa`-`_qp`.
 - Toggleable Speaker and Microphone Audio Source Modes
 - Synchronized LRC lyrics with a built-in timestamp editor, local cache and smooth line transitions
+- User-defined custom HLSL transitions
 - [BeatDrop-loopback](https://matthewvaneerde.wordpress.com/2008/12/16/sample-wasapi-loopback-capture-record-what-you-hear/), our enhanced loopback-capture implementation, supports Hi-Res sample rates above 92 kHz, intelligently follows default audio-device changes, recovers safely from endpoint or format changes (including DAWs), and prevents stale or stuttering audio reactions.
 - Interact presets with Mouse and Keyboard (CTRL + Arrow Keys)
 - GIF, Video and [Spout](https://spout.zeal.co) Input support for sprites and textures
@@ -177,6 +178,15 @@ To make BeatDrop more and more interactive, Me & [MilkDrop2077/Serge Blanc](http
 Oh, and you can also control presets with CTRL + arrow keys, but you need to pass `ctrllt`, `ctrlrt`, `ctrlup` and `ctrldn` in order to do that.
 
 ![BeatDropMouseSupportDemo](https://github.com/user-attachments/assets/8ebc5843-7100-49c0-91e6-aa9182d03319)
+
+---------------------------------------------------------------------------------------------------------------------------------------------
+## USER-DEFINED HLSL TRANSITIONS
+
+![BeatDrop custom HLSL transitions preview](.github/assets/custom-hlsl-transitions.gif)
+
+Write your own preset blends in HLSL. Drop `.bdtrans` files into `BeatDrop Resources/transitions`, then choose **Normal** (built-in), **Custom** (your shaders), or **Hybrid** (both) under **Transition type** in the right-click menu. Pick a blend under **Transition pattern**. See the [transition shader guide](resources/Milkdrop2/docs/USER-DEFINED%20TRANSITION%20SHADER%20DOCUMENTATION.txt).
+
+A separate easy-to-use custom transition editor program will come later, but probably entirely free.
 
 ---------------------------------------------------------------------------------------------------------------------------------------------
 ## REAL-TIME SONG INFORMATION

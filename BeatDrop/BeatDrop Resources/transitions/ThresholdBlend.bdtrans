@@ -1,0 +1,15 @@
+name: Threshold Blend
+author: Abvadabra, ported by Incubo_
+license: CC-BY-NC-SA-4.0
+code:
+shader_body
+{
+    float3 c1 = tex2D(mainOld, uv).rgb;
+    float3 c2 = tex2D(mainNew, uv).rgb;
+
+    float magnitude = saturate(length(c1) * 0.57735027);
+    float start = (1.0 - magnitude) * 0.75;
+    float blend = smoothstep(start, start + 0.25, progressLinear);
+
+    ret = lerp(c1, c2, blend);
+}

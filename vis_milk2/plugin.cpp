@@ -634,6 +634,8 @@ SPOUT :
 #include <Windows.h>
 #include <cstdint>
 #include <fstream>
+#include <sstream>
+#include <utility>
 #include "AutoCharFn.h"
 #include "../audio/audiobuf.h"
 #include "Milkdrop2PcmVisualizer.h"
@@ -1407,12 +1409,21 @@ void CPlugin::MyPreInitialize()
     //m_ps_warp = NULL;
     //m_vs_comp = NULL;
     //m_ps_comp = NULL;
-    ZeroMemory(&m_shaders,    sizeof(PShaderSet));
-    ZeroMemory(&m_OldShaders, sizeof(PShaderSet));
-    ZeroMemory(&m_NewShaders, sizeof(PShaderSet));
-    ZeroMemory(&m_fallbackShaders_vs, sizeof(VShaderSet));
-    ZeroMemory(&m_fallbackShaders_ps, sizeof(PShaderSet));
-    ZeroMemory(m_BlurShaders, sizeof(m_BlurShaders));
+    m_shaders.comp.Clear();
+    m_shaders.warp.Clear();
+    m_OldShaders.comp.Clear();
+    m_OldShaders.warp.Clear();
+    m_NewShaders.comp.Clear();
+    m_NewShaders.warp.Clear();
+    m_fallbackShaders_vs.comp.Clear();
+    m_fallbackShaders_vs.warp.Clear();
+    m_fallbackShaders_ps.comp.Clear();
+    m_fallbackShaders_ps.warp.Clear();
+    for (auto& shader : m_BlurShaders)
+    {
+        shader.vs.Clear();
+        shader.ps.Clear();
+    }
     m_bWarpShaderLock = false;
     m_bCompShaderLock = false;
     m_bNeedRescanTexturesDir = true;
@@ -1703,6 +1714,12 @@ void CPlugin::MyReadConfig()
     m_nFFTShaderNoiseFloor = GetPrivateProfileFloatW(L"settings", L"nFFTShaderNoiseFloor", m_nFFTShaderNoiseFloor, pIni);
     m_dTimeVariableResetDelay = GetPrivateProfileIntW(L"settings", L"dTimeVariableResetDelay", m_dTimeVariableResetDelay, pIni);
     m_nTransitionBlendPattern = GetPrivateProfileIntW(L"settings", L"nTransitionBlendPattern", m_nTransitionBlendPattern, pIni);
+    const UINT mode = GetPrivateProfileIntW(L"settings", L"nTransitionMode", 0, pIni);
+    m_transitionMode = mode <= static_cast<UINT>(TransitionMode::Hybrid)
+        ? static_cast<TransitionMode>(mode) : TransitionMode::Normal;
+    wchar_t transitionFile[MAX_PATH] = {};
+    GetPrivateProfileStringW(L"settings", L"sCustomTransition", L"", transitionFile, _countof(transitionFile), pIni);
+    m_customTransitionFile = transitionFile;
     m_nAMDMode = GetPrivateProfileIntW(L"settings", L"nAMDMode", m_nAMDMode, pIni);
 
 	m_fBlendTimeUser			= GetPrivateProfileFloatW(L"settings",L"fBlendTimeUser"         ,m_fBlendTimeUser         ,pIni);
@@ -1856,6 +1873,8 @@ void CPlugin::MyWriteConfig()
     WritePrivateProfileIntW(m_bBorderlessOnStartup, L"bBorderlessOnStartup", pIni, L"settings");
     WritePrivateProfileIntW(m_bShowCursorOnFullscreenOrStretch, L"bShowCursorOnFullscreenOrStretch", pIni, L"settings");
     WritePrivateProfileIntW(m_nTransitionBlendPattern, L"nTransitionBlendPattern", pIni, L"settings");
+    WritePrivateProfileIntW(static_cast<int>(m_transitionMode), L"nTransitionMode", pIni, L"settings");
+    WritePrivateProfileStringW(L"settings", L"sCustomTransition", m_customTransitionFile.c_str(), pIni);
 
     WritePrivateProfileIntW(m_nWindowPosX, L"nWindowPosX", pIni, L"settings");
     WritePrivateProfileIntW(m_nWindowPosY, L"nWindowPosY", pIni, L"settings");
@@ -3338,6 +3357,15 @@ void PShaderInfo::Clear()
     params.Clear();
 }
 
+void PShaderInfo::TakeFrom(PShaderInfo& source)
+{
+    Clear();
+    params = source.params;
+    ptr = std::exchange(source.ptr, nullptr);
+    CT = std::exchange(source.CT, nullptr);
+    source.params.Clear();
+}
+
 // global_CShaderParams_master_list: a master list of all CShaderParams classes in existence.
 //   ** when we evict a texture, we need to NULL out any texptrs these guys have! **
 CShaderParamsList global_CShaderParams_master_list;
@@ -3628,7 +3656,7 @@ bool PickRandomTexture(const wchar_t* prefix, wchar_t* szRetTextureFilename)  //
     return true;
 }
 
-void CShaderParams::CacheParams(LPD3DXCONSTANTTABLE pCT, bool bHardErrors)
+void CShaderParams::CacheParams(LPD3DXCONSTANTTABLE pCT, bool bHardErrors, std::string* transitionError)
 {
     Clear();
 
@@ -3657,12 +3685,39 @@ void CShaderParams::CacheParams(LPD3DXCONSTANTTABLE pCT, bool bHardErrors)
         {
             assert(m_texture_bindings[cd.RegisterIndex].texptr == NULL);
 
-            // remove "sampler_" prefix to create root file name.  could still have "FW_" prefix or something like that.
+            const auto stage = cd.RegisterIndex;
+            if (transitionError && (!strcmp(cd.Name, "mainOld") || !strcmp(cd.Name, "mainNew")))
+            {
+                m_texcode[stage] = !strcmp(cd.Name, "mainOld") ? TEX_TRANSITION_OLD : TEX_TRANSITION_NEW;
+                m_texture_bindings[stage] = {nullptr, true, false};
+                continue;
+            }
+
+            // Remove sampler_ before resolving the texture name and optional filtering prefix.
+            const char* rootName = !strncmp(cd.Name, "sampler_", 8) ? cd.Name + 8 : cd.Name;
+            if (transitionError)
+            {
+                constexpr const char* noiseAliases[][2] = {
+                    {"iNoiseLQ", "fw_noise_lq"}, {"iNoiseLQNearest", "pw_noise_lq"},
+                    {"iNoiseMQ", "fw_noise_mq"}, {"iNoiseMQNearest", "pw_noise_mq"},
+                    {"iNoiseHQ", "fw_noise_hq"}, {"iNoiseHQNearest", "pw_noise_hq"},
+                    {"iNoiseVolLQ", "fw_noisevol_lq"}, {"iNoiseVolLQNearest", "pw_noisevol_lq"},
+                    {"iNoiseVolHQ", "fw_noisevol_hq"}, {"iNoiseVolHQNearest", "pw_noisevol_hq"}
+                };
+                for (const auto& alias : noiseAliases)
+                    if (!strcmp(rootName, alias[0]))
+                    {
+                        rootName = alias[1];
+                        break;
+                    }
+            }
             wchar_t szRootName[MAX_PATH];
-            if (!strncmp(cd.Name, "sampler_", 8))
-                lstrcpyW(szRootName, AutoWide(&cd.Name[8]));
-            else
-                lstrcpyW(szRootName, AutoWide(cd.Name));
+            if (FAILED(StringCchCopyW(szRootName, _countof(szRootName), AutoWide(rootName))))
+            {
+                if (transitionError)
+                    *transitionError = std::string("Texture sampler name is too long: ") + cd.Name;
+                return;
+            }
 
             // also peel off "XY_" prefix, if it's there, to specify filtering & wrap mode.
             bool bBilinear = true;
@@ -3813,7 +3868,9 @@ void CShaderParams::CacheParams(LPD3DXCONSTANTTABLE pCT, bool bHardErrors)
                     swscanf(&szRootName[4], L"%d", &rand_slot);
                     if (rand_slot >= 0 && rand_slot <= MAX_RAND_TEX - 1)      // otherwise, not a special filename - ignore it
                     {
-                        if (!PickRandomTexture(prefix, szRootName))
+                        if (transitionError && !RandTexName[rand_slot].empty())
+                            lstrcpyW(szRootName, RandTexName[rand_slot].c_str());
+                        else if (!PickRandomTexture(prefix, szRootName))
                         {
                             if (prefix[0])
                                 swprintf(szRootName, L"[rand%02d] %s*", rand_slot, prefix);
@@ -3948,6 +4005,11 @@ void CShaderParams::CacheParams(LPD3DXCONSTANTTABLE pCT, bool bHardErrors)
 
                     if (!x.texptr)
                     {
+                        if (transitionError)
+                        {
+                            *transitionError = std::string("Could not load a texture for sampler ") + cd.Name + ".";
+                            return;
+                        }
 		                wchar_t buf[2048], title[64];
                         swprintf(buf, wasabiApiLangString(IDS_COULD_NOT_LOAD_TEXTURE_X), szRootName, szExtsWithSlashes);
 		                g_plugin.dumpmsg(buf);
@@ -4010,10 +4072,12 @@ void CShaderParams::CacheParams(LPD3DXCONSTANTTABLE pCT, bool bHardErrors)
                 {
                     // remove "texsize_" prefix to find root file name.
                     wchar_t szRootName[MAX_PATH];
-                    if (!strncmp(cd.Name, "texsize_", 8))
-                        lstrcpyW(szRootName, AutoWide(&cd.Name[8]));
-                    else
-                        lstrcpyW(szRootName, AutoWide(cd.Name));
+                    if (FAILED(StringCchCopyW(szRootName, _countof(szRootName), AutoWide(cd.Name + 8))))
+                    {
+                        if (transitionError)
+                            *transitionError = std::string("Texture size name is too long: ") + cd.Name;
+                        return;
+                    }
 
                     // check for request for random texture.
                     // it should be a previously-seen random index - just fetch/reuse the name.
@@ -4030,7 +4094,7 @@ void CShaderParams::CacheParams(LPD3DXCONSTANTTABLE pCT, bool bHardErrors)
                             szRootName[6] = 0;
 
                         swscanf(&szRootName[4], L"%d", &rand_slot);
-                        if (rand_slot >= 0 && rand_slot <= 15)      // otherwise, not a special filename - ignore it
+                        if (rand_slot >= 0 && rand_slot < (transitionError ? MAX_RAND_TEX : 16))
                             if (RandTexName[rand_slot].size() > 0)
                                 lstrcpyW(szRootName, RandTexName[rand_slot].c_str());
                     }
@@ -4056,6 +4120,11 @@ void CShaderParams::CacheParams(LPD3DXCONSTANTTABLE pCT, bool bHardErrors)
 
                     if (!bTexFound)
                     {
+                        if (transitionError)
+                        {
+                            *transitionError = std::string("Could not resolve ") + cd.Name + " for a bound texture.";
+                            return;
+                        }
                         wchar_t buf[1024];
 			            swprintf(buf, wasabiApiLangString(IDS_UNABLE_TO_RESOLVE_TEXSIZE_FOR_A_TEXTURE_NOT_IN_USE), cd.Name);
                         g_plugin.AddError(buf, 6.0f, ERR_PRESET, true);
@@ -4083,8 +4152,7 @@ void CShaderParams::CacheParams(LPD3DXCONSTANTTABLE pCT, bool bHardErrors)
 
 bool CPlugin::RecompileVShader(const char* szShadersText, VShaderInfo *si, int shaderType, bool bHardErrors, bool bCompileOnly)
 {
-    SafeRelease(si->ptr);
-    ZeroMemory(si, sizeof(VShaderInfo));
+    si->Clear();
 
     char ver[16];
     if (m_IsAMD)
@@ -4110,8 +4178,7 @@ bool CPlugin::RecompilePShader(const char* szShadersText, PShaderInfo *si, int s
 {
     assert(m_nMaxPSVersion > 0);
 
-    SafeRelease(si->ptr);
-    ZeroMemory(si, sizeof(PShaderInfo));
+    si->Clear();
 
     // LOAD SHADER
     // note: ps_1_4 required for dependent texture lookups.
@@ -4158,9 +4225,12 @@ bool CPlugin::LoadShaders(PShaderSet* sh, CState* pState, bool bTick, bool bComp
         if (!bOK)
         {
             // switch to fallback shader
-            m_fallbackShaders_ps.warp.ptr->AddRef();
-            m_fallbackShaders_ps.warp.CT->AddRef();
-            memcpy(&sh->warp, &m_fallbackShaders_ps.warp, sizeof(PShaderInfo));
+            sh->warp.Clear();
+            sh->warp = m_fallbackShaders_ps.warp;
+            if (sh->warp.ptr)
+                sh->warp.ptr->AddRef();
+            if (sh->warp.CT)
+                sh->warp.CT->AddRef();
             // cancel any slow-preset-load
             //m_nLoadingPreset = 1000;
         }
@@ -4175,9 +4245,12 @@ bool CPlugin::LoadShaders(PShaderSet* sh, CState* pState, bool bTick, bool bComp
         if (!bOK)
         {
             // switch to fallback shader
-            m_fallbackShaders_ps.comp.ptr->AddRef();
-            m_fallbackShaders_ps.comp.CT->AddRef();
-            memcpy(&sh->comp, &m_fallbackShaders_ps.comp, sizeof(PShaderInfo));
+            sh->comp.Clear();
+            sh->comp = m_fallbackShaders_ps.comp;
+            if (sh->comp.ptr)
+                sh->comp.ptr->AddRef();
+            if (sh->comp.CT)
+                sh->comp.CT->AddRef();
             // cancel any slow-preset-load
             //m_nLoadingPreset = 1000;
         }
@@ -4261,6 +4334,447 @@ static HRESULT D3DXCompileShaderNoCrash(LPCSTR text, UINT len, CONST D3DXMACRO* 
         *code = NULL; *errors = NULL; *table = NULL; // whatever it had half-made is abandoned 
         return E_FAIL;
     }
+}
+
+
+namespace
+{
+constexpr size_t MaxTransitionSource = 256 * 1024;
+
+// Slot numbers match the declarations in the transition wrapper.
+std::string TransitionField(const std::string& value)
+{
+    const auto first = value.find_first_not_of(" \t\r");
+    return first == std::string::npos ? std::string() :
+        value.substr(first, value.find_last_not_of(" \t\r") - first + 1);
+}
+
+std::wstring TransitionWide(const std::string& value)
+{
+    int count = MultiByteToWideChar(CP_UTF8, 0, value.data(), static_cast<int>(value.size()), nullptr, 0);
+    std::wstring result(count, L'\0');
+    if (count)
+        MultiByteToWideChar(CP_UTF8, 0, value.data(), static_cast<int>(value.size()), result.data(), count);
+    return result;
+}
+
+const char TransitionHeader[] = R"hlsl(
+#ifndef M_PI
+#define M_PI 3.14159265359
+#endif
+#ifndef M_PI_2
+#define M_PI_2 6.28318530718
+#endif
+#undef texsize
+#undef time
+#undef fps
+#undef frame
+#undef progress
+#undef bass
+#undef mid
+#undef treb
+#undef bass_att
+#undef mid_att
+#undef treb_att
+float4 texsize : register(c0);
+float4 _bdProgress : register(c1);
+float4 _bdTiming : register(c2);
+float4 randStatic : register(c3);
+float4 randFrame : register(c4);
+float4 _bdAudio : register(c5);
+float4 _bdAudioAtt : register(c6);
+float4 _bdEasing : register(c7);
+#define progressLinear (_bdProgress.x)
+#define progressCosine (_bdProgress.y)
+#define progressBicubic (_bdProgress.z)
+#define progressLogarithmic (_bdEasing.x)
+#define progressExponential (_bdEasing.y)
+#define transitionDuration (_bdProgress.w)
+#define time (_bdTiming.x)
+#define globalTime (_bdEasing.z)
+#define timeDelta (_bdTiming.y)
+#define fps (_bdTiming.z)
+#define frame (int(_bdTiming.w))
+#define bass (_bdAudio.x)
+#define mid (_bdAudio.y)
+#define treb (_bdAudio.z)
+#define bass_att (_bdAudioAtt.x)
+#define mid_att (_bdAudioAtt.y)
+#define treb_att (_bdAudioAtt.z)
+sampler2D mainOld;
+sampler2D mainNew;
+sampler2D iNoiseLQ;
+sampler2D iNoiseLQNearest;
+sampler2D iNoiseMQ;
+sampler2D iNoiseMQNearest;
+sampler2D iNoiseHQ;
+sampler2D iNoiseHQNearest;
+sampler3D iNoiseVolLQ;
+sampler3D iNoiseVolLQNearest;
+sampler3D iNoiseVolHQ;
+sampler3D iNoiseVolHQNearest;
+#define shader_body void BeatDropTransitionBody(float2 uv, float2 fragCoord, inout float3 ret)
+)hlsl";
+
+const char TransitionFooter[] = R"hlsl(
+#line 1 "BeatDrop transition wrapper"
+float4 BeatDropTransition(float2 uv : TEXCOORD0) : COLOR0
+{
+    if (progressLinear <= 0.0)
+        return float4(tex2D(mainOld, uv).rgb, 1.0);
+    float3 ret = 0.0;
+    BeatDropTransitionBody(uv, uv * texsize.xy, ret);
+    return float4(ret, 1.0);
+}
+)hlsl";
+}
+
+void CPlugin::ReportCustomTransitionError(const std::wstring& filename, const std::string& diagnostic, bool notify)
+{
+    if (notify)
+    {
+        std::wstring notification = L"Custom transition failed: " + filename + L" (see transitions.log)";
+        AddError(notification.data(), 5.0f, ERR_TRANSITION, true);
+    }
+
+    const std::wstring path = std::wstring(m_szMilkdrop2Path) + L"transitions\\transitions.log";
+    std::ofstream log(path.c_str(), std::ios::binary | std::ios::app);
+    if (!log)
+        return;
+
+    const int size = WideCharToMultiByte(CP_UTF8, 0, filename.c_str(), -1, nullptr, 0, nullptr, nullptr);
+    if (size > 1)
+    {
+        std::string name(size, '\0');
+        WideCharToMultiByte(CP_UTF8, 0, filename.c_str(), -1, name.data(), size, nullptr, nullptr);
+        log.write(name.data(), size - 1);
+    }
+    log << "\r\n" << diagnostic << "\r\n\r\n";
+}
+
+void CPlugin::ScanCustomTransitions(bool notify)
+{
+    m_transitionCatalogScanned = true;
+    const auto previous = std::move(m_customTransitions);
+    m_customTransitions.clear();
+    const std::wstring directory = std::wstring(m_szMilkdrop2Path) + L"transitions\\";
+    WIN32_FIND_DATAW data = {};
+    HANDLE search = FindFirstFileW((directory + L"*.bdtrans").c_str(), &data);
+    if (search == INVALID_HANDLE_VALUE)
+        return;
+
+    do
+    {
+        if (data.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)
+            continue;
+        const std::wstring filename = data.cFileName;
+        const auto dot = filename.find_last_of(L'.');
+        if (dot == std::wstring::npos || _wcsicmp(filename.c_str() + dot, L".bdtrans") != 0)
+            continue;
+
+        const auto cached = std::find_if(previous.begin(), previous.end(), [&](const auto& entry) {
+            return _wcsicmp(entry->filename.c_str(), filename.c_str()) == 0 &&
+                entry->size == data.nFileSizeLow && CompareFileTime(&entry->modified, &data.ftLastWriteTime) == 0;
+        });
+        if (cached != previous.end())
+        {
+            m_customTransitions.push_back(*cached);
+            continue;
+        }
+
+        auto entry = std::make_shared<CustomTransition>();
+        entry->filename = filename;
+        entry->modified = data.ftLastWriteTime;
+        entry->size = data.nFileSizeLow;
+        m_customTransitions.push_back(entry);
+
+        std::ifstream file((directory + filename).c_str(), std::ios::binary);
+        if (!file || data.nFileSizeHigh || data.nFileSizeLow > MaxTransitionSource)
+        {
+            ReportCustomTransitionError(filename, "Could not read transition or file exceeds 256 KiB.", notify);
+            entry->failed = true;
+            continue;
+        }
+
+        std::string body(data.nFileSizeLow, '\0');
+        file.read(body.data(), static_cast<std::streamsize>(body.size()));
+        if (!file || file.peek() != std::char_traits<char>::eof() || body.find('\0') != std::string::npos)
+        {
+            ReportCustomTransitionError(filename, "Could not read a complete UTF-8 transition file.", notify);
+            entry->failed = true;
+            continue;
+        }
+        if (body.compare(0, 3, "\xef\xbb\xbf") == 0)
+            body.erase(0, 3);
+
+        std::istringstream input(body);
+        std::string line;
+        int lineNumber = 0;
+        while (std::getline(input, line))
+        {
+            ++lineNumber;
+            if (line.compare(0, 5, "name:") == 0)
+                entry->name = TransitionWide(TransitionField(line.substr(5)));
+            else if (line.compare(0, 7, "author:") == 0)
+                entry->author = TransitionWide(TransitionField(line.substr(7)));
+            else if (line.compare(0, 8, "license:") == 0)
+                entry->license = TransitionWide(TransitionField(line.substr(8)));
+            else if (line.compare(0, 5, "code:") == 0)
+            {
+                entry->source = "#line " + std::to_string(lineNumber) + " \"transition file\"\n" +
+                    line.substr(5) + "\n" + std::string(std::istreambuf_iterator<char>(input), {});
+                break;
+            }
+        }
+
+        if (entry->source.empty())
+        {
+            ReportCustomTransitionError(filename, "Expected a code: field.", notify);
+            entry->failed = true;
+            continue;
+        }
+
+        if (entry->name.empty())
+            entry->name = filename.substr(0, dot);
+        if (entry->author.empty())
+            entry->author = L"Unknown author";
+    } while (FindNextFileW(search, &data));
+    FindClose(search);
+
+    std::sort(m_customTransitions.begin(), m_customTransitions.end(), [](const auto& a, const auto& b) {
+        return _wcsicmp(a->filename.c_str(), b->filename.c_str()) < 0;
+    });
+}
+
+std::wstring CPlugin::CustomTransitionLabel(const CustomTransition& entry) const
+{
+    std::wstring label = entry.name + L" by " + entry.author;
+    const auto duplicate = std::find_if(m_customTransitions.begin(), m_customTransitions.end(), [&](const auto& other) {
+        return other.get() != &entry && _wcsicmp(other->name.c_str(), entry.name.c_str()) == 0 &&
+            _wcsicmp(other->author.c_str(), entry.author.c_str()) == 0;
+    });
+    if (duplicate != m_customTransitions.end())
+        label += L" (" + entry.filename + L")";
+    if (!entry.license.empty())
+        label += L" [" + entry.license + L"]";
+    return label;
+}
+
+bool CPlugin::CycleCustomTransition()
+{
+    if (m_transitionMode == TransitionMode::Normal)
+        return false;
+    ClearErrors(ERR_TRANSITION);
+    if (!m_transitionCatalogScanned)
+        ScanCustomTransitions();
+
+    const bool hybrid = m_transitionMode == TransitionMode::Hybrid;
+    if (hybrid && m_customTransitionFile.empty() && m_nTransitionBlendPattern < TransitionLimit)
+        return false; // Continue through the existing built-in list.
+
+    bool next = m_customTransitionFile.empty();
+    for (const auto& entry : m_customTransitions)
+    {
+        if (next && !entry->failed)
+        {
+            m_customTransitionFile = entry->filename;
+            std::wstring label = CustomTransitionLabel(*entry);
+            AddNotif(label.data());
+            return true;
+        }
+        next |= _wcsicmp(entry->filename.c_str(), m_customTransitionFile.c_str()) == 0;
+    }
+
+    m_customTransitionFile.clear();
+    if (hybrid)
+    {
+        m_nTransitionBlendPattern = TransitionLimit; // The regular key handler wraps to Random.
+        return false;
+    }
+    AddNotif(L"Custom Transition: Random");
+    return true;
+}
+
+CPlugin::TransitionBytecode CPlugin::CompileCustomTransition(std::string source, bool shaderModel3, std::string shaderInclude)
+{
+    TransitionBytecode output;
+    source = std::move(shaderInclude) + "\n" + TransitionHeader + source + "\n" + TransitionFooter;
+    BeatDropText::ComPtr<ID3DXBuffer> code, errors;
+    BeatDropText::ComPtr<ID3DXConstantTable> constants;
+    bool crashed = false;
+    HRESULT result;
+    {
+        std::lock_guard<std::mutex> lock(g_shaderCompilationMutex);
+        result = D3DXCompileShaderNoCrash(source.data(), static_cast<UINT>(source.size()), nullptr,
+            nullptr, "BeatDropTransition", shaderModel3 ? "ps_3_0" : "ps_2_0", 0,
+            &code.p, &errors.p, &constants.p, &crashed);
+    }
+    if (FAILED(result) || !code.p || !constants.p)
+    {
+        if (errors.p)
+            output.error.assign(static_cast<const char*>(errors.p->GetBufferPointer()));
+        else
+            output.error = crashed ? "The Direct3D shader compiler stopped while compiling this file." :
+                "Direct3D could not compile this transition.";
+        return output;
+    }
+
+    const auto* start = static_cast<const DWORD*>(code.p->GetBufferPointer());
+    output.instructions.assign(start, start + code.p->GetBufferSize() / sizeof(DWORD));
+    return output;
+}
+
+std::shared_ptr<CPlugin::CustomTransition> CPlugin::ChooseRandomCustomTransition()
+{
+    if (m_transitionMode == TransitionMode::Normal)
+        return nullptr;
+
+    std::vector<std::shared_ptr<CustomTransition>> choices;
+    for (const auto& entry : m_customTransitions)
+        if (!entry->failed)
+            choices.push_back(entry);
+
+    if (choices.empty())
+        return nullptr;
+
+    const int builtIns = m_transitionMode == TransitionMode::Hybrid ? TransitionLimit + 1 : 0;
+    const int selection = std::uniform_int_distribution<int>(0,
+        builtIns + static_cast<int>(choices.size()) - 1)(m_transitionRandom);
+    return selection < builtIns ? nullptr : choices[selection - builtIns];
+}
+
+void CPlugin::PrepareCustomTransition()
+{
+    m_loadingTransition.reset();
+    m_pendingTransition.reset();
+    m_transitionFeedbackReady = false;
+    m_transitionFallback = false;
+    if (m_transitionMode == TransitionMode::Normal || m_fLoadingPresetBlendTime < 0.001f)
+        return;
+    if (m_nMaxPSVersion_DX9 < MD2_PS_2_0 || m_nMaxPSVersion < MD2_PS_2_0)
+        return;
+    if (!m_transitionCatalogScanned)
+        ScanCustomTransitions();
+
+    if (!m_customTransitionFile.empty())
+    {
+        const auto selected = std::find_if(m_customTransitions.begin(), m_customTransitions.end(), [&](const auto& entry) {
+            return !entry->failed && _wcsicmp(entry->filename.c_str(), m_customTransitionFile.c_str()) == 0;
+        });
+        if (selected != m_customTransitions.end())
+        {
+            m_loadingTransition = *selected;
+            return;
+        }
+        m_transitionFallback = true;
+    }
+
+    if (m_transitionFallback || m_transitionMode == TransitionMode::Custom || m_nTransitionBlendPattern == -1)
+        m_loadingTransition = ChooseRandomCustomTransition();
+}
+
+bool CPlugin::FinishPreparingCustomTransition()
+{
+    while (m_loadingTransition)
+    {
+        auto& entry = *m_loadingTransition;
+        if (!entry.program)
+        {
+            if (!entry.compilation.valid())
+            {
+                try
+                {
+                    const bool shaderModel3 = m_nMaxPSVersion_DX9 >= MD2_PS_3_0 && m_nMaxPSVersion >= MD2_PS_3_0;
+                    entry.compilation = std::async(std::launch::async, CompileCustomTransition,
+                        entry.source, shaderModel3, std::string(m_szShaderIncludeText));
+                }
+                catch (const std::system_error&)
+                {
+                    entry.failed = true;
+                    ReportCustomTransitionError(entry.filename, "Could not start the shader compiler.");
+                }
+            }
+
+            if (entry.compilation.valid())
+            {
+                if (entry.compilation.wait_for(std::chrono::seconds(0)) != std::future_status::ready)
+                    return false;
+
+                auto code = entry.compilation.get();
+                if (!code.instructions.empty())
+                {
+                    auto program = std::make_shared<TransitionProgram>();
+                    if (SUCCEEDED(GetDevice()->CreatePixelShader(code.instructions.data(), &program->shader.p)))
+                    {
+                        if (SUCCEEDED(D3DXGetShaderConstantTable(code.instructions.data(), &program->constants.p)))
+                        {
+                            program->filename = entry.filename;
+                            entry.program = program;
+                        }
+                        else
+                            code.error = "Could not read the shader's sampler and constant bindings.";
+                    }
+                    else
+                        code.error = "Direct3D could not create the compiled pixel shader on this device.";
+                }
+                if (!entry.program)
+                {
+                    entry.failed = true;
+                    ReportCustomTransitionError(entry.filename, code.error);
+                }
+            }
+        }
+
+        if (entry.program)
+        {
+            // The currently drawing transition may be using the same cached shader.
+            std::string error;
+            if (entry.program != m_activeTransition)
+                entry.program->params.CacheParams(entry.program->constants.p, false, &error);
+            if (error.empty())
+            {
+                m_pendingTransition = entry.program;
+                m_loadingTransition.reset();
+                break;
+            }
+            entry.failed = true;
+            entry.program.reset();
+            ReportCustomTransitionError(entry.filename, error);
+        }
+
+        m_transitionFallback = true;
+        m_loadingTransition = ChooseRandomCustomTransition();
+    }
+    return true;
+}
+
+void CPlugin::ResetCustomTransitionDevice()
+{
+    m_transitionFeedbackReady = false;
+    m_loadingTransition.reset();
+    m_pendingTransition.reset();
+    EndCustomTransition();
+    for (auto*& texture : m_transitionFeedback)
+        SafeRelease(texture);
+#if NUM_BLUR_TEX > 0
+    for (auto*& texture : m_transitionBlur)
+        SafeRelease(texture);
+#endif
+    SafeRelease(m_transitionOld.p);
+    SafeRelease(m_transitionNew.p);
+    SafeRelease(m_transitionFftTexture.p);
+    m_transitionWarpMesh.clear();
+    for (const auto& entry : m_customTransitions)
+        entry->program.reset();
+}
+
+D3DXVECTOR4 CPlugin::NextTransitionRandom()
+{
+    std::uniform_int_distribution<int> seed(0, 65535);
+    D3DXVECTOR4 result;
+    for (int i = 0; i < 4; ++i)
+        result[i] = static_cast<float>(seed(m_transitionRandom));
+    return result;
 }
 
 bool CPlugin::LoadShaderFromMemory( const char* szOrigShaderText, char* szFn, char* szProfile,
@@ -4641,6 +5155,9 @@ void CPlugin::CleanUpMyDX9Stuff(int final_cleanup)
     }
     // just force this:
     m_pState->m_bBlending = false;
+    ResetCustomTransitionDevice();
+    if (final_cleanup)
+        m_customTransitions.clear();
 
 
     if (GetDevice())
@@ -6840,6 +7357,20 @@ LRESULT CPlugin::MyWindowProc(HWND hWnd, unsigned uMsg, WPARAM wParam, LPARAM lP
          break;
 
     case WM_KEYDOWN:    // virtual-key codes
+        if (wParam == 'P' && m_UI_mode == UI_REGULAR && bCtrlHeldDown && !bShiftHeldDown &&
+            !(GetKeyState(VK_MENU) & 0x8000))
+        {
+            if (!(lParam & (static_cast<LPARAM>(1) << 30)))
+            {
+                const int next = (static_cast<int>(m_transitionMode) + 1) % 3;
+                m_transitionMode = static_cast<TransitionMode>(next);
+                m_transitionCatalogScanned = false;
+                const wchar_t* modes[] = {L"Transitions: Normal", L"Transitions: Custom", L"Transitions: Hybrid"};
+                std::wstring notification = modes[next];
+                AddNotif(notification.data());
+            }
+            return 0;
+        }
         if (wParam == 'H' && m_UI_mode == UI_REGULAR &&
             (GetKeyState(VK_CONTROL) & 0x8000) && !(GetKeyState(VK_MENU) & 0x8000) &&
             !(GetKeyState(VK_SHIFT) & 0x8000))
@@ -8439,6 +8970,8 @@ int CPlugin::HandleRegularKey(WPARAM wParam)
 		//if (m_pState->m_fVideoEchoAlpha.eval(-1) < 0) m_pState->m_fVideoEchoAlpha = 0;
 		//return 0; // we processed (or absorbed) the key
 	case 'P':
+        if (CycleCustomTransition())
+            return 0;
 
         m_nTransitionBlendPattern++;
         if (m_nTransitionBlendPattern >= (TransitionLimit + 1))
@@ -9143,7 +9676,7 @@ void CPlugin::LoadRandomPreset(float fBlendTime)
 	LoadPreset(szFile.c_str(), fBlendTime);
 }
 
-void CPlugin::RandomizeBlendPattern()
+void CPlugin::RandomizeBlendPattern(bool forceRandom)
 {
     if (!m_vertinfo)
         return;
@@ -9151,7 +9684,7 @@ void CPlugin::RandomizeBlendPattern()
     // note: we now avoid constant uniform blend b/c it's half-speed for shader blending.
     //       (both old & new shaders would have to run on every pixel...)           reenabled due to further notice
     std::uniform_int_distribution<int> dist(0, TransitionLimit);
-    int mixtype = m_nTransitionBlendPattern > -1 ? m_nTransitionBlendPattern : dist(gen);//rand()%4;
+    int mixtype = !forceRandom && m_nTransitionBlendPattern > -1 ? m_nTransitionBlendPattern : dist(gen);
 
     if (mixtype==0)
     {
@@ -10389,6 +10922,17 @@ void CPlugin::LoadPreset(const wchar_t *szPresetFilename, float fBlendTime)
 
     if (fBlendTime == 0)
     {
+        EndCustomTransition();
+        if (m_loadingTransition || m_pendingTransition || m_transitionFallback)
+        {
+            m_loadingTransition.reset();
+            m_pendingTransition.reset();
+            m_transitionFeedbackReady = false;
+            m_transitionFallback = false;
+            m_nLoadingPreset = 0;
+            m_NewShaders.comp.Clear();
+            m_NewShaders.warp.Clear();
+        }
         // do it all NOW!
 	    if (wcscmp(loadPresetFilename, m_szCurrentPresetFile) != 0) //[sic]
 		    StringCchCopyW(m_szCurrentPresetFile, _countof(m_szCurrentPresetFile), loadPresetFilename);
@@ -10411,13 +10955,8 @@ void CPlugin::LoadPreset(const wchar_t *szPresetFilename, float fBlendTime)
 	    m_fPresetStartTime = GetTime();
 	    m_fNextPresetTime = -1.0f;		// flags UpdateTime() to recompute this
 
-        // release stuff from m_OldShaders, then move m_shaders to m_OldShaders, then load the new shaders.
-        SafeRelease( m_OldShaders.comp.ptr );
-        SafeRelease( m_OldShaders.warp.ptr );
-        SafeRelease( m_OldShaders.comp.CT );
-        SafeRelease( m_OldShaders.warp.CT );
-        m_OldShaders = m_shaders;
-        ZeroMemory(&m_shaders, sizeof(PShaderSet));
+        m_OldShaders.comp.TakeFrom(m_shaders.comp);
+        m_OldShaders.warp.TakeFrom(m_shaders.warp);
 
         LoadShaders(&m_shaders, m_pState, false, false);
         m_OldShaders.comp.Clear();
@@ -10428,9 +10967,8 @@ void CPlugin::LoadPreset(const wchar_t *szPresetFilename, float fBlendTime)
     else
     {
         // set ourselves up to load the preset (and esp. compile shaders) a little bit at a time
-        SafeRelease( m_NewShaders.comp.ptr );
-        SafeRelease( m_NewShaders.warp.ptr );
-        ZeroMemory(&m_NewShaders, sizeof(PShaderSet));
+        m_NewShaders.comp.Clear();
+        m_NewShaders.warp.Clear();
 
         DWORD ApplyFlags = STATE_ALL;
         ApplyFlags ^= (m_bWarpShaderLock ? STATE_WARP : 0);
@@ -10469,6 +11007,16 @@ void CPlugin::LoadPresetTick()
         // just loads one shader (warp or comp) then returns.
         LoadShaders(&m_NewShaders, m_pNewState, true, false);
     }
+    else if (m_nLoadingPreset == 6)
+    {
+        PrepareCustomTransition();
+    }
+    else if (m_nLoadingPreset == 7)
+    {
+        // Keep rendering the outgoing preset while shader compilation completes.
+        if (!FinishPreparingCustomTransition())
+            return;
+    }
     else if (m_nLoadingPreset == 8)
     {
         // finished loading the shaders - apply the preset!
@@ -10483,21 +11031,37 @@ void CPlugin::LoadPresetTick()
 	    m_pState = m_pNewState;
 	    m_pNewState = temp;
 
-        if (m_fLoadingPresetBlendTime >= 0.001f)
+        if (m_transitionFeedbackReady)
+            m_activeTransition = m_pendingTransition;
+        else
+            EndCustomTransition();
+        if (m_activeTransition)
         {
-            RandomizeBlendPattern();
-		    m_pState->StartBlendFrom(m_pOldState, GetTime(), m_fLoadingPresetBlendTime);
+            m_pState->m_bBlending = false;
+            m_transitionDuration = m_fLoadingPresetBlendTime;
+            m_transitionElapsed = m_transitionDelta = 0.0f;
+            m_transitionFrame = 0;
+            m_transitionLastFrame = -1;
+            m_transitionRandStatic = NextTransitionRandom();
         }
+        else if (m_fLoadingPresetBlendTime >= 0.001f)
+        {
+            SafeRelease(m_transitionDrawState.p);
+            RandomizeBlendPattern(m_transitionFallback || static_cast<bool>(m_pendingTransition));
+            m_pState->StartBlendFrom(m_pOldState, GetTime(), m_fLoadingPresetBlendTime);
+        }
+        m_pendingTransition.reset();
+        m_transitionFeedbackReady = false;
+        m_transitionFallback = false;
 
 	    m_fPresetStartTime = GetTime();
 	    m_fNextPresetTime = -1.0f;		// flags UpdateTime() to recompute this
 
-        // release stuff from m_OldShaders, then move m_shaders to m_OldShaders, then load the new shaders.
-        SafeRelease( m_OldShaders.comp.ptr );
-        SafeRelease( m_OldShaders.warp.ptr );
-        m_OldShaders = m_shaders;
-        m_shaders = m_NewShaders;
-        ZeroMemory(&m_NewShaders, sizeof(PShaderSet));
+        // Transfer shaders and their constant tables along with the presets.
+        m_OldShaders.comp.TakeFrom(m_shaders.comp);
+        m_OldShaders.warp.TakeFrom(m_shaders.warp);
+        m_shaders.comp.TakeFrom(m_NewShaders.comp);
+        m_shaders.warp.TakeFrom(m_NewShaders.warp);
 
         // end slow-preset-load mode
         m_nLoadingPreset = 0;
@@ -11922,6 +12486,17 @@ void CPlugin::KillSprite(int iSlot)
     m_texmgr.KillTex(iSlot);
 }
 
+void CPlugin::UploadShaderFft(IDirect3DTexture9* texture, const ShaderFftEnvelope& envelope)
+{
+    D3DLOCKED_RECT rect = {};
+    if (!texture || FAILED(texture->LockRect(0, &rect, nullptr, D3DLOCK_DISCARD)))
+        return;
+
+    memcpy(rect.pBits, envelope.smoothed, sizeof(envelope.smoothed));
+    memcpy(static_cast<BYTE*>(rect.pBits) + rect.Pitch, envelope.peak, sizeof(envelope.peak));
+    texture->UnlockRect(0);
+}
+
 void CPlugin::DoCustomSoundAnalysis()
 {
 	//Now uses configurations via beatdrop.ini, don't modify here.
@@ -12014,10 +12589,32 @@ void CPlugin::DoCustomSoundAnalysis()
     
     float fftScaling = m_nFFTShaderScaling;   // FFT scaling is now controlled via .ini setting file.
 
-    // Apply FFT smoothing and upload to GPU texture
+    // Both preset shaders react to the same audio, with independent envelopes.
+    float normalized[MY_FFT_SHADER_SAMPLES];
+    for (int fi = 0; fi < MY_FFT_SHADER_SAMPLES; ++fi)
     {
-        float attack = m_pState->m_fFFTAttack.eval(GetTime());  // Reads FFT Attack from state
-        float decay  = m_pState->m_fFFTDecay.eval(GetTime());   // Reads FFT Decay from state
+        float mono = (fShaderSpecLeft[fi] + fShaderSpecRight[fi]) * 0.5f;
+        // Normalize FFT with RMS.
+        mono = (mono / s_fftRMS) * fftScaling;
+
+        mono -= m_nFFTShaderNoiseFloor;
+        if (mono < 0.0f) mono = 0.0f;
+        // Attenuate low-frequency bins to reduce bass over-accentuation.
+        // Bins below ~2000 Hz (bin ~24) are progressively reduced.
+        // The curve ramps from 0.15 at bin 0 to 1.0 at bin 24.
+        const int kBassRampEnd = 24;
+        if (fi < kBassRampEnd)
+        {
+            float t = (float)fi / (float)kBassRampEnd;
+            float lowcut = 0.15f + 0.85f * (t*t);
+            mono *= lowcut;
+        }
+        normalized[fi] = mono;
+    }
+    const auto smooth = [&](CState* state, ShaderFftEnvelope& envelope, IDirect3DTexture9* texture)
+    {
+        float attack = state->m_fFFTAttack.eval(GetTime());
+        float decay  = state->m_fFFTDecay.eval(GetTime());
         float decayFactor = (1.0f - decay) * (1.0f - decay);
 
         // FPS-independent: scale both coefficients relative to 60fps reference
@@ -12026,62 +12623,38 @@ void CPlugin::DoCustomSoundAnalysis()
         const float kVisibleFloor = 5e-8f;
         for (int fi = 0; fi < MY_FFT_SHADER_SAMPLES; fi++)
         {
-            float mono = (fShaderSpecLeft[fi] + fShaderSpecRight[fi]) * 0.5f;
-            // Normalize FFT with RMS.
-            mono = (mono / s_fftRMS) * fftScaling;
-
-            mono -= m_nFFTShaderNoiseFloor;
-            if (mono < 0.0f) mono = 0.0f;
-            // Attenuate low-frequency bins to reduce bass over-accentuation.
-            // Bins below ~2000 Hz (bin ~24) are progressively reduced.
-            // The curve ramps from 0.15 at bin 0 to 1.0 at bin 24.
-            const int kBassRampEnd = 24;
-            if (fi < kBassRampEnd)
-            {
-                float t = (float)fi / (float)kBassRampEnd;
-                float lowcut = 0.15f + 0.85f * (t*t);
-                mono *= lowcut;
-            }
-            if (mono > m_fFFTSmoothed[fi])
-                m_fFFTSmoothed[fi] += (mono - m_fFFTSmoothed[fi]) * attackPerFrame;
+            const float mono = normalized[fi];
+            if (mono > envelope.smoothed[fi])
+                envelope.smoothed[fi] += (mono - envelope.smoothed[fi]) * attackPerFrame;
             else
-                m_fFFTSmoothed[fi] += (mono - m_fFFTSmoothed[fi]) * decayPerFrame;
-            if (m_fFFTSmoothed[fi] < kVisibleFloor)
-                m_fFFTSmoothed[fi] = 0.0f;
+                envelope.smoothed[fi] += (mono - envelope.smoothed[fi]) * decayPerFrame;
+            if (envelope.smoothed[fi] < kVisibleFloor)
+                envelope.smoothed[fi] = 0.0f;
         }
         // Update peak hold: hold for 1 second then decay
         for (int fi = 0; fi < MY_FFT_SHADER_SAMPLES; fi++)
         {
-            if (m_fFFTSmoothed[fi] >= m_fFFTPeak[fi])
+            if (envelope.smoothed[fi] >= envelope.peak[fi])
             {
-                m_fFFTPeak[fi] = m_fFFTSmoothed[fi];
-                m_nFFTPeakHold[fi] = GetFps() * (.25 + (decay*.75)); // FPS-independent; decay-controllable peak falling
+                envelope.peak[fi] = envelope.smoothed[fi];
+                envelope.hold[fi] = GetFps() * (.25 + (decay*.75)); // FPS-independent; decay-controllable peak falling
             }
-            else if (m_nFFTPeakHold[fi] > 0)
-                m_nFFTPeakHold[fi]--;
+            else if (envelope.hold[fi] > 0)
+                envelope.hold[fi]--;
             else
             {
-                m_fFFTPeak[fi] *= exp(-1/fps/.3); // ~3% drop per frame, creates that smooth gravity-fall effect, FPS independent
-                //if (m_fFFTPeak[fi] < kVisibleFloor) m_fFFTPeak[fi] = 0.0f;
-                if (m_fFFTPeak[fi] < 0.0f) m_fFFTPeak[fi] = 0.0f;
+                envelope.peak[fi] *= exp(-1/fps/.3); // ~3% drop per frame, creates that smooth gravity-fall effect, FPS independent
+                //if (envelope.peak[fi] < kVisibleFloor) envelope.peak[fi] = 0.0f;
+                if (envelope.peak[fi] < 0.0f) envelope.peak[fi] = 0.0f;
             }
         }
-        if (m_lpFFTTexture)
-        {
-            D3DLOCKED_RECT r;
-            if (D3D_OK == m_lpFFTTexture->LockRect(0, &r, NULL, D3DLOCK_DISCARD))
-            {
-                float* row0 = (float*)r.pBits;
-                float* row1 = (float*)((BYTE*)r.pBits + r.Pitch);
-                for (int fi = 0; fi < MY_FFT_SHADER_SAMPLES; fi++)
-                {
-                    row0[fi] = m_fFFTSmoothed[fi];
-                    row1[fi] = m_fFFTPeak[fi];
-                }
-                m_lpFFTTexture->UnlockRect(0);
-            }
-        }
+        UploadShaderFft(texture, envelope);
+    };
+    smooth(m_pState, m_shaderFft, m_lpFFTTexture);
+    if (m_activeTransition)
+        smooth(m_pOldState, m_transitionFft, m_transitionFftTexture.p);
 
+    {
         // Upload Waveform data to GPU texture
         if (m_lpWaveTexture)
         {

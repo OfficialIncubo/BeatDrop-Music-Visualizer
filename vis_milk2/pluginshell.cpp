@@ -308,6 +308,8 @@ enum TrayMenuCommand
 	TRAY_MENU_AUDIO_SENSITIVITY_BASE = 2100,
 	TRAY_MENU_FPS_BASE = 2200,
 	TRAY_MENU_TRANSITION_BASE = 2600,
+    TRAY_MENU_TRANSITION_MODE_BASE = 2620,
+    TRAY_MENU_CUSTOM_TRANSITION_SELECT = 2623,
 	TRAY_MENU_HARDCUT_BASE = 2700,
     TRAY_MENU_WEBCAM_MODE_BASE = 2800,
     TRAY_MENU_WEBCAM_OPACITIES = 2810,
@@ -333,12 +335,22 @@ static void ExecuteTrayMenuCommand(HWND hwnd, UINT command, LPARAM value = 0);
 
 struct ContextMenuRequest
 {
+    struct CustomTransitionItem
+    {
+        std::wstring filename;
+        std::wstring label;
+        bool selected;
+    };
+
     HWND hwnd;
     bool visualWindowMenu;
     BeatDropWebcam::Mode webcamMode;
     bool hdrActive;
     std::wstring selectedCamera;
     unsigned long long cameraSelection;
+    CPlugin::TransitionMode transitionMode;
+    int transitionPattern;
+    std::vector<CustomTransitionItem> customTransitions;
 };
 
 static constexpr int WebcamOpacityResolution = 1000;
@@ -566,13 +578,15 @@ static void ShowTrayContextMenu(const ContextMenuRequest& request)
 	HMENU menu = CreatePopupMenu();
 	HMENU sensitivityMenu = CreatePopupMenu();
 	HMENU fpsMenu = CreatePopupMenu();
+    HMENU transitionTypeMenu = CreatePopupMenu();
 	HMENU transitionMenu = CreatePopupMenu();
 	HMENU hardcutMenu = CreatePopupMenu();
-	if (!menu || !sensitivityMenu || !fpsMenu || !transitionMenu || !hardcutMenu)
+	if (!menu || !sensitivityMenu || !fpsMenu || !transitionTypeMenu || !transitionMenu || !hardcutMenu)
 	{
 		if (menu) DestroyMenu(menu);
 		if (sensitivityMenu) DestroyMenu(sensitivityMenu);
 		if (fpsMenu) DestroyMenu(fpsMenu);
+        if (transitionTypeMenu) DestroyMenu(transitionTypeMenu);
 		if (transitionMenu) DestroyMenu(transitionMenu);
 		if (hardcutMenu) DestroyMenu(hardcutMenu);
 		return;
@@ -619,6 +633,7 @@ static void ShowTrayContextMenu(const ContextMenuRequest& request)
         DestroyMenu(menu);
         DestroyMenu(sensitivityMenu);
         DestroyMenu(fpsMenu);
+        DestroyMenu(transitionTypeMenu);
         DestroyMenu(transitionMenu);
         DestroyMenu(hardcutMenu);
         return;
@@ -677,6 +692,15 @@ static void ShowTrayContextMenu(const ContextMenuRequest& request)
 	}
 	AppendMenuW(menu, MF_POPUP, reinterpret_cast<UINT_PTR>(fpsMenu), L"FPS limit");
 
+    const wchar_t* transitionModeNames[] = { L"Normal", L"Custom", L"Hybrid" };
+    for (UINT i = 0; i < _countof(transitionModeNames); ++i)
+    {
+        AppendMenuW(transitionTypeMenu,
+            MF_STRING | (static_cast<UINT>(request.transitionMode) == i ? MF_CHECKED : MF_UNCHECKED),
+            TRAY_MENU_TRANSITION_MODE_BASE + i, transitionModeNames[i]);
+    }
+    AppendMenuW(menu, MF_POPUP, reinterpret_cast<UINT_PTR>(transitionTypeMenu), L"Transition type");
+
 	const wchar_t* transitionNames[] = {
 		L"Random", L"Fade", L"Directional Wipe", L"Plasma", L"Radial",
 		L"Clock", L"Spiral/Snail", L"Rhombus/Diamond", L"Nuclear Clock",
@@ -684,13 +708,31 @@ static void ShowTrayContextMenu(const ContextMenuRequest& request)
 		L"Kaleidoscope", L"Moebius Strip", L"Star", L"Disco Floor",
 		L"Fire/Flame", L"Whirlpool Drain", L"Julia Fractal"
 	};
-	for (int value = -1; value <= 18; ++value)
-	{
-		const int nameIndex = value + 1;
-		AppendMenuW(transitionMenu,
-			MF_STRING | (g_plugin.m_nTransitionBlendPattern == value ? MF_CHECKED : MF_UNCHECKED),
-			TRAY_MENU_TRANSITION_BASE + nameIndex, transitionNames[nameIndex]);
-	}
+    const UINT customTransitionBase = TRAY_MENU_WEBCAM_DEVICE_BASE + static_cast<UINT>(cameras.size());
+    const bool includeBuiltIns = request.transitionMode != CPlugin::TransitionMode::Custom;
+    const UINT builtInCount = includeBuiltIns ? _countof(transitionNames) : 1;
+    for (UINT i = 0; i < builtInCount; ++i)
+    {
+        AppendMenuW(transitionMenu,
+            MF_STRING | (request.transitionPattern == static_cast<int>(i) - 1 ? MF_CHECKED : MF_UNCHECKED),
+            TRAY_MENU_TRANSITION_BASE + i, transitionNames[i]);
+    }
+    if (!request.customTransitions.empty())
+    {
+        AppendMenuW(transitionMenu, MF_SEPARATOR, 0, nullptr);
+        for (size_t i = 0; i < request.customTransitions.size(); ++i)
+        {
+            const auto& transition = request.customTransitions[i];
+            std::wstring label;
+            for (wchar_t ch : transition.label) { label += ch; if (ch == L'&') label += ch; }
+            AppendMenuW(transitionMenu, MF_STRING | (transition.selected ? MF_CHECKED : MF_UNCHECKED),
+                customTransitionBase + i, label.c_str());
+        }
+    }
+    else if (!includeBuiltIns)
+    {
+        AppendMenuW(transitionMenu, MF_STRING | MF_GRAYED, 0, L"No custom transitions found");
+    }
 	AppendMenuW(menu, MF_POPUP, reinterpret_cast<UINT_PTR>(transitionMenu), L"Transition pattern");
 
 	const wchar_t* hardcutNames[] = {
@@ -759,11 +801,18 @@ static void ShowTrayContextMenu(const ContextMenuRequest& request)
         // Synchronous dispatch keeps this borrowed string alive until it is copied.
         SendMessageW(hwnd, WM_TRAY_MENU_COMMAND, TRAY_MENU_WEBCAM_SELECT, reinterpret_cast<LPARAM>(&id));
     }
+    else if (command >= customTransitionBase &&
+        command - customTransitionBase < request.customTransitions.size())
+    {
+        const auto& filename = request.customTransitions[command - customTransitionBase].filename;
+        SendMessageW(hwnd, WM_TRAY_MENU_COMMAND, TRAY_MENU_CUSTOM_TRANSITION_SELECT, reinterpret_cast<LPARAM>(&filename));
+    }
     else if (command != 0)
         PostMessageW(hwnd, WM_TRAY_MENU_COMMAND, command, 0);
 
 	DestroyMenu(fpsMenu);
 	DestroyMenu(sensitivityMenu);
+    DestroyMenu(transitionTypeMenu);
 	DestroyMenu(transitionMenu);
 	DestroyMenu(hardcutMenu);
 	DestroyMenu(menu);
@@ -784,7 +833,25 @@ static void BeginContextMenu(HWND hwnd, bool visualWindowMenu)
 		return;
 
 	ContextMenuRequest* request = new ContextMenuRequest{ hwnd, visualWindowMenu,
-        g_plugin.m_webcam.GetMode(), g_plugin.m_hdr.Active(), g_plugin.m_webcam.SelectedDevice(), g_plugin.m_webcam.CameraSelection() };
+        g_plugin.m_webcam.GetMode(), g_plugin.m_hdr.Active(), g_plugin.m_webcam.SelectedDevice(),
+        g_plugin.m_webcam.CameraSelection(), g_plugin.m_transitionMode, g_plugin.m_nTransitionBlendPattern, {} };
+
+    // Refresh on the renderer thread and pass only display data to the menu thread.
+    if (request->transitionMode != CPlugin::TransitionMode::Normal)
+    {
+        g_plugin.ScanCustomTransitions(false);
+        if (request->transitionMode == CPlugin::TransitionMode::Custom || !g_plugin.m_customTransitionFile.empty())
+            request->transitionPattern = -1;
+        for (const auto& entry : g_plugin.m_customTransitions)
+        {
+            if (entry->failed)
+                continue;
+            const bool selected = _wcsicmp(entry->filename.c_str(), g_plugin.m_customTransitionFile.c_str()) == 0;
+            request->customTransitions.push_back({entry->filename, g_plugin.CustomTransitionLabel(*entry), selected});
+            if (selected)
+                request->transitionPattern = -2; // The checkmark belongs to a custom item.
+        }
+    }
 	HANDLE thread = CreateThread(NULL, 0, TrayContextMenuThreadProc, request, 0, NULL);
 	if (thread)
 		CloseHandle(thread);
@@ -872,8 +939,25 @@ static void ExecuteTrayMenuCommand(HWND hwnd, UINT command, LPARAM value)
 	}
 	else if (command >= TRAY_MENU_FPS_BASE && command <= TRAY_MENU_FPS_BASE + 360)
 		g_plugin.SetMaxFPS(command - TRAY_MENU_FPS_BASE);
-	else if (command >= TRAY_MENU_TRANSITION_BASE && command <= TRAY_MENU_TRANSITION_BASE + 19)
-		g_plugin.m_nTransitionBlendPattern = static_cast<int>(command - TRAY_MENU_TRANSITION_BASE) - 1;
+    else if (command >= TRAY_MENU_TRANSITION_MODE_BASE && command < TRAY_MENU_TRANSITION_MODE_BASE + 3)
+    {
+        g_plugin.m_transitionMode = static_cast<CPlugin::TransitionMode>(command - TRAY_MENU_TRANSITION_MODE_BASE);
+        g_plugin.m_transitionCatalogScanned = false;
+    }
+    else if (command == TRAY_MENU_CUSTOM_TRANSITION_SELECT && value)
+    {
+        if (g_plugin.m_transitionMode != CPlugin::TransitionMode::Normal)
+            g_plugin.m_customTransitionFile = *reinterpret_cast<const std::wstring*>(value);
+    }
+    else if (command >= TRAY_MENU_TRANSITION_BASE && command < TRAY_MENU_TRANSITION_MODE_BASE)
+    {
+        const int pattern = static_cast<int>(command - TRAY_MENU_TRANSITION_BASE) - 1;
+        if (g_plugin.m_transitionMode != CPlugin::TransitionMode::Custom)
+            g_plugin.m_nTransitionBlendPattern = pattern;
+        if (g_plugin.m_transitionMode == CPlugin::TransitionMode::Hybrid ||
+            (g_plugin.m_transitionMode == CPlugin::TransitionMode::Custom && pattern == -1))
+            g_plugin.m_customTransitionFile.clear();
+    }
 	else if (command >= TRAY_MENU_HARDCUT_BASE && command <= TRAY_MENU_HARDCUT_BASE + 12)
 		g_plugin.SetHardcutMode(static_cast<int>(command - TRAY_MENU_HARDCUT_BASE));
 	else if (command == TRAY_MENU_LOCK_PRESET)
@@ -1655,14 +1739,15 @@ void CPluginShell::StartDesktopModeRecoveryTimers(HWND hwnd)
 void CPluginShell::ResetTimeVariable()
 {
 	// A soft cut has already installed the destination preset as m_pState.
-	// Finish its cross-fade before moving the clock backwards so blend progress
-	// cannot become negative and render an invalid intermediate frame.
+	// Finish a native cross-fade before moving its clock backwards. A custom
+	// blend has its own clock, which can be rebased without changing progress.
 	if (g_plugin.m_pState && g_plugin.m_pState->m_bBlending)
 		g_plugin.m_pState->m_bBlending = false;
 
 	// Error notifications use the visualizer time. Shift their lifetime along
 	// with the clock so resetting it does not expire messages prematurely.
 	const float timeOffset = m_time;
+	g_plugin.RebaseCustomTransitionClock(timeOffset);
 	if (timeOffset != 0.0f)
 	{
 		std::lock_guard<std::mutex> lock(g_plugin.m_errorsMutex);
@@ -1673,7 +1758,7 @@ void CPluginShell::ResetTimeVariable()
 		}
 	}
 	m_time = 0;
-	g_plugin.m_fPresetStartTime = g_plugin.GetTime();
+	g_plugin.m_fStartTime = g_plugin.m_fPresetStartTime = g_plugin.GetTime();
 	g_plugin.m_fNextPresetTime = -1.0f;
 }
 

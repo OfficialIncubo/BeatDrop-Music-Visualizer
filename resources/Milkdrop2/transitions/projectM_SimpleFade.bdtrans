@@ -1,0 +1,10 @@
+name: projectM Simple Fade
+author: Kai Blaschke & Incubo_
+description:
+Simple crossfade effect from old to new | transpiled in HLSL and hand-written by Incubo_/Se7enSlasher
+
+code:
+shader_body
+{
+    ret = float4(lerp(tex2D(mainOld, uv).xyz, tex2D(mainNew, uv).xyz, progressLinear), 1);
+}

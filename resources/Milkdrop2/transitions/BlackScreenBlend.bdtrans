@@ -1,0 +1,13 @@
+name: Black Screen Blend
+author: Incubo_
+description: A recreation of one of the Kaufland's Digital Signage Transition which I've remembered of
+code:
+shader_body
+{
+    float3 imgOld = tex2D(mainOld, uv).rgb;
+    float3 imgNew = tex2D(mainNew, uv).rgb;
+    float progressToBlack = saturate(progressLinear * 2.0);
+    float progressToNewImage = saturate(progressLinear * 2.0 - 1.0);
+
+    ret = imgOld * (1.0 - progressToBlack) + imgNew * progressToNewImage;
+}

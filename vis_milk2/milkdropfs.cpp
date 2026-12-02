@@ -1001,120 +1001,286 @@ void CPlugin::RunPerFrameEquations(int code)
     }
 }
 
-bool CPlugin::RenderFrame(int bRedraw)
+
+namespace
 {
-	int i;
-
-    float fDeltaT = 1.0f/GetFps();
-
-	if (bRedraw)
+HRESULT CopyTransitionTarget(IDirect3DDevice9* device, IDirect3DSurface9* source,
+                             const D3DSURFACE_DESC& desc, IDirect3DTexture9*& destination)
+{
+    D3DSURFACE_DESC existing = {};
+    if (destination && (FAILED(destination->GetLevelDesc(0, &existing)) ||
+        existing.Width != desc.Width || existing.Height != desc.Height || existing.Format != desc.Format))
     {
-	    // pre-un-flip buffers, so we are redoing the same work as we did last frame...
-	    IDirect3DTexture9* pTemp = m_lpVS[0];
-	    m_lpVS[0] = m_lpVS[1];
-	    m_lpVS[1] = pTemp;
+        SafeRelease(destination);
+    }
+    if (!destination)
+    {
+        const HRESULT result = device->CreateTexture(desc.Width, desc.Height, 1, D3DUSAGE_RENDERTARGET,
+            desc.Format, D3DPOOL_DEFAULT, &destination, nullptr);
+        if (FAILED(result))
+            return result;
     }
 
-	if (GetFrame()==0)
-	{
-		m_fStartTime = GetTime();
-		m_fPresetStartTime = GetTime();
-	}
+    BeatDropText::ComPtr<IDirect3DSurface9> surface;
+    const HRESULT result = destination->GetSurfaceLevel(0, &surface.p);
+    return FAILED(result) ? result : device->StretchRect(source, nullptr, surface.p, nullptr, D3DTEXF_NONE);
+}
+}
 
-	if (m_fNextPresetTime < 0)
-	{
-		std::uniform_real_distribution<float> dist(0.0f, 1.0f);
-		float dt = m_fTimeBetweenPresetsRand * dist(gen);
-		m_fNextPresetTime = GetTime() + m_fBlendTimeAuto + m_fTimeBetweenPresets + dt;
-	}
 
-    if (!bRedraw)
+namespace
+{
+bool CloneTransitionFeedback(IDirect3DDevice9* device, IDirect3DTexture9* source, IDirect3DTexture9*& destination)
+{
+    BeatDropText::ComPtr<IDirect3DSurface9> surface;
+    D3DSURFACE_DESC desc = {};
+    return source && SUCCEEDED(source->GetSurfaceLevel(0, &surface.p)) &&
+        SUCCEEDED(surface.p->GetDesc(&desc)) &&
+        SUCCEEDED(CopyTransitionTarget(device, surface.p, desc, destination));
+}
+}
+
+void CPlugin::PrepareTransitionFeedback(IDirect3DDevice9* device)
+{
+    m_transitionFeedbackReady = false;
+    for (int i = 0; i < 2; ++i)
+        if (!CloneTransitionFeedback(device, m_lpVS[i], m_transitionFeedback[i]))
+        {
+            ReportCustomTransitionError(m_pendingTransition->filename, "Could not copy preset feedback. Using a built-in transition.");
+            return;
+        }
+
+    m_transitionBlurUsed = 0;
+#if NUM_BLUR_TEX > 0
+    const PShaderInfo* shaders[] = {&m_shaders.warp, &m_shaders.comp};
+    for (const auto* shader : shaders)
+        for (const auto code : shader->params.m_texcode)
+            if (code >= TEX_BLUR1 && code < TEX_BLUR_LAST)
+                m_transitionBlurUsed = (std::max)(m_transitionBlurUsed, code - TEX_BLUR1 + 1);
+
+    for (int i = 0; i < (std::min)(NUM_BLUR_TEX, m_transitionBlurUsed * 2); ++i)
+        if (!CloneTransitionFeedback(device, m_lpBlur[i], m_transitionBlur[i]))
+        {
+            ReportCustomTransitionError(m_pendingTransition->filename, "Could not copy preset blur textures. Using a built-in transition.");
+            return;
+        }
+#endif
+
+    // Motion vectors use the preceding warp mesh. Keep it with its feedback.
+    const size_t vertexCount = size_t(m_nGridX + 1) * (m_nGridY + 1);
+    m_transitionWarpMesh.assign(m_verts, m_verts + vertexCount);
+
+    if (m_lpFFTTexture)
     {
-        m_rand_frame = D3DXVECTOR4(FRAND, FRAND, FRAND, FRAND);
-
-	    // randomly change the preset, if it's time
-	    if (m_fNextPresetTime < GetTime())
-	    {
-            if (m_nLoadingPreset==0) // don't start a load if one is already underway!
-		        LoadRandomPreset(m_fBlendTimeAuto);
-	    }
-
-	    // randomly spawn Song Title, if time
-	    if (m_fTimeBetweenRandomSongTitles > 0 &&
-		    !m_supertext.bRedrawSuperText &&
-		    GetTime() >= m_supertext.fStartTime + m_supertext.fDuration + 1.0f/GetFps())
-	    {
-		    int n = GetNumToSpawn(GetTime(), fDeltaT, 1.0f/m_fTimeBetweenRandomSongTitles, 0.5f, m_nSongTitlesSpawned);
-		    if (n > 0)
-		    {
-			    LaunchSongTitleAnim();
-			    m_nSongTitlesSpawned += n;
-		    }
-	    }
-
-	    // randomly spawn Custom Message, if time
-	    if (m_fTimeBetweenRandomCustomMsgs > 0 &&
-		    !m_supertext.bRedrawSuperText &&
-		    GetTime() >= m_supertext.fStartTime + m_supertext.fDuration + 1.0f/GetFps())
-	    {
-		    int n = GetNumToSpawn(GetTime(), fDeltaT, 1.0f/m_fTimeBetweenRandomCustomMsgs, 0.5f, m_nCustMsgsSpawned);
-		    if (n > 0)
-		    {
-			    LaunchCustomMessage(-1);
-			    m_nCustMsgsSpawned += n;
-		    }
-	    }
-
-	    // update m_fBlendProgress;
-	    if (m_pState->m_bBlending)
-	    {
-		    m_pState->m_fBlendProgress = (GetTime() - m_pState->m_fBlendStartTime) / m_pState->m_fBlendDuration;
-		    if (m_pState->m_fBlendProgress > 1.0f)
-		    {
-			    m_pState->m_bBlending = false;
-                m_OldShaders.comp.Clear();
-                m_OldShaders.warp.Clear();
-		    }
-	    }
-
-	    // handle hard cuts here (just after new sound analysis)
-	    static float m_fHardCutThresh;
-	    if (GetFrame() == 0)
-		    m_fHardCutThresh = m_fHardCutLoudnessThresh*2.0f;
-	    if (GetFps() > 1.0f && !m_bHardCutsDisabled && !m_bPresetLockedByUser && !m_bPresetLockedByCode)
-	    {
-		    if (mysound.imm_rel[0] + mysound.imm_rel[1] + mysound.imm_rel[2] > m_fHardCutThresh*3.0f)
-		    {
-                if (m_nLoadingPreset==0) // don't start a load if one is already underway!
-		            LoadRandomPreset(0.0f);
-			    m_fHardCutThresh *= 2.0f;
-		    }
-		    else
-		    {
-			    /*
-			    float halflife_modified = m_fHardCutHalflife*0.5f;
-			    //thresh = (thresh - 1.5f)*0.99f + 1.5f;
-			    float k = -0.69315f / halflife_modified;*/
-			    float k = -1.3863f / (m_fHardCutHalflife*GetFps());
-			    //float single_frame_multiplier = powf(2.7183f, k / GetFps());
-			    float single_frame_multiplier = expf(k);
-			    m_fHardCutThresh = (m_fHardCutThresh - m_fHardCutLoudnessThresh)*single_frame_multiplier + m_fHardCutLoudnessThresh;
-		    }
-	    }
-
-	    // smooth & scale the audio data, according to m_state, for display purposes
-	    float scale = m_pState->m_fWaveScale.eval(GetTime()) / 128.0f;
-	    mysound.fWave[0][0] *= scale;
-	    mysound.fWave[1][0] *= scale;
-	    float mix2 = m_pState->m_fWaveSmoothing.eval(GetTime());
-	    float mix1 = scale*(1.0f - mix2);
-	    for (i=1; i<576; i++)
-	    {
-		    mysound.fWave[0][i] = mysound.fWave[0][i]*mix1 + mysound.fWave[0][i-1]*mix2;
-		    mysound.fWave[1][i] = mysound.fWave[1][i]*mix1 + mysound.fWave[1][i-1]*mix2;
-	    }
+        if (!m_transitionFftTexture.p && FAILED(device->CreateTexture(MY_FFT_SHADER_SAMPLES, 2, 1,
+            D3DUSAGE_DYNAMIC, D3DFMT_R32F, D3DPOOL_DEFAULT, &m_transitionFftTexture.p, nullptr)))
+        {
+            ReportCustomTransitionError(m_pendingTransition->filename, "Could not allocate an outgoing FFT texture. Using a built-in transition.");
+            return;
+        }
+        m_transitionFft = m_shaderFft;
+        UploadShaderFft(m_transitionFftTexture.p, m_transitionFft);
     }
 
+    // Transfer held shape textures with the outgoing preset. The destination
+    // starts with its own shape captures using the inherited feedback history.
+    m_transitionShapes = std::move(m_shapeTextureCaptures);
+    m_shapeTextureCaptures = {};
+    m_transitionCenteredShape = std::move(m_centeredShapeCapture);
+    m_transitionPresetStart = m_fPresetStartTime;
+    m_transitionPresetEnd = m_fNextPresetTime;
+    memcpy(m_transitionWave, mysound.fWave, sizeof(m_transitionWave));
+    m_transitionFeedbackReady = true;
+}
+
+void CPlugin::EndCustomTransition()
+{
+    if (m_activeTransition)
+    {
+        m_OldShaders.comp.Clear();
+        m_OldShaders.warp.Clear();
+        m_activeTransition.reset();
+    }
+    SafeRelease(m_transitionDrawState.p);
+    m_transitionShapes = {};
+    m_transitionCenteredShape.reset();
+}
+
+bool CPlugin::RenderOutgoingPreset(IDirect3DDevice9* device, int redraw, float delta)
+{
+    BeatDropText::ComPtr<IDirect3DSurface9> target;
+    if (FAILED(device->GetRenderTarget(0, &target.p)))
+        return false;
+
+    auto* outgoing = m_pOldState;
+    const bool wasBlending = outgoing->m_bBlending;
+    outgoing->m_bBlending = false;
+    MYVERTEX* warpMesh = m_transitionWarpMesh.data();
+    auto swapPreset = [&] {
+        std::swap(m_verts, warpMesh);
+        std::swap(m_pState, m_pOldState);
+        std::swap(m_lpVS[0], m_transitionFeedback[0]);
+        std::swap(m_lpVS[1], m_transitionFeedback[1]);
+#if NUM_BLUR_TEX > 0
+        std::swap(m_lpBlur, m_transitionBlur);
+#endif
+        std::swap(m_nHighestBlurTexUsedThisFrame, m_transitionBlurUsed);
+        std::swap(m_shapeTextureCaptures, m_transitionShapes);
+        std::swap(m_centeredShapeCapture, m_transitionCenteredShape);
+        std::swap(m_fPresetStartTime, m_transitionPresetStart);
+        std::swap(m_fNextPresetTime, m_transitionPresetEnd);
+    };
+    swapPreset();
+
+    const bool refreshAtMidpoint = m_shapeTextureMidpointPending;
+    m_shapeTextureMidpointPending = false;
+    m_renderingTransitionOutgoing = true;
+    float waveform[2][576];
+    memcpy(waveform, mysound.fWave, sizeof(waveform));
+    if (redraw)
+    {
+        memcpy(mysound.fWave, m_transitionWave, sizeof(waveform));
+        std::swap(m_lpVS[0], m_lpVS[1]);
+    }
+    else
+    {
+        ScalePresetWaveform();
+        memcpy(m_transitionWave, mysound.fWave, sizeof(waveform));
+    }
+
+    bool highlightsExpanded = false;
+    const bool rendered = RenderPresetScene(device, redraw, delta, true, highlightsExpanded);
+    std::swap(m_lpVS[0], m_lpVS[1]);
+    memcpy(mysound.fWave, waveform, sizeof(waveform));
+    m_renderingTransitionOutgoing = false;
+    m_shapeTextureMidpointPending = refreshAtMidpoint;
+    swapPreset();
+    outgoing->m_bBlending = wasBlending;
+
+    BeatDropText::ComPtr<IDirect3DSurface9> composed;
+    D3DSURFACE_DESC desc = {};
+    const bool captured = rendered && SUCCEEDED(device->GetRenderTarget(0, &composed.p)) &&
+        SUCCEEDED(composed.p->GetDesc(&desc)) &&
+        SUCCEEDED(CopyTransitionTarget(device, composed.p, desc, m_transitionOld.p));
+
+    // On a failed scene draw, recover the original display target before
+    // rendering the incoming preset. HDR can independently fall back to SDR.
+    if (!rendered)
+        device->SetRenderTarget(0, target.p);
+    return captured;
+}
+
+void CPlugin::UpdateCustomTransition()
+{
+    if (m_transitionLastFrame != GetFrame())
+    {
+        if (m_transitionLastFrame < 0)
+            m_transitionStart = GetTime();
+        else
+            ++m_transitionFrame;
+        const float elapsed = GetTime() - m_transitionStart;
+        m_transitionDelta = (std::max)(0.0f, elapsed - m_transitionElapsed);
+        m_transitionElapsed = elapsed;
+        m_transitionRandFrame = NextTransitionRandom();
+        m_transitionLastFrame = GetFrame();
+    }
+
+    if (m_transitionElapsed >= m_transitionDuration)
+        EndCustomTransition();
+}
+
+void CPlugin::RenderCustomTransition(IDirect3DDevice9* device)
+{
+    const auto fail = [&]() {
+        ReportCustomTransitionError(m_activeTransition->filename, "Could not draw the custom transition on this render target. Showing the current preset.");
+        EndCustomTransition();
+    };
+
+    BeatDropText::ComPtr<IDirect3DSurface9> current;
+    D3DSURFACE_DESC desc = {};
+    // HDR can switch the display target between UNORM and FP16 during a blend.
+    // The incoming copy follows that target, while the shader can still sample
+    // the outgoing texture in its original format.
+    if (FAILED(device->GetRenderTarget(0, &current.p)) || FAILED(current.p->GetDesc(&desc)) ||
+        FAILED(CopyTransitionTarget(device, current.p, desc, m_transitionNew.p)))
+    {
+        fail();
+        return;
+    }
+
+    if ((!m_transitionDrawState.p &&
+         FAILED(device->CreateStateBlock(D3DSBT_ALL, &m_transitionDrawState.p))) ||
+        FAILED(m_transitionDrawState.p->Capture()))
+    {
+        fail();
+        return;
+    }
+
+    const float progress = (std::max)(0.0f, m_transitionElapsed / m_transitionDuration);
+    const float boundedProgress = (std::min)(progress, 1.0f);
+    const float remainingProgress = 1.0f - boundedProgress;
+    const float bicubicProgress = boundedProgress < 0.5f
+        ? 4.0f * boundedProgress * boundedProgress * boundedProgress
+        : 1.0f - 4.0f * remainingProgress * remainingProgress * remainingProgress;
+    const float logarithmicProgress = log10f(1.0f + 9.0f * boundedProgress);
+    const float exponentialProgress = (powf(10.0f, boundedProgress) - 1.0f) / 9.0f;
+    const float width = static_cast<float>(desc.Width), height = static_cast<float>(desc.Height);
+    const D3DXVECTOR4 uniforms[] = {
+        {width, height, 1.0f / width, 1.0f / height},
+        {progress, (1.0f - cosf(3.14159265359f * progress)) * 0.5f,
+            bicubicProgress, m_transitionDuration},
+        {m_transitionElapsed, m_transitionDelta, GetFps(), static_cast<float>(m_transitionFrame)},
+        m_transitionRandStatic, m_transitionRandFrame,
+        {mysound.imm_rel[0], mysound.imm_rel[1], mysound.imm_rel[2], 0.0f},
+        {mysound.avg_rel[0], mysound.avg_rel[1], mysound.avg_rel[2], 0.0f},
+        {logarithmicProgress, exponentialProgress, GetTime(), 0.0f}
+    };
+    struct Vertex { float x, y, z, rhw, u, v; };
+    const Vertex quad[] = {
+        {-0.5f,         -0.5f,          0, 1, 0, 0},
+        {width - 0.5f,  -0.5f,          0, 1, 1, 0},
+        {-0.5f,          height - 0.5f, 0, 1, 0, 1},
+        {width - 0.5f,   height - 0.5f, 0, 1, 1, 1}
+    };
+
+    device->SetVertexShader(nullptr);
+    device->SetFVF(D3DFVF_XYZRHW | D3DFVF_TEX1);
+    device->SetRenderState(D3DRS_ZENABLE, FALSE);
+    device->SetRenderState(D3DRS_ALPHATESTENABLE, FALSE);
+    device->SetRenderState(D3DRS_ALPHABLENDENABLE, FALSE);
+    device->SetRenderState(D3DRS_CULLMODE, D3DCULL_NONE);
+    device->SetRenderState(D3DRS_SCISSORTESTENABLE, FALSE);
+    device->SetRenderState(D3DRS_SRGBWRITEENABLE, FALSE);
+    device->SetRenderState(D3DRS_COLORWRITEENABLE, 0xF);
+
+    auto& program = *m_activeTransition;
+    ApplyShaderParams(&program.params, program.constants.p, m_pState, true);
+    const bool drawn = SUCCEEDED(device->SetPixelShader(program.shader.p)) &&
+        SUCCEEDED(device->SetPixelShaderConstantF(0, &uniforms[0].x, _countof(uniforms))) &&
+        SUCCEEDED(device->DrawPrimitiveUP(D3DPT_TRIANGLESTRIP, 2, quad, sizeof(Vertex)));
+    m_transitionDrawState.p->Apply();
+    if (!drawn)
+        fail();
+}
+
+void CPlugin::ScalePresetWaveform()
+{
+    // smooth & scale the audio data, according to m_state, for display purposes
+    float scale = m_pState->m_fWaveScale.eval(GetTime()) / 128.0f;
+    mysound.fWave[0][0] *= scale;
+    mysound.fWave[1][0] *= scale;
+    float mix2 = m_pState->m_fWaveSmoothing.eval(GetTime());
+    float mix1 = scale*(1.0f - mix2);
+    for (int i=1; i<576; i++)
+    {
+	    mysound.fWave[0][i] = mysound.fWave[0][i]*mix1 + mysound.fWave[0][i-1]*mix2;
+	    mysound.fWave[1][i] = mysound.fWave[1][i]*mix1 + mysound.fWave[1][i-1]*mix2;
+    }
+}
+
+bool CPlugin::RenderPresetScene(IDirect3DDevice9* lpDevice, int bRedraw, float fDeltaT,
+                                bool deferHighlights, bool& highlightsExpanded)
+{
     bool bOldPresetUsesWarpShader = (m_pOldState->m_nWarpPSVersion > 0);
     bool bNewPresetUsesWarpShader = (m_pState->m_nWarpPSVersion > 0);
     bool bOldPresetUsesCompShader = (m_pOldState->m_nCompPSVersion > 0);
@@ -1131,22 +1297,10 @@ bool CPlugin::RenderFrame(int bRedraw)
 	// restore any lost surfaces
 	//m_lpDD->RestoreAllSurfaces();
 
-    LPDIRECT3DDEVICE9 lpDevice = GetDevice();
-    if (!lpDevice)
-        return false;
-
-    UpdateLiveTextures();
-
-    std::wstring webcamError, webcamNotice;
-    m_webcam.Update(lpDevice, webcamError, &webcamNotice);
-    if (!webcamError.empty())
-        AddErrorNotif(webcamError.data());
-    else if (!webcamNotice.empty())
-        AddNotif(webcamNotice.data());
-
     // Remember the original backbuffer and zbuffer
-    LPDIRECT3DSURFACE9 pBackBuffer=NULL;//, pZBuffer=NULL;
-    lpDevice->GetRenderTarget( 0, &pBackBuffer );
+    BeatDropText::ComPtr<IDirect3DSurface9> pBackBuffer;
+    if (FAILED(lpDevice->GetRenderTarget(0, &pBackBuffer.p)))
+        return false;
     //lpDevice->GetDepthStencilSurface( &pZBuffer );
 
     // set up render state
@@ -1205,7 +1359,7 @@ bool CPlugin::RenderFrame(int bRedraw)
     }
 
     // render string to m_lpDDSTitle, if necessary
-	if (m_supertext.bRedrawSuperText)
+	if (!m_renderingTransitionOutgoing && m_supertext.bRedrawSuperText)
 	{
 		if (!RenderStringToTitleTexture())
             m_supertext.fStartTime = -1.0f;
@@ -1346,7 +1500,7 @@ bool CPlugin::RenderFrame(int bRedraw)
     DrawCustomShapes(false); // draw these first; better for feedback if the waves draw *over* them.
 	DrawCustomWaves(false, !bRedraw);
 	DrawWave(mysound.fWave[0], mysound.fWave[1]);
-	DrawSprites();
+	DrawPresetBordersAndCenter();
 
 	float fProgress = (GetTime() - m_supertext.fStartTime) / m_supertext.fDuration;
 
@@ -1374,7 +1528,7 @@ bool CPlugin::RenderFrame(int bRedraw)
         return false;
     };
     const bool cameraAffectsWarp =
-        !bNewPresetUsesWarpShader || warpSamplesFeedback(m_shaders.warp) ||
+        !bNewPresetUsesWarpShader || warpSamplesFeedback(m_renderingTransitionOutgoing ? m_OldShaders.warp : m_shaders.warp) ||
         (m_pState->m_bBlending &&
             (!bOldPresetUsesWarpShader || warpSamplesFeedback(m_OldShaders.warp)));
     if (m_webcam.GetMode() == BeatDropWebcam::Deep && cameraAffectsWarp &&
@@ -1432,22 +1586,12 @@ bool CPlugin::RenderFrame(int bRedraw)
 
     // Change the rendertarget back to the original setup
     lpDevice->SetTexture(0, NULL);
-    lpDevice->SetRenderTarget(0,  pBackBuffer );
+    lpDevice->SetRenderTarget(0, pBackBuffer.p);
 	 //lpDevice->SetDepthStencilSurface( pZBuffer );
-    SafeRelease(pBackBuffer);
     //SafeRelease(pZBuffer);
 
-    const bool webcamTop = m_webcam.GetMode() == BeatDropWebcam::Top;
-    bool hasSprites = false;
-    for (int slot = 0; slot < NUM_TEX; ++slot)
-        if (m_texmgr.m_tex[slot].pSurface || m_texmgr.m_tex[slot].pMedia) {
-            hasSprites = true;
-            break;
-        }
-    const bool deferHighlights = webcamTop || hasSprites || bSpoutOut;
     const bool hasShaderComposite = bNewPresetUsesCompShader ||
         (m_pState->m_bBlending && bOldPresetUsesCompShader);
-    bool highlightsExpanded = false;
     auto showLegacyComposite = [&]() {
         // Only the classic pass needs UNORM gamma/filter semantics. Restore
         // FP16 before a shader pass blends into it, so its HDR values survive
@@ -1524,12 +1668,159 @@ bool CPlugin::RenderFrame(int bRedraw)
         m_lpVS[1] = cleanFeedback;
     }
 
+    return true;
+}
+
+bool CPlugin::RenderFrame(int bRedraw)
+{
+    const float fDeltaT = 1.0f / GetFps();
+
+	if (bRedraw)
+    {
+	    // pre-un-flip buffers, so we are redoing the same work as we did last frame...
+	    IDirect3DTexture9* pTemp = m_lpVS[0];
+	    m_lpVS[0] = m_lpVS[1];
+	    m_lpVS[1] = pTemp;
+    }
+
+	if (GetFrame()==0)
+	{
+		m_fStartTime = GetTime();
+		m_fPresetStartTime = GetTime();
+	}
+
+	if (m_fNextPresetTime < 0)
+	{
+		std::uniform_real_distribution<float> dist(0.0f, 1.0f);
+		float dt = m_fTimeBetweenPresetsRand * dist(gen);
+		m_fNextPresetTime = GetTime() + m_fBlendTimeAuto + m_fTimeBetweenPresets + dt;
+	}
+
+    if (!bRedraw)
+    {
+        m_rand_frame = D3DXVECTOR4(FRAND, FRAND, FRAND, FRAND);
+
+	    // randomly change the preset, if it's time
+	    if (m_fNextPresetTime < GetTime())
+	    {
+            if (m_nLoadingPreset==0) // don't start a load if one is already underway!
+		        LoadRandomPreset(m_fBlendTimeAuto);
+	    }
+
+	    // randomly spawn Song Title, if time
+	    if (m_fTimeBetweenRandomSongTitles > 0 &&
+		    !m_supertext.bRedrawSuperText &&
+		    GetTime() >= m_supertext.fStartTime + m_supertext.fDuration + 1.0f/GetFps())
+	    {
+		    int n = GetNumToSpawn(GetTime(), fDeltaT, 1.0f/m_fTimeBetweenRandomSongTitles, 0.5f, m_nSongTitlesSpawned);
+		    if (n > 0)
+		    {
+			    LaunchSongTitleAnim();
+			    m_nSongTitlesSpawned += n;
+		    }
+	    }
+
+	    // randomly spawn Custom Message, if time
+	    if (m_fTimeBetweenRandomCustomMsgs > 0 &&
+		    !m_supertext.bRedrawSuperText &&
+		    GetTime() >= m_supertext.fStartTime + m_supertext.fDuration + 1.0f/GetFps())
+	    {
+		    int n = GetNumToSpawn(GetTime(), fDeltaT, 1.0f/m_fTimeBetweenRandomCustomMsgs, 0.5f, m_nCustMsgsSpawned);
+		    if (n > 0)
+		    {
+			    LaunchCustomMessage(-1);
+			    m_nCustMsgsSpawned += n;
+		    }
+	    }
+
+	    // update m_fBlendProgress;
+	    if (m_pState->m_bBlending)
+	    {
+		    m_pState->m_fBlendProgress = (GetTime() - m_pState->m_fBlendStartTime) / m_pState->m_fBlendDuration;
+		    if (m_pState->m_fBlendProgress > 1.0f)
+		    {
+			    m_pState->m_bBlending = false;
+                m_OldShaders.comp.Clear();
+                m_OldShaders.warp.Clear();
+		    }
+	    }
+
+	    // handle hard cuts here (just after new sound analysis)
+	    static float m_fHardCutThresh;
+	    if (GetFrame() == 0)
+		    m_fHardCutThresh = m_fHardCutLoudnessThresh*2.0f;
+	    if (GetFps() > 1.0f && !m_bHardCutsDisabled && !m_bPresetLockedByUser && !m_bPresetLockedByCode)
+	    {
+		    if (mysound.imm_rel[0] + mysound.imm_rel[1] + mysound.imm_rel[2] > m_fHardCutThresh*3.0f)
+		    {
+                if (m_nLoadingPreset==0) // don't start a load if one is already underway!
+		            LoadRandomPreset(0.0f);
+			    m_fHardCutThresh *= 2.0f;
+		    }
+		    else
+		    {
+			    /*
+			    float halflife_modified = m_fHardCutHalflife*0.5f;
+			    //thresh = (thresh - 1.5f)*0.99f + 1.5f;
+			    float k = -0.69315f / halflife_modified;*/
+			    float k = -1.3863f / (m_fHardCutHalflife*GetFps());
+			    //float single_frame_multiplier = powf(2.7183f, k / GetFps());
+			    float single_frame_multiplier = expf(k);
+			    m_fHardCutThresh = (m_fHardCutThresh - m_fHardCutLoudnessThresh)*single_frame_multiplier + m_fHardCutLoudnessThresh;
+		    }
+	    }
+
+
+    }
+
+    IDirect3DDevice9* lpDevice = GetDevice();
+    if (!lpDevice)
+        return false;
+
+    UpdateLiveTextures();
+
+    std::wstring webcamError, webcamNotice;
+    m_webcam.Update(lpDevice, webcamError, &webcamNotice);
+    if (!webcamError.empty())
+        AddErrorNotif(webcamError.data());
+    else if (!webcamNotice.empty())
+        AddNotif(webcamNotice.data());
+
+    const bool webcamTop = m_webcam.GetMode() == BeatDropWebcam::Top;
+    bool hasSprites = false;
+    for (int slot = 0; slot < NUM_TEX; ++slot)
+        if (m_texmgr.m_tex[slot].pSurface || m_texmgr.m_tex[slot].pMedia) {
+            hasSprites = true;
+            break;
+        }
+    const bool prepareTransition = !bRedraw && m_nLoadingPreset == 8 && m_pendingTransition;
+    if (m_activeTransition)
+        UpdateCustomTransition();
+
+    const bool deferHighlights = webcamTop || hasSprites || bSpoutOut || m_activeTransition;
+    if (m_activeTransition && !RenderOutgoingPreset(lpDevice, bRedraw, fDeltaT))
+    {
+        ReportCustomTransitionError(m_activeTransition->filename, "Could not render the outgoing preset.");
+        EndCustomTransition();
+    }
+
+    if (!bRedraw)
+        ScalePresetWaveform();
+    bool highlightsExpanded = false;
+    if (!RenderPresetScene(lpDevice, bRedraw, fDeltaT, deferHighlights, highlightsExpanded))
+        return false;
+
+    // Visible overlays cover the whole blend. Fresh feedback is shared
+    // with the outgoing preset only while the custom blend is active.
+    if (m_activeTransition)
+        RenderCustomTransition(lpDevice);
+
     if (webcamTop)
         m_webcam.Draw(lpDevice, GetWidth(), GetHeight(), false, m_fWebcamTopOpacity);
 
-    // Sprites stay above the webcam, followed by title and lyrics overlays.
-    DrawUserSprites();
+    DrawUserSprites(m_lpVS[1], m_activeTransition ? m_transitionFeedback[0] : nullptr);
 
+    const float fProgress = (GetTime() - m_supertext.fStartTime) / m_supertext.fDuration;
     const bool drawTitle = m_supertext.fStartTime >= 0 && !m_supertext.bRedrawSuperText;
     auto drawOverlays = [&](HdrPresenter* hdr) {
         if (drawTitle)
@@ -1562,23 +1853,8 @@ bool CPlugin::RenderFrame(int bRedraw)
 	m_lpVS[0] = m_lpVS[1];
 	m_lpVS[1] = pTemp;
 
-    /*
-    // FIXME - remove EnforceMaxFPS() if never used
-    //EnforceMaxFPS(!(m_nLoadingPreset==1 || m_nLoadingPreset==2 || m_nLoadingPreset==4 || m_nLoadingPreset==5));  // this call just turns it on or off; doesn't do it now...
-    //EnforceMaxFPS(!(m_nLoadingPreset==2 || m_nLoadingPreset==5));  // this call just turns it on or off; doesn't do it now...
-
-    // FIXME - remove this stuff, and change 'm_last_raw_time' in pluginshell (and others) back to private.
-    static float fOldTime = 0;
-    float fNewTime = (float)((double)m_last_raw_time/(double)m_high_perf_timer_freq.QuadPart);
-    float dt = fNewTime-fOldTime;
-    if (m_nLoadingPreset != 0) {
-        char buf[256];
-        sprintf(buf, "m_nLoadingPreset==%d: dt=%d ms\n", m_nLoadingPreset, (int)(dt*1000) );
-        OutputDebugString(buf);
-    }
-    fOldTime = fNewTime;
-    */
-
+    if (prepareTransition)
+        PrepareTransitionFeedback(lpDevice);
 
     return true;
 } // end RenderFrame
@@ -1974,8 +2250,9 @@ void CPlugin::BlurPasses()
         if (passes==0)
             return;
 
-        LPDIRECT3DSURFACE9 pBackBuffer=NULL;//, pZBuffer=NULL;
-        lpDevice->GetRenderTarget( 0, &pBackBuffer );
+        BeatDropText::ComPtr<IDirect3DSurface9> backBuffer;
+        if (FAILED(lpDevice->GetRenderTarget(0, &backBuffer.p)))
+            return;
 
         //lpDevice->SetFVF( MYVERTEX_FORMAT );
         lpDevice->SetVertexShader( m_BlurShaders[0].vs.ptr );
@@ -1989,8 +2266,6 @@ void CPlugin::BlurPasses()
         lpDevice->SetSamplerState(0, D3DSAMP_MINFILTER, D3DTEXF_LINEAR);
         lpDevice->SetSamplerState(0, D3DSAMP_MIPFILTER, D3DTEXF_LINEAR);
         lpDevice->SetSamplerState(0, D3DSAMP_MAXANISOTROPY, 1);
-
-        IDirect3DSurface9* pNewTarget = NULL;
 
         // clear texture bindings
         for (int i=0; i<16; i++)
@@ -2043,10 +2318,10 @@ void CPlugin::BlurPasses()
         for (i=0; i<passes; i++)
         {
             // hook up correct render target
-            if (m_lpBlur[i]->GetSurfaceLevel(0, &pNewTarget) != D3D_OK)
-                return;
-            lpDevice->SetRenderTarget(0, pNewTarget);
-            pNewTarget->Release();
+            BeatDropText::ComPtr<IDirect3DSurface9> target;
+            if (FAILED(m_lpBlur[i]->GetSurfaceLevel(0, &target.p)) ||
+                FAILED(lpDevice->SetRenderTarget(0, target.p)))
+                break;
 
             // hook up correct source texture - assume there is only one, at stage 0
             lpDevice->SetTexture(0, (i==0) ? m_lpVS[0] : m_lpBlur[i-1]);
@@ -2123,8 +2398,7 @@ void CPlugin::BlurPasses()
             lpDevice->SetTexture(0, NULL);
         }
 
-        lpDevice->SetRenderTarget(0, pBackBuffer);
-         pBackBuffer->Release();
+        lpDevice->SetRenderTarget(0, backBuffer.p);
         lpDevice->SetPixelShader( NULL );
         lpDevice->SetVertexShader( NULL );
         lpDevice->SetTexture(0, NULL);
@@ -2659,7 +2933,7 @@ void CPlugin::WarpedBlit_Shaders(int nPass, bool bAlphaBlend, bool bFlipAlpha, b
     {
         // PASS 0: draw using *blended per-vertex motion vectors*, but with the OLD warp shader.
         // PASS 1: draw using *blended per-vertex motion vectors*, but with the NEW warp shader.
-        PShaderInfo* si = (pass==0) ? &m_OldShaders.warp : &m_shaders.warp;
+        PShaderInfo* si = (pass == 0 || m_renderingTransitionOutgoing) ? &m_OldShaders.warp : &m_shaders.warp;
         CState* state = (pass==0) ? m_pOldState : m_pState;
 
         lpDevice->SetVertexDeclaration(m_pMyVertDecl);
@@ -4896,7 +5170,7 @@ SKIP_DRAW_WAVE:
 	lpDevice->SetRenderState(D3DRS_ALPHABLENDENABLE, FALSE);
 }
 
-void CPlugin::DrawSprites()
+void CPlugin::DrawPresetBordersAndCenter()
 {
     LPDIRECT3DDEVICE9 lpDevice = GetDevice();
     if (!lpDevice)
@@ -5034,7 +5308,7 @@ bool CPlugin::SetMilkdropRenderTarget(LPDIRECTDRAWSURFACE7 lpSurf, int w, int h,
 }
 */
 
-void CPlugin::DrawUserSprites()	// from system memory, to back buffer.
+void CPlugin::DrawUserSprites(IDirect3DTexture9* currentFeedback, IDirect3DTexture9* outgoingFeedback)
 {
     LPDIRECT3DDEVICE9 lpDevice = GetDevice();
     if (!lpDevice)
@@ -5102,9 +5376,8 @@ void CPlugin::DrawUserSprites()	// from system memory, to back buffer.
                 continue;
         }
 
-		if (m_texmgr.m_tex[iSlot].pSurface)
-		{
-			int k;
+        if (!m_texmgr.m_tex[iSlot].pSurface)
+            continue;
 
 			// set values of input variables:
 			*(m_texmgr.m_tex[iSlot].var_time)     = (double)(GetTime() - m_texmgr.m_tex[iSlot].fStartTime);
@@ -5126,34 +5399,30 @@ void CPlugin::DrawUserSprites()	// from system memory, to back buffer.
 				}
 			#endif
 
-			bool bKillSprite = (*m_texmgr.m_tex[iSlot].var_done != 0.0);
-			bool bBurnIn = (*m_texmgr.m_tex[iSlot].var_burn != 0.0);
-			
-            // Remember the original backbuffer and zbuffer
-            LPDIRECT3DSURFACE9 pBackBuffer=NULL;//, pZBuffer=NULL;
-            lpDevice->GetRenderTarget( 0, &pBackBuffer );
-            //lpDevice->GetDepthStencilSurface( &pZBuffer );
+        {
+            int k;
+            const bool bKillSprite = (*m_texmgr.m_tex[iSlot].var_done != 0.0);
+            const bool bBurnIn = (*m_texmgr.m_tex[iSlot].var_burn != 0.0);
+            BeatDropText::ComPtr<IDirect3DSurface9> backBuffer;
+            if (bBurnIn)
+            {
+                BeatDropText::ComPtr<IDirect3DSurface9> target;
+                if (FAILED(lpDevice->GetRenderTarget(0, &backBuffer.p)) ||
+                    FAILED(currentFeedback->GetSurfaceLevel(0, &target.p)))
+                    continue;
 
-			if (/*bKillSprite &&*/ bBurnIn)
-			{
-                // set up to render [from NULL] to VS1 (for burn-in).
+                lpDevice->SetTexture(0, nullptr);
+                if (FAILED(lpDevice->SetRenderTarget(0, target.p)))
+                    continue;
+            }
 
-	            lpDevice->SetTexture(0, NULL);
-
-                IDirect3DSurface9* pNewTarget = NULL;
-                if (m_lpVS[1]->GetSurfaceLevel(0, &pNewTarget) != D3D_OK)
-                    return;
-                lpDevice->SetRenderTarget(0, pNewTarget );
-				 //lpDevice->SetDepthStencilSurface( NULL );
-                pNewTarget->Release();
-
-	            lpDevice->SetTexture(0, NULL);
-			}
-
-			// finally, use the results to draw the sprite.
-            bool bSpoutSprite = m_texmgr.m_tex[iSlot].pMedia && m_texmgr.m_tex[iSlot].pMedia->IsSpout();
-			if (lpDevice->SetTexture(0, m_texmgr.m_tex[iSlot].pSurface) != D3D_OK)
-				return;
+            const bool bSpoutSprite = m_texmgr.m_tex[iSlot].pMedia && m_texmgr.m_tex[iSlot].pMedia->IsSpout();
+            if (FAILED(lpDevice->SetTexture(0, m_texmgr.m_tex[iSlot].pSurface)))
+            {
+                if (bBurnIn)
+                    lpDevice->SetRenderTarget(0, backBuffer.p);
+                continue;
+            }
 
 			SPRITEVERTEX v3[4];
 			ZeroMemory(v3, sizeof(SPRITEVERTEX)*4);
@@ -5495,13 +5764,24 @@ void CPlugin::DrawUserSprites()	// from system memory, to back buffer.
 
 			lpDevice->DrawPrimitiveUP(D3DPT_TRIANGLESTRIP, 2, (LPVOID)v3, sizeof(SPRITEVERTEX));
 
-			if (/*bKillSprite &&*/ bBurnIn)	// final render-to-VS1
-			{
-                // Change the rendertarget back to the original setup
+            if (bBurnIn)
+            {
+                // Both feedback textures use the same dimensions and format.
+                // Reuse the evaluated sprite and draw its screen overlay once.
+                if (outgoingFeedback)
+                {
+                    BeatDropText::ComPtr<IDirect3DSurface9> target;
+                    if (SUCCEEDED(outgoingFeedback->GetSurfaceLevel(0, &target.p)) &&
+                        SUCCEEDED(lpDevice->SetRenderTarget(0, target.p)))
+                        lpDevice->DrawPrimitiveUP(D3DPT_TRIANGLESTRIP, 2, v3, sizeof(SPRITEVERTEX));
+                }
+
+                // Restore the display target for the visible sprite.
                 lpDevice->SetTexture(0, NULL);
-                lpDevice->SetRenderTarget( 0, pBackBuffer );
-				 //lpDevice->SetDepthStencilSurface( pZBuffer );
-			    lpDevice->SetTexture(0, m_texmgr.m_tex[iSlot].pSurface);
+                if (FAILED(lpDevice->SetRenderTarget(0, backBuffer.p)))
+                    break;
+                if (FAILED(lpDevice->SetTexture(0, m_texmgr.m_tex[iSlot].pSurface)))
+                    continue;
 
 				//undo aspect ratio changes (that were used to fit it to VS1):
 				{
@@ -5516,9 +5796,6 @@ void CPlugin::DrawUserSprites()	// from system memory, to back buffer.
 
 			    lpDevice->DrawPrimitiveUP(D3DPT_TRIANGLESTRIP, 2, (LPVOID)v3, sizeof(SPRITEVERTEX));
 			}
-
-            SafeRelease(pBackBuffer);
-            //SafeRelease(pZBuffer);
 
 			if (bKillSprite)
 			{
@@ -5609,7 +5886,7 @@ void CPlugin::RestoreShaderParams()
 
 }
 
-void CPlugin::ApplyShaderParams(CShaderParams* p, LPD3DXCONSTANTTABLE pCT, CState* pState)
+void CPlugin::ApplyShaderParams(CShaderParams* p, LPD3DXCONSTANTTABLE pCT, CState* pState, bool transition)
 {
     LPDIRECT3DDEVICE9 lpDevice = GetDevice();
 
@@ -5619,19 +5896,29 @@ void CPlugin::ApplyShaderParams(CShaderParams* p, LPD3DXCONSTANTTABLE pCT, CStat
     // bind textures
     for (int i=0; i<sizeof(p->m_texture_bindings)/sizeof(p->m_texture_bindings[0]); i++)
     {
-        if (p->m_texcode[i] == TEX_VS)
-            lpDevice->SetTexture(i, m_lpVS[0]);
+        if (p->m_texcode[i] == TEX_TRANSITION_OLD)
+            lpDevice->SetTexture(i, m_transitionOld.p);
+        else if (p->m_texcode[i] == TEX_TRANSITION_NEW)
+            lpDevice->SetTexture(i, m_transitionNew.p);
+        else if (p->m_texcode[i] == TEX_VS)
+            lpDevice->SetTexture(i, transition ? m_transitionNew.p : m_lpVS[0]);
 		else if (p->m_texcode[i] == TEX_FFT)
-			lpDevice->SetTexture(i, m_lpFFTTexture);
+			lpDevice->SetTexture(i, m_renderingTransitionOutgoing ? m_transitionFftTexture.p : m_lpFFTTexture);
 		else if (p->m_texcode[i] == TEX_WAVE)
 			lpDevice->SetTexture(i, m_lpWaveTexture);
+#if NUM_BLUR_TEX > 0
+        else if (m_renderingTransitionOutgoing && p->m_texcode[i] >= TEX_BLUR1 && p->m_texcode[i] < TEX_BLUR_LAST)
+            lpDevice->SetTexture(i, m_lpBlur[(p->m_texcode[i] - TEX_BLUR1) * 2 + 1]);
+#endif
         else
             lpDevice->SetTexture(i, p->m_texture_bindings[i].texptr);
 
         // also set up sampler stage, if anything is bound here...
-        if (p->m_texcode[i]==TEX_VS || p->m_texcode[i] == TEX_FFT || p->m_texcode[i] == TEX_WAVE || p->m_texture_bindings[i].texptr)
+        if (p->m_texcode[i]==TEX_VS || p->m_texcode[i] == TEX_FFT || p->m_texcode[i] == TEX_WAVE ||
+            p->m_texcode[i] == TEX_TRANSITION_OLD || p->m_texcode[i] == TEX_TRANSITION_NEW || p->m_texture_bindings[i].texptr)
         {
-            bool bAniso = m_bAnisotropicFiltering;
+            const bool transitionFrame = p->m_texcode[i] == TEX_TRANSITION_OLD || p->m_texcode[i] == TEX_TRANSITION_NEW;
+            bool bAniso = m_bAnisotropicFiltering && !transition;
 			/*
 			Prevent FFT and WAVE texture bindings from rendering anisotropic.
 			It could cause the spectrum bars looking "shredded" or strange, for example.
@@ -5646,7 +5933,9 @@ void CPlugin::ApplyShaderParams(CShaderParams* p, LPD3DXCONSTANTTABLE pCT, CStat
             lpDevice->SetSamplerState(i, D3DSAMP_ADDRESSW, wrap);
             lpDevice->SetSamplerState(i, D3DSAMP_MAGFILTER, filter);
             lpDevice->SetSamplerState(i, D3DSAMP_MINFILTER, filter);
-            lpDevice->SetSamplerState(i, D3DSAMP_MIPFILTER, filter);
+            lpDevice->SetSamplerState(i, D3DSAMP_MIPFILTER, transitionFrame ? D3DTEXF_NONE : filter);
+            if (transition)
+                lpDevice->SetSamplerState(i, D3DSAMP_SRGBTEXTURE, FALSE);
 			if (m_nMaxAnisotropy >= 1)
 				lpDevice->SetSamplerState(i, D3DSAMP_MAXANISOTROPY, bAniso ? m_nMaxAnisotropy : 1);
         }
@@ -5693,8 +5982,8 @@ void CPlugin::ApplyShaderParams(CShaderParams* p, LPD3DXCONSTANTTABLE pCT, CStat
     GetSafeBlurMinMax(pState, blur_min, blur_max);
 
     // bind float4's
-    if (p->rand_frame ) pCT->SetVector( lpDevice, p->rand_frame , &m_rand_frame );
-    if (p->rand_preset) pCT->SetVector( lpDevice, p->rand_preset, &pState->m_rand_preset );
+    if (p->rand_frame ) pCT->SetVector( lpDevice, p->rand_frame , transition ? &m_transitionRandFrame : &m_rand_frame );
+    if (p->rand_preset) pCT->SetVector( lpDevice, p->rand_preset, transition ? &m_transitionRandStatic : &pState->m_rand_preset );
     D3DXHANDLE* h = p->const_handles;
     if (h[0]) pCT->SetVector( lpDevice, h[0], &D3DXVECTOR4( aspect_x, aspect_y, 1.0f/aspect_x, 1.0f/aspect_y ));
     if (h[1]) pCT->SetVector( lpDevice, h[1], &D3DXVECTOR4( aspect_x_sd, aspect_y_sd, 1.0f/aspect_x_sd, 1.0f/aspect_y_sd ));
@@ -6242,7 +6531,7 @@ void CPlugin::ShowToUser_Shaders(int nPass, bool bAlphaBlend, bool bFlipAlpha, b
     {
         // PASS 0: draw using *blended per-vertex motion vectors*, but with the OLD comp shader.
         // PASS 1: draw using *blended per-vertex motion vectors*, but with the NEW comp shader.
-        PShaderInfo* si = (pass==0) ? &m_OldShaders.comp : &m_shaders.comp;
+        PShaderInfo* si = (pass == 0 || m_renderingTransitionOutgoing) ? &m_OldShaders.comp : &m_shaders.comp;
         CState* state = (pass==0) ? m_pOldState : m_pState;
 
         lpDevice->SetVertexDeclaration(m_pMyVertDecl);

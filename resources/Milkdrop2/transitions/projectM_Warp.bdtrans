@@ -1,0 +1,24 @@
+name: projectM Warp
+author: Kai Blaschke & Incubo_
+description:
+Horizontal/vertical warp effect | transpiled in HLSL and hand-written by Incubo_/Se7enSlasher
+Source: https://www.shadertoy.com/view/ssj3Dh
+
+code:
+shader_body
+{
+    float3 imgOld = tex2D(mainOld, uv).xyz;
+    float3 imgNew = tex2D(mainNew, uv).xyz;
+
+    // Randomize direction
+    float direction = fmod(float(randStatic.x) * .01, 4);
+    float coord;
+    if (direction < 1.) coord = uv.x;
+    else if (direction < 2.) coord = 1. - uv.x;
+    else if (direction < 3.) coord = uv.y;
+    else coord = 1. - uv.y;
+
+    // Blending
+    float x = smoothstep(.0,1,(progressCosine * 2 + coord - 1));
+    ret = lerp(tex2D(mainOld, (uv - .5) * (1. - x) + .5), tex2D(mainNew, (uv - .5) * x + .5), x);
+}

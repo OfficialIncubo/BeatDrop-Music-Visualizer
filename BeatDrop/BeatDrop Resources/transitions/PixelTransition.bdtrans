@@ -1,0 +1,24 @@
+name: Pixelate Transition
+author: aiecick, ported by Incubo_
+description: Pixelates both presets toward the midpoint, then reveals the incoming preset at full resolution.
+license: CC-BY-NC-SA-4.0
+code:
+shader_body
+{
+    const float maximumBlockExponent = 12.0;
+    const float2 blockOffset = float2(0.5, 0.5);
+    const float2 pixelateCenter = float2(0.5, 0.5);
+
+    float progress = progressLinear;
+    float pixelation = 1.0 - abs(2.0 * progress - 1.0);
+    float blockSize = floor(exp2(maximumBlockExponent * pixelation));
+
+    float2 centerPixels = pixelateCenter * texsize.xy;
+    float2 block = floor((fragCoord - centerPixels) / blockSize) + blockOffset;
+    float2 pixelatedUV = (block * blockSize + centerPixels) * texsize.zw;
+    float2 sampleUV = blockSize > 1.0 ? pixelatedUV : uv;
+
+    // Crossfade while the blocks are largest.
+    float fade = saturate((progress - 0.45) * 16.0);
+    ret = lerp(tex2D(mainOld, sampleUV).rgb, tex2D(mainNew, sampleUV).rgb, fade);
+}

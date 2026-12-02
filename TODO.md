@@ -26,9 +26,9 @@ v1.5.2+:
 - [ ] Window-Independent Spout Output (https://github.com/IkeC/Milkwave/commit/946698de0341e1cde4c61e4380116629282f39e0) (CAN'T DO)
 
 v1.5.1:
-- [ ] An hybrid transition shaders and normal transitions; people can write some custom transitions using HLSL with .fx, .hlsl or .bdtrans format (choose only one) from BeatDrop Resources/transitions folder and loads it on next preset, else the MilkDrop's built-in ones. Should be in 3 modes: HLSL, Normal and Hybrid
+- [x] An hybrid transition shaders and normal transitions; people can write some custom transitions using HLSL with .fx, .hlsl or .bdtrans format (choose only one) from BeatDrop Resources/transitions folder and loads it on next preset, else the MilkDrop's built-in ones. Should be in 3 modes: HLSL, Normal and Hybrid
 - [ ] Visual recording with SHIFT + X
-- [ ] Webcam support: enable/disable with `W` hotkey and has three layers: deep (without burn), deep (with burn) and top (with 50% webcam renderer)
+- [x] Webcam support: enable/disable with `W` hotkey and has three layers: deep (without burn), deep (with burn) and top (with 50% webcam renderer)
 - [ ] Offer free watermark and watermarkless downloads to GH releases and itch.io (not out yet). Watermark version should be on GH releases + itch.io and should offer the watermarkless version after paying from itch.io
 - [ ] A detailed crash log screen that lets you see what happened and send logs
 - [x] Fix screen timeout or idle sleep on different modes; it keeps enabled when changing from monitor stretch mode to full-screen mode, for example
@@ -43,7 +43,7 @@ v1.5.1:
 
 * \[x] Revive color-based decay (decay_r, decay_g, decay_b)
 * \[x] Revive tex_cx, tex_cy and tex_capture
-* \[ ] For more undocumented variables, check references below:
+* \[x] For more undocumented variables, check references below:
 - https://forums.winamp.com/forum/visualizations/milkdrop/milkdrop-development/213770-mini-update-beta-6-1
 - https://forums.winamp.com/forum/visualizations/milkdrop/milkdrop-development/208490-sound-variable
 - https://forums.winamp.com/forum/visualizations/milkdrop/milkdrop-development/205085-new-version-bug-fixes-optimizations

@@ -1,0 +1,55 @@
+name: projectM Circle
+author: Kai Blaschke & Incubo_
+description:
+Circular blend with soft edge, inside-out or outside-in | transpiled in HLSL and hand-written by Incubo_/Se7enSlasher
+Source: https://www.shadertoy.com/view/NdGfzG
+
+code:
+shader_body
+{
+    float aspect = texsize.y / texsize.x;
+    float inOrOut = fmod(float(randStatic.x) * .01, 2);
+
+    float progress;
+    float3 imgInner, imgOuter;
+    if (inOrOut < 1)
+    {
+        imgInner = tex2D(mainOld, uv).xyz;
+        imgOuter = tex2D(mainNew, uv).xyz;
+        progress = progressCosine;
+    }
+    else
+    {
+        imgOuter = tex2D(mainOld, uv).xyz;
+        imgInner = tex2D(mainNew, uv).xyz;
+        progress = 1 - progressCosine;
+    }
+
+    float blendWidth = fmod(float(randStatic.y) * .001, .1) + .05;
+    progress = progress * (1 + blendWidth) - blendWidth;
+
+    // Blending
+    float2 center = float2(.5, .5);
+    float rad = sqrt(center.x / aspect * center.x / aspect + center.y * center.y) * progress;
+    float rad2 = rad + blendWidth;
+    float r1 = sqrt((uv.x - center.x) / aspect * (uv.x - center.x) / aspect + (uv.y - center.y) * (uv.y - center.y));
+
+    float3 col;
+    if (r1 > rad2)
+    {
+        col = imgInner;
+    }
+    else if (r1 > rad)
+    {
+        float v1=(r1-rad)/(rad2-rad);
+        float v2 = 1 - v1;
+        col = v1 * imgInner + v2 * imgOuter;
+    }
+    else
+    {
+        col = imgOuter;
+    }
+
+    
+    ret = float4(col, 1); //this also works
+}

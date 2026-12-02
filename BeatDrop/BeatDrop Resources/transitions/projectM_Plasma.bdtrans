@@ -1,0 +1,55 @@
+name: projectM Plasma
+author: Kai Blaschke & Incubo_
+description:
+Simple crossfade effect from old to new | transpiled in HLSL and hand-written by Incubo_/Se7enSlasher
+
+code:
+float sinNoise(float2 uva)
+{
+    return frac(abs(sin(uva.x * 0.018 + uva.y * 0.3077) * (float(randStatic.x) * .001)));
+}
+
+float valueNoise(float2 uva, float scale)
+{
+    float2 luv = frac(uva * scale);
+    float2 luvs = smoothstep(0, 1, frac(uva * scale));
+    float2 id = floor(uva * scale);
+    float tl = sinNoise(id + float2(0, 1));
+    float tr = sinNoise(id + float2(1, 1));
+    float t = lerp(tl, tr, luvs.x);
+
+    float bl = sinNoise(id + float2(0, 0));
+    float br = sinNoise(id + float2(1, 0));
+    float b = lerp(bl, br, luvs.x);
+
+    return lerp(b, t, luvs.y) * 2 - 1;
+}
+
+shader_body
+{
+    float3 imgOld = tex2D(mainOld, uv).xyz;
+    float3 imgNew = tex2D(mainNew, uv).xyz;
+
+    uv.y /= texsize.x/texsize.y;
+
+    float sinN = sinNoise(uv);
+
+    float scale = fmod(float(randStatic.y) * .01, 7) * 4 + 4;
+
+    float fracValue = 0;
+    float amp = 1;
+    for(int i = 0; i < 16; i++)
+    {
+        fracValue += valueNoise(uv, float(i + 1) * scale) * amp;
+        amp *= .5;
+    }
+
+    fracValue *= .25;
+    fracValue += .5;
+
+    float cutoff = smoothstep(progressLinear + .1, progressLinear - .1, fracValue);
+    float3 col = lerp(imgOld, imgNew, cutoff);
+
+    // Output to screen
+    ret = float4(col, 1);
+}

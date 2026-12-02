@@ -1,0 +1,12 @@
+name: Blend Strobe Transition
+author: Incubo_
+description: Flashes between old and new images every interval specified.
+
+code:
+shader_body
+{
+    float3 imgOld = tex2D(mainOld, uv).xyz;
+    float3 imgNew = tex2D(mainNew, uv).xyz;
+    float interval = int(progressLinear*5);
+    ret = lerp(imgOld, imgNew, fmod(interval, 2));
+}

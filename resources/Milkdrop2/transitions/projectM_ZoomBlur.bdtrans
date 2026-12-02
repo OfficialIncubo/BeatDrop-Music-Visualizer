@@ -1,0 +1,62 @@
+name: projectM Zoom Blur
+author: Kai Blaschke & Incubo_
+description: original: https://www.shadertoy.com/view/Ml3XR2
+
+code:
+static const float strength = 0.3;
+// PI is M_PI; declared in include.fx
+
+float Linear_ease(float begin, float change, float duration, float ftime) {
+    return change * ftime / duration + begin;
+}
+
+float Exponential_easeInOut(float begin, float change, float duration, float ftime) {
+    if (ftime == 0.0)
+    return begin;
+    else if (ftime == duration)
+    return begin + change;
+    ftime = ftime / (duration / 2.0);
+    if (ftime < 1.0)
+    return change / 2.0 * pow(2.0, 10.0 * (ftime - 1.0)) + begin;
+    return change / 2.0 * (-pow(2.0, -10.0 * (ftime - 1.0)) + 2.0) + begin;
+}
+
+float Sinusoidal_easeInOut(float begin, float change, float duration, float ftime) {
+    return -change / 2.0 * (cos(M_PI * ftime / duration) - 1.0) + begin;
+}
+
+float random(float2 uv, float3 scale, float seed) {
+    return frac(sin(dot(float3(uv, 0.0) + seed, scale)) * 43758.5453 + seed);
+}
+
+float3 crossFade(float2 uv, float dissolve) {
+    return lerp(tex2D(mainOld, uv).rgb, tex2D(mainNew, uv).rgb, dissolve);
+}
+
+shader_body
+{
+    float2 texCoord = uv; // Already normalized, just use it.
+    float progress = progressCosine;
+    // Linear interpolate center across center half of the image
+    float2 center = float2(Linear_ease(.5, 0, 1, progress),.5);
+    float dissolve = Exponential_easeInOut(0, 1, 1, progress);
+
+    // Mirrored sinusoidal loop. 0->strength then strength->0
+    float blurStrength = Sinusoidal_easeInOut(0, strength, .5, progress);
+
+    float3 color = float3(0,0,0);
+    float total = 0.0;
+    float2 toCenter = center - texCoord;
+
+    /* randomize the lookup values to hide the fixed number of samples */
+    float offset = random(uv, float3(12.9898, 78.233, 151.7182), 0)*.5;
+
+    for (float t = 0; t <= 20; t++) {
+        float percent = (t + offset) / 20;
+        float weight = 1 * (percent - percent * percent);
+        color += crossFade(texCoord + toCenter * percent * blurStrength, dissolve) * weight;
+        total += weight;
+    }
+
+    ret = float4(color / total, 1);
+}

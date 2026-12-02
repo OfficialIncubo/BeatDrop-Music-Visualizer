@@ -1,0 +1,58 @@
+BeatDrop user-defined transition shaders
+
+Installation and controls
+
+Place UTF-8 .bdtrans files in BeatDrop Resources\transitions, next to the executable's other resources.
+
+Ctrl+P changes transition mode during visualization. P selects the next transition in that mode.
+The visual window and tray context menus also offer Transition type and Transition pattern. Choose a type to see its available patterns the next time you open the menu. Custom and Hybrid refresh the custom shader list whenever the menu opens. Menu selections are silent.
+- Normal uses the built-in BeatDrop blends and is the default.
+- Custom offers Random followed by the available files, displayed as Name by Author.
+- Hybrid offers Random, the built-in blends, then the custom shaders. Random can choose either kind.
+
+The [settings] section of beatdrop.ini stores nTransitionMode (0 Normal, 1 Custom, 2 Hybrid).
+It also stores nTransitionBlendPattern for built-in choices and sCustomTransition for the selected filename.
+An empty custom filename means Random in Custom mode. Cycle out of and back into the mode to rescan after editing or adding files.
+
+File format
+
+name: Simple Fade
+author: Your name
+description: A smooth fade between presets.
+code:
+shader_body
+{
+    ret = lerp(tex2D(mainOld, uv).rgb, tex2D(mainNew, uv).rgb, progressCosine);
+}
+
+name and author are required. description is optional and can span multiple lines.
+The code field starts the HLSL section and must come last. Write any helper functions before shader_body and pass pixel-local inputs such as uv into them explicitly. The M_PI and M_PI_2 constants are available. Declare fixed global constants with static const.
+
+Inputs
+
+- float2 uv is the normalized screen position with the origin at the top left.
+- float2 fragCoord equals uv * texsize.xy.
+- float4 texsize holds width, height, reciprocal width and reciprocal height.
+- float progressLinear advances at a constant rate from 0 to 1.
+- float progressCosine eases in and out along a cosine curve.
+- float progressBicubic uses projectM's cubic ease-in-out curve. For t = progressLinear clamped to [0, 1], it is 4 * t^3 before halfway and 1 - 4 * (1 - t)^3 thereafter. At 25%, 50%, and 75% of the transition duration it is 0.0625, 0.5, and 0.9375.
+- float progressLogarithmic starts fast and slows down toward the end. Its formula is log10(1 + 9 * progressLinear).
+- float progressExponential starts slow and speeds up toward the end. Its formula is (pow(10, progressLinear) - 1) / 9.
+  Both curves run from 0 to 1. Halfway through the transition, the logarithmic value is about 0.740 and the exponential value is about 0.240.
+- float transitionDuration and time are the full duration and the elapsed transition time in seconds.
+- float globalTime is the current BeatDrop animation time in seconds from GetTime(). It follows the renderer clock across transitions. time starts at zero for each blend.
+- float timeDelta is the number of seconds since the previous transition frame. float fps is the current rendering rate.
+- int frame starts at zero on the first rendered transition frame.
+- float4 randStatic is sampled once per transition. float4 randFrame changes each frame. Each component is an integer-valued float from 0 to 65535.
+- float bass, mid and treb use BeatDrop's normalized loudness. bass_att, mid_att and treb_att supply the smoothed loudness.
+- sampler2D mainOld is the captured outgoing visual and sampler2D mainNew is the live destination visual. Both use linear filtering and clamp.
+- sampler2D iNoiseLQ, iNoiseMQ and iNoiseHQ are 256 x 256 noise textures. sampler3D iNoiseVolLQ and iNoiseVolHQ are 32 x 32 x 32 textures. Add the Nearest suffix to any noise sampler name for point filtering.
+- Write the RGB result to float3 ret. BeatDrop supplies an opaque alpha channel.
+
+The custom shader runs only during soft cuts. The destination keeps rendering with its existing feedback. Normal and custom blends run independently. Hard cuts go directly to the destination with the existing feedback. Preset shaders retain their own inputs. Resetting the preset clock leaves a running custom transition's time and progress continuous.
+
+Compatibility and errors
+
+BeatDrop uses the existing Direct3D 9 shader compiler. Simple shaders can run on Shader Model 2.0 devices. More complex effects may require Shader Model 3.0. If a custom shader or render target is unavailable at the start of a transition, BeatDrop uses a built-in blend. A failed draw during an active transition displays the destination preset.
+
+Syntax errors are appended to BeatDrop Resources\transitions\transitions.log with the file name and the original source line reported by the compiler. Files that fail parsing or compilation are skipped until the file changes and the folder is rescanned.

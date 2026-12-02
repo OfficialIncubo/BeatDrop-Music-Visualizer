@@ -52,6 +52,9 @@ OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include <memory>
 #include <random>
 #include <mutex>
+#include <future>
+#include <memory>
+#include "unicode_text.h"
 #include "../ns-eel2-shim/ns-eel.h" //Use projectM-eval library. Thanks, Kai Blaschke (CodAv)!
 
 //#include <core/sdk/IPlaybackService.h>
@@ -62,7 +65,7 @@ extern std::random_device rd;
 extern std::mt19937_64 gen;
 extern int HardcutMode;
 
-typedef enum { TEX_DISK, TEX_VS, TEX_FFT, TEX_WAVE, TEX_BLUR0, TEX_BLUR1, TEX_BLUR2, TEX_BLUR3, TEX_BLUR4, TEX_BLUR5, TEX_BLUR6, TEX_BLUR_LAST } tex_code;
+typedef enum { TEX_DISK, TEX_VS, TEX_FFT, TEX_WAVE, TEX_BLUR0, TEX_BLUR1, TEX_BLUR2, TEX_BLUR3, TEX_BLUR4, TEX_BLUR5, TEX_BLUR6, TEX_BLUR_LAST, TEX_TRANSITION_OLD, TEX_TRANSITION_NEW } tex_code;
 typedef enum { UI_REGULAR, UI_MENU, UI_LOAD, UI_LOAD_DEL, UI_LOAD_RENAME, UI_SAVEAS, UI_SAVE_OVERWRITE, UI_EDIT_MENU_STRING, UI_CHANGEDIR, UI_IMPORT_WAVE, UI_EXPORT_WAVE, UI_IMPORT_SHAPE, UI_EXPORT_SHAPE, UI_UPGRADE_PIXEL_SHADER, UI_MASHUP } ui_mode;
 struct td_vertinfo {
     float rad, ang;
@@ -250,7 +253,7 @@ public:
     tex_code      m_texcode[16];  // if ==TEX_VS, forget the pointer - texture bound @ that stage is the double-buffered VS.
 
     void Clear();
-    void CacheParams(LPD3DXCONSTANTTABLE pCT, bool bHardErrors);
+    void CacheParams(LPD3DXCONSTANTTABLE pCT, bool bHardErrors, std::string* transitionError = nullptr);
     void OnTextureEvict(LPDIRECT3DBASETEXTURE9 texptr);
     void OnTextureReplace(LPDIRECT3DBASETEXTURE9 oldTexPtr, LPDIRECT3DBASETEXTURE9 newTexPtr);
     CShaderParams();
@@ -277,6 +280,7 @@ public:
     PShaderInfo()  { ptr=NULL; CT=NULL; params.Clear(); }
     ~PShaderInfo() { Clear(); }
     void Clear();
+    void TakeFrom(PShaderInfo& source);
 };
 
 typedef struct
@@ -452,6 +456,80 @@ public:
         bool        m_bCheckForDirectXAtStartup = true;
         float       m_nAudioSensitivity = 1;
         int         m_nTransitionBlendPattern = -1; // -1 for random, different values for any one chosen transition
+
+        enum class TransitionMode { Normal, Custom, Hybrid };
+        struct TransitionBytecode
+        {
+            std::vector<DWORD> instructions;
+            std::string error;
+        };
+        struct TransitionProgram
+        {
+            BeatDropText::ComPtr<IDirect3DPixelShader9> shader;
+            BeatDropText::ComPtr<ID3DXConstantTable> constants;
+            CShaderParams params;
+            std::wstring filename;
+        };
+        struct CustomTransition
+        {
+            std::wstring filename, name, author, license;
+            FILETIME modified = {};
+            DWORD size = 0;
+            std::string source;
+            std::future<TransitionBytecode> compilation;
+            std::shared_ptr<TransitionProgram> program;
+            bool failed = false;
+        };
+
+        TransitionMode m_transitionMode = TransitionMode::Normal;
+        std::wstring m_customTransitionFile;
+        bool m_transitionCatalogScanned = false;
+        std::vector<std::shared_ptr<CustomTransition>> m_customTransitions;
+        std::shared_ptr<CustomTransition> m_loadingTransition;
+        std::shared_ptr<TransitionProgram> m_pendingTransition, m_activeTransition;
+        BeatDropText::ComPtr<IDirect3DTexture9> m_transitionOld, m_transitionNew;
+        BeatDropText::ComPtr<IDirect3DStateBlock9> m_transitionDrawState;
+        bool m_transitionFeedbackReady = false;
+        bool m_renderingTransitionOutgoing = false;
+        IDirect3DTexture9* m_transitionFeedback[2] = {};
+        std::vector<MYVERTEX> m_transitionWarpMesh;
+        int m_transitionBlurUsed = 0;
+        float m_transitionPresetStart = 0.0f, m_transitionPresetEnd = 0.0f;
+        float m_transitionWave[2][576] = {};
+        bool m_transitionFallback = false;
+        float m_transitionStart = 0.0f, m_transitionDuration = 0.0f;
+        float m_transitionElapsed = 0.0f, m_transitionDelta = 0.0f;
+        int m_transitionLastFrame = -1, m_transitionFrame = 0;
+        D3DXVECTOR4 m_transitionRandStatic, m_transitionRandFrame;
+        std::mt19937_64 m_transitionRandom{GetTickCount()};
+
+        void ScanCustomTransitions(bool notify = true);
+        std::wstring CustomTransitionLabel(const CustomTransition& entry) const;
+        bool CycleCustomTransition();
+        std::shared_ptr<CustomTransition> ChooseRandomCustomTransition();
+        void PrepareCustomTransition();
+        bool FinishPreparingCustomTransition();
+        static TransitionBytecode CompileCustomTransition(std::string source, bool shaderModel3, std::string shaderInclude);
+        void ReportCustomTransitionError(const std::wstring& filename, const std::string& diagnostic, bool notify = true);
+        void PrepareTransitionFeedback(IDirect3DDevice9* device);
+        void EndCustomTransition();
+        bool RenderOutgoingPreset(IDirect3DDevice9* device, int redraw, float delta);
+        bool RenderPresetScene(IDirect3DDevice9* device, int redraw, float delta, bool deferHighlights, bool& highlightsExpanded);
+        void ScalePresetWaveform();
+        void UpdateCustomTransition();
+        void RenderCustomTransition(IDirect3DDevice9* device);
+        void ResetCustomTransitionDevice();
+        D3DXVECTOR4 NextTransitionRandom();
+        void RebaseCustomTransitionClock(float offset)
+        {
+            if (m_activeTransition)
+            {
+                m_transitionStart -= offset;
+                m_transitionPresetStart -= offset;
+                m_transitionPresetEnd -= offset;
+            }
+        }
+
         int         m_nAMDMode = 0; // 0 - Auto, 1 - Force AMD Mode, 2 - Force Non-AMD Mode (if you are using Intel)
         int         m_nBassStart = 0;
         int         m_nBassEnd = 250;
@@ -626,6 +704,7 @@ public:
                               // NOTE: each NOTIFY msg clears all the old NOTIFY messages!
         #define ERR_SCANNING_PRESETS 5
         #define ERR_SHADER_PRECACHE 6
+        #define ERR_TRANSITION 7
         std::mutex  m_errorsMutex;
         ErrorMsgList m_errors;
         void        AddNotif(wchar_t* szMsg);
@@ -687,16 +766,25 @@ public:
             bool IsCentered() const { return centerX == 0.5f && centerY == 0.5f; }
         };
         std::array<ShapeTextureCapture, MAX_CUSTOM_SHAPES> m_shapeTextureCaptures;
+        std::array<ShapeTextureCapture, MAX_CUSTOM_SHAPES> m_transitionShapes;
+        std::shared_ptr<IDirect3DTexture9> m_transitionCenteredShape;
         std::shared_ptr<IDirect3DTexture9> m_centeredShapeCapture;
         bool m_shapeTextureMidpointPending = false;
         IDirect3DTexture9* m_lpFFTTexture = nullptr;  // FFT Samplesx2 R32F FFT spectrum texture (row 0: smoothed, row 1: peak hold)
         IDirect3DTexture9* m_lpWaveTexture = nullptr; // Waveform Samplesx2 R32F Waveform texture (row 0: left, row 1: right)
-        float m_fFFTSmoothed[MY_FFT_SHADER_SAMPLES] = {};    // smoothed mono FFT buffer
-        float m_fFFTPeak[MY_FFT_SHADER_SAMPLES] = {};         // peak hold values
-        int   m_nFFTPeakHold[MY_FFT_SHADER_SAMPLES] = {};    // frames remaining at current peak
+        struct ShaderFftEnvelope
+        {
+            float smoothed[MY_FFT_SHADER_SAMPLES] = {};
+            float peak[MY_FFT_SHADER_SAMPLES] = {};
+            int hold[MY_FFT_SHADER_SAMPLES] = {};
+        };
+        ShaderFftEnvelope m_shaderFft, m_transitionFft;
+        BeatDropText::ComPtr<IDirect3DTexture9> m_transitionFftTexture;
+        void UploadShaderFft(IDirect3DTexture9* texture, const ShaderFftEnvelope& envelope);
         #define NUM_BLUR_TEX 6
         #if (NUM_BLUR_TEX>0)
 	    IDirect3DTexture9 *m_lpBlur[NUM_BLUR_TEX]; // each is successively 1/2 size of prev.
+        IDirect3DTexture9* m_transitionBlur[NUM_BLUR_TEX] = {};
         int               m_nBlurTexW[NUM_BLUR_TEX];
         int               m_nBlurTexH[NUM_BLUR_TEX];
         #endif
@@ -758,7 +846,7 @@ public:
         void AlignWave(int nSamples);
 
         void        DrawTooltip(wchar_t* str, int xR, int yB);
-        void        RandomizeBlendPattern();
+        void        RandomizeBlendPattern(bool forceRandom = false);
         void        GenPlasma(int x0, int x1, int y0, int y1, float dt);
         void        RemoveAngleBrackets(wchar_t* str);
         void        LoadPerFrameEvallibVars(CState* pState);
@@ -795,7 +883,7 @@ public:
         void        DrawCustomWaves(bool background, bool publishWaveValues);
         void        DrawCustomShapes(bool background);
         void        UpdateShapeTextureCaptures(IDirect3DDevice9* device);
-	    void		DrawSprites();
+	    void		DrawPresetBordersAndCenter();
         void        ComputeGridAlphaValues();
         //void        WarpedBlit();
                      // note: 'bFlipAlpha' just flips the alpha blending in fixed-fn pipeline - not the values for culling tiles.
@@ -806,7 +894,7 @@ public:
         void        BlurPasses();
         void        GetSafeBlurMinMax(CState* pState, float* blur_min, float* blur_max);
 	    void		RunPerFrameEquations(int code);
-	    void		DrawUserSprites();
+        void DrawUserSprites(IDirect3DTexture9* currentFeedback, IDirect3DTexture9* outgoingFeedback);
 	    void		MergeSortPresets(int left, int right);
 	    void		BuildMenus();
         void        SetMenusForPresetVersion(int WarpPSVersion, int CompPSVersion);
@@ -819,7 +907,7 @@ public:
         bool        LoadShaders(PShaderSet* sh, CState* pState, bool bTick, bool bCompileOnly);
         void        CompilePresetShadersToFile(wchar_t* sPresetFile);
         void        UvToMathSpace(float u, float v, float* rad, float* ang);
-        void        ApplyShaderParams(CShaderParams* p, LPD3DXCONSTANTTABLE pCT, CState* pState);
+        void        ApplyShaderParams(CShaderParams* p, LPD3DXCONSTANTTABLE pCT, CState* pState, bool transition = false);
         void        RestoreShaderParams();
         void        SaveShaderBytecodeToFile(ID3DXBuffer* pShaderByteCode, uint32_t checksum, char* prefix);
         ID3DXBuffer*LoadShaderBytecodeFromFile(uint32_t checksum, char* prefix);
