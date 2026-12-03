@@ -1,0 +1,32 @@
+name: Liquid Warp
+author: Incubo_
+description: Crossfade through broad liquid swirls and fine ripples.
+code:
+shader_body
+{
+    float distortionAmount = 1.0;
+    float p = saturate(progressCosine);
+    float zoom = 4.0 * p * (1.0 - p);
+    float2 aspectScale = float2(texsize.x * texsize.w, 1.0);
+    // Randomize the noise offsets once per blend, so the warp does not flicker.
+    float4 seed = randStatic / 65536.0;
+    float2 noiseUV = seed.xy + (uv - 0.5) * aspectScale * (0.65 * zoom);
+    float3 broad = tex2D(iNoiseHQ, noiseUV).rgb;
+
+    // Bend the fine noise through the broader waves, then turn its gradient into swirls.
+    float2 rippleUV = 2.0 * noiseUV + seed.zw + 0.27 * (broad.rg - 0.5);
+    float2 dx = float2(0.024, 0.0);
+    float2 dy = float2(0.0, 0.024);
+    float gradientX = tex2D(iNoiseHQ, rippleUV + dx).b - tex2D(iNoiseHQ, rippleUV - dx).b;
+    float gradientY = tex2D(iNoiseHQ, rippleUV + dy).b - tex2D(iNoiseHQ, rippleUV - dy).b;
+    float2 curl = float2(gradientY, -gradientX);
+    float2 distortion = 0.17 * (broad.rg - 0.5) + 0.26 * curl;
+    float2 warpedUV = uv + zoom * distortionAmount * distortion / aspectScale;
+
+    // Mirror overscan to fill the whole viewport.
+    float2 sampleUV = 1.0 - abs(1.0 - 2.0 * frac(warpedUV * 0.5));
+    float reveal = smoothstep(0.0, 1.0, p + 0.32 * zoom * (broad.b - 0.5));
+    float3 outgoing = tex2D(mainOld, sampleUV).rgb;
+    float3 incoming = tex2D(mainNew, sampleUV).rgb;
+    ret = lerp(outgoing, incoming, reveal);
+}

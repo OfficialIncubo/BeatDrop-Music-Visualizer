@@ -1,0 +1,16 @@
+name: Brightness Transition
+author: Incubo_
+description: Fade through solid white with cosine easing; probably inspired from one of the Kaufland Digital Signage's Transition.
+code:
+shader_body
+{
+    float p = saturate(progressCosine);
+
+    float3 outgoing = tex2D(mainOld, uv).rgb;
+    float3 incoming = tex2D(mainNew, uv).rgb;
+	float progressHandle = p <= .5 ? p : 1-p; // handle progress from 0 to .5, half progress reversed.
+	float bright = progressHandle*2;
+	
+	ret = (p <= .5 ? outgoing : incoming) + bright;
+	
+}

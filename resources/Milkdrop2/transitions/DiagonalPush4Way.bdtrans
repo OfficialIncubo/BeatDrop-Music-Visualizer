@@ -1,0 +1,22 @@
+name: Random Diagonal Push (4-way)
+author: Incubo_
+description: Push both presets diagonally at their original scale over a black background; inspired from one of the Kaufland Digital Signage's Transition.
+
+code:
+shader_body
+{
+    float p = (randStatic.x % 2) == 0 ? progressLinear : progressCosine;
+    float choice = floor(randStatic.x / 16384.0);
+    float2 direction = 2.0 * float2(fmod(choice, 2.0), step(2.0, choice)) - 1.0;
+
+    float2 outgoingUV = uv - p * direction;
+    float2 incomingUV = uv + (1.0 - p) * direction;
+    float2 oldEdge = min(outgoingUV, 1.0 - outgoingUV);
+    float2 newEdge = min(incomingUV, 1.0 - incomingUV);
+    float oldVisible = step(0.0, min(oldEdge.x, oldEdge.y));
+    float newVisible = step(0.0, min(newEdge.x, newEdge.y));
+
+    float3 outgoing = tex2D(mainOld, outgoingUV).rgb;
+    float3 incoming = tex2D(mainNew, incomingUV).rgb;
+    ret = lerp(outgoing * oldVisible, incoming, newVisible);
+}

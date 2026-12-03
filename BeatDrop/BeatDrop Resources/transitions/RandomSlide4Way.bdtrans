@@ -1,0 +1,23 @@
+name: Random Slide (4-way)
+author: Incubo_
+description: Slide the next preset over the current one from a randomly chosen edge.
+code:
+float2 SlideDirection()
+{
+    float choice = floor(randStatic.x / 16384.0);
+    float horizontal = 1.0 - fmod(choice, 2.0);
+    float travelSign = 2.0 * step(2.0, choice) - 1.0;
+    return travelSign * float2(horizontal, 1.0 - horizontal);
+}
+
+shader_body
+{
+    float p = (randStatic.x % 2) == 0 ? progressLinear : progressCosine;
+    float2 incomingUV = uv + SlideDirection() * (1.0 - p);
+    float2 edge = min(incomingUV, 1.0 - incomingUV);
+    float cover = step(0.0, min(edge.x, edge.y));
+
+    float3 outgoing = tex2D(mainOld, uv).rgb;
+    float3 incoming = tex2D(mainNew, incomingUV).rgb;
+    ret = lerp(outgoing, incoming, cover);
+}

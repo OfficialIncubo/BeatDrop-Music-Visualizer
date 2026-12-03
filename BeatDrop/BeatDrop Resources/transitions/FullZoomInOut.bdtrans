@@ -1,0 +1,14 @@
+name: Full Zoom In and Out
+author: Incubo_
+description: Zoom into the old preset's center, then zoom out from the new preset's center; probably inspired from one of the Kaufland Digital Signage's Transition.
+code:
+shader_body
+{
+    float p = (randStatic.x % 2) == 0 ? progressLinear : progressCosine;
+    float scale = abs(2.0 * p - 1.0);
+    float2 sampleUV = 0.5 + (uv - 0.5) * scale;
+
+    float3 outgoing = tex2D(mainOld, sampleUV).rgb;
+    float3 incoming = tex2D(mainNew, sampleUV).rgb;
+    ret = lerp(outgoing, incoming, step(0.5, p));
+}

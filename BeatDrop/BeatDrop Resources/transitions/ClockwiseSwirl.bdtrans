@@ -1,0 +1,26 @@
+name: Clockwise Swirl
+author: Incubo_
+description: Twirl the old preset clockwise around the center while the new preset fades in; inspired from one of the Kaufland Digital Signage's Transition.
+code:
+shader_body
+{
+    float p = saturate(progressCosine);
+    float swirlSpeed = 1; // Center rotation in turns per second.
+    float2 aspectScale = float2(texsize.x * texsize.w, 1.0);
+    float2 offset = (uv - 0.5) * aspectScale;
+    float2 corner = 0.5 * aspectScale;
+    float falloff = saturate(1.0 - dot(offset, offset) / dot(corner, corner));
+    float turns = time * swirlSpeed * (0.35 + 0.65 * falloff * falloff);
+    float angle = (frac(turns + 0.5) - 0.5) * M_PI_2;
+
+    // Inverse sampling rotates the visible image clockwise in screen coordinates.
+    float s, c;
+    sincos(angle, s, c);
+    float2 twisted = float2(c * offset.x + s * offset.y, c * offset.y - s * offset.x);
+    float2 oldUV = 0.5 + twisted / aspectScale;
+    oldUV = 1.0 - abs(1.0 - 2.0 * frac(oldUV * 0.5));
+
+    float3 outgoing = tex2D(mainOld, oldUV).rgb;
+    float3 incoming = tex2D(mainNew, uv).rgb;
+    ret = lerp(outgoing, incoming, smoothstep(0.15, 0.95, p));
+}

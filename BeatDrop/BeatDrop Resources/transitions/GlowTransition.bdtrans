@@ -1,0 +1,36 @@
+name: Glow Transition
+author: Incubo_
+description: Bloom the old preset to white, then let the glow recede into the new preset.
+code:
+float3 GlowPair(sampler2D scene, float2 uv, float2 offset)
+{
+    return tex2D(scene, uv + offset).rgb + tex2D(scene, uv - offset).rgb;
+}
+
+float3 GlowNeighborhood(sampler2D scene, float2 uv, float2 radius)
+{
+    // Distant samples contribute less than nearby ones.
+    float2 nearA = radius;
+    float2 nearB = radius * float2(1.0, -1.0);
+    float2 farX = float2(3.65 * radius.x, 0.0);
+    float2 farY = float2(0.0, 3.65 * radius.y);
+    float3 nearGlow = GlowPair(scene, uv, nearA) + GlowPair(scene, uv, nearB);
+    float3 farGlow = GlowPair(scene, uv, farX) + GlowPair(scene, uv, farY);
+    return 0.18 * nearGlow + 0.07 * farGlow;
+}
+
+shader_body
+{
+    float p = saturate(progressCosine);
+    float useIncoming = step(0.5, p);
+    float glow = 1.0 - abs(2.0 * p - 1.0);
+    float2 radius = float2(texsize.y * texsize.z, 1.0) * lerp(0.009, 0.026, glow);
+
+    float3 scene = lerp(tex2D(mainOld, uv).rgb, tex2D(mainNew, uv).rgb, useIncoming);
+    float3 spread = lerp(GlowNeighborhood(mainOld, uv, radius),
+                         GlowNeighborhood(mainNew, uv, radius), useIncoming);
+    float3 halo = max(spread - 0.075, 0.0);
+    float3 lit = scene * (1.0 + 0.35 * glow) + halo * (3.2 * glow);
+    float whiteout = smoothstep(0.65, 1.0, glow);
+    ret = lerp(lit, float3(1.0, 1.0, 1.0), whiteout);
+}
