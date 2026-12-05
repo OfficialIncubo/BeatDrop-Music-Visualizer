@@ -46,7 +46,9 @@ Inputs
 - float4 randStatic is sampled once per transition. float4 randFrame changes each frame. Each component is an integer-valued float from 0 to 65535.
 - float bass, mid and treb use BeatDrop's normalized loudness. bass_att, mid_att and treb_att supply the smoothed loudness.
 - sampler2D mainOld is the captured outgoing visual and sampler2D mainNew is the live destination visual. Both use linear filtering and clamp.
-- sampler2D iNoiseLQ, iNoiseMQ and iNoiseHQ are 256 x 256 noise textures. sampler3D iNoiseVolLQ and iNoiseVolHQ are 32 x 32 x 32 textures. Add the Nearest suffix to any noise sampler name for point filtering.
+- sampler2D noiseLQ, noiseMQ and noiseHQ are 256 x 256 noise textures. Their point-filtered variants are noiseLQNearest, noiseMQNearest and noiseHQNearest.
+- sampler3D noiseVolLQ and noiseVolHQ are 32 x 32 x 32 noise textures. Their point-filtered variants are noiseVolLQNearest and noiseVolHQNearest.
+- Existing transition shaders can still use the legacy iNoise names, such as iNoiseLQNearest.
 - Write the RGB result to float3 ret. BeatDrop supplies an opaque alpha channel.
 
 The custom shader runs only during soft cuts. The destination keeps rendering with its existing feedback. Normal and custom blends run independently. Hard cuts go directly to the destination with the existing feedback. Preset shaders retain their own inputs. Resetting the preset clock leaves a running custom transition's time and progress continuous.

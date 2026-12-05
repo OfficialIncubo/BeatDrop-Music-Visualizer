@@ -1,0 +1,208 @@
+This preset has been created/edited using BeatDrop Music Visualizer v1.6 on 05/12/2026 at 14:08:28.
+Try creating your own preset by getting this from https://officialincubo.github.io/BeatDrop-Music-Visualizer
+Please refer the preset authoring guide on BeatDrop Resources/docs folder before creating your own.
+Follow @BeatDropVis on Twitter/X for news! Also join and chat with us on Discord: https://discord.gg/rp5cBDtGuM
+###################################################################################################
+
+MILKDROP_PRESET_VERSION=201
+PSVERSION=4
+PSVERSION_WARP=2
+PSVERSION_COMP=4
+[preset00]
+fRating=5.000
+fGammaAdj=1.000
+fDecay=0.980
+fDecayR=0.00000
+fDecayG=0.00000
+fDecayB=0.00000
+FFTAttack=0.500
+FFTDecay=0.700
+fVideoEchoZoom=1.000
+fVideoEchoAlpha=0.000
+nVideoEchoOrientation=0
+nWaveMode=0
+bAdditiveWaves=0
+bWaveDots=0
+bWaveThick=0
+bModWaveAlphaByVolume=0
+bMaximizeWaveColor=0
+bTexWrap=1
+bDarkenCenter=0
+bRedBlueStereo=0
+bBrighten=0
+bDarken=0
+bSolarize=0
+bInvert=0
+fWaveAlpha=0.000
+fWaveScale=0.000
+fWaveSmoothing=0.000
+fWaveParam=0.000
+fModWaveAlphaStart=0.000
+fModWaveAlphaEnd=0.000
+fWarpAnimSpeed=1.000
+fWarpScale=1.000
+fZoomExponent=1.00000
+fShader=1.000
+zoom=1.00000
+rot=0.00000
+cx=0.500
+cy=0.500
+dx=0.00000
+dy=0.00000
+warp=0.00000
+sx=1.00000
+sy=1.00000
+wave_r=0.000
+wave_g=0.000
+wave_b=0.000
+wave_x=0.500
+wave_y=0.500
+ob_size=0.000
+ob_r=0.000
+ob_g=0.000
+ob_b=0.000
+ob_a=0.000
+ib_size=0.000
+ib_r=0.000
+ib_g=0.000
+ib_b=0.000
+ib_a=0.000
+nMotionVectorsX=0.000
+nMotionVectorsY=0.000
+mv_dx=0.000
+mv_dy=0.000
+mv_l=0.000
+mv_r=0.000
+mv_g=0.000
+mv_b=0.000
+mv_a=0.000
+b1n=0.000
+b2n=0.000
+b3n=0.000
+b1x=1.000
+b2x=1.000
+b3x=1.000
+b1ed=0.250
+per_frame_init_1=q1=time;
+per_frame_init_2=temp = 0;
+per_frame_1=temp+=bass_att*.025;
+per_frame_2=q1=temp;
+warp_1=`shader_body
+warp_2=`{
+warp_3=`    ret = tex2D(sampler_main, uv).xyz;
+warp_4=`}
+comp_1=`shader_body
+comp_2=`{
+comp_3=`    uv.y = 1-uv.y;
+comp_4=`    float2 p;
+comp_5=`    float3 c;
+comp_6=`    float3 c0;
+comp_7=`    float w0;
+comp_8=`    float wt;
+comp_9=`    float wp;
+comp_10=`    float wb;
+comp_11=`   float w;
+comp_12=`   float a;
+comp_13=`   float s;
+comp_14=`   float co;
+comp_15=`
+comp_16=`   // --- ENHANCED TUNNEL DISTORTION ---
+comp_17=`   float2 centered_uv = uv - float2(0.5, 0.5);
+comp_18=`   float dist = length(centered_uv);
+comp_19=`   
+comp_20=`   float blend = smoothstep(0.0, 0.45, dist);
+comp_21=`   float2 distorted_uv = centered_uv * pow(dist + 0.02, -0.95) * 0.18;
+comp_22=`   float2 final_uv = float2(0.5, 0.5) + lerp(centered_uv * 0.4, distorted_uv, blend);
+comp_23=`   p.x=final_uv.x;
+comp_24=`   p.y=final_uv.y*texsize.y*texsize.z;
+comp_25=`
+comp_26=`   // --- ZOOM OUT TO REVEAL FINE FRACTAL DETAIL ---
+comp_27=`   p=float2(0.125,0.75) + (p-float2(0.125,0.75))*0.08;
+comp_28=`   float T=time*0.25+q1;
+comp_29=`   c.x=clamp(
+comp_30=`       1.0-0.7*length(p-float2(0.1,0.0)),
+comp_31=`       0.0,1.0)*2.0-1.0;
+comp_32=`   c.y=clamp(
+comp_33=`       1.0-0.7*length(p-float2(0.9,0.0)),
+comp_34=`       0.0,1.0)*2.0-1.0;
+comp_35=`   c.z=clamp(
+comp_36=`       1.0-0.7*length(p-float2(0.5,1.0)),
+comp_37=`       0.0,1.0)*2.0-1.0;
+comp_38=`   c0=float3(0.0,0.0,0.0);
+comp_39=`   w0=0.0;
+comp_40=`   wt=-0.060000;
+comp_41=`   wp=0.501500;
+comp_42=`   wb=0.050000;
+comp_43=`   a=1.6+T*0.65*wt+(p.x+0.7)*23.0*wp;
+comp_44=`   s=sin(a*15.83);
+comp_45=`   co=cos(a*15.83);
+comp_46=`   c.xz=float2(c.x*s+c.z*co,c.x*co-c.z*s);
+comp_47=`   a=c.z*c.x*wb+1.7+T*wt+(p.y+1.1)*15.0*wp;
+comp_48=`   s=sin(a*15.83);
+comp_49=`   co=cos(a*15.83);
+comp_50=`   c.xy=float2(c.x*s+c.y*co,c.x*co-c.y*s);
+comp_51=`   a=c.x*c.y*wb+2.4-T*0.79*wt
+comp_52=`    +(p.x+p.y*(frac(0.0/2.0)-0.25)*4.0)*17.0*wp;
+comp_53=`   s=sin(a*15.83);
+comp_54=`   co=cos(a*15.83);
+comp_55=`   c.yz=float2(c.y*s+c.z*co,c.x*co-c.z*s);
+comp_56=`   a=c.y*c.z*wb+1.6-T*0.65*wt+(p.x+0.7)*23.0*wp;
+comp_57=`   s=sin(a*15.83);
+comp_58=`   co=cos(a*15.83);
+comp_59=`   c.xz=float2(c.x*s+c.z*co,c.x*co-c.z*s);
+comp_60=`   a=c.z*c.x*wb+1.7-T*wt+(p.y+1.1)*15.0*wp;
+comp_61=`   s=sin(a*15.83);
+comp_62=`   co=cos(a*15.83);
+comp_63=`   c.xy=float2(c.x*s+c.y*co,c.x*co-c.y*s);
+comp_64=`   w=1.5;
+comp_65=`   c0+=c*w;
+comp_66=`   w0+=w;
+comp_67=`   for(int i=1;i<16;i++)
+comp_68=`   {
+comp_69=`       wt=(float(i*i)/256.0-0.2)*0.3;
+comp_70=`       wp=0.5+(float(i)+1.0)*(float(i)+1.5)*0.001;
+comp_71=`       wb=0.05+float(i)/16.0*0.1;
+comp_72=`       a=1.6+T*0.65*wt+(p.x+0.7)*23.0*wp;
+comp_73=`       s=sin(a*15.83);
+comp_74=`       co=cos(a*15.83);
+comp_75=`       c.xz=float2(c.x*s+c.z*co,c.x*co-c.z*s);
+comp_76=`       a=c.z*c.x*wb+1.7+T*wt+(p.y+1.1)*15.0*wp;
+comp_77=`       s=sin(a*15.83);
+comp_78=`       co=cos(a*15.83);
+comp_79=`       c.xy=float2(c.x*s+c.y*co,c.x*co-c.y*s);
+comp_80=`       a=c.x*c.y*wb+2.4-T*0.79*wt
+comp_81=`        +(p.x+p.y*(frac(float(i)/2.0)-0.25)*4.0)*17.0*wp;
+comp_82=`       s=sin(a*15.83);
+comp_83=`       co=cos(a*15.83);
+comp_84=`       c.yz=float2(c.y*s+c.z*co,c.y*co-c.z*s);
+comp_85=`       a=c.y*c.z*wb+1.6-T*0.65*wt+(p.x+0.7)*23.0*wp;
+comp_86=`       s=sin(a*15.83);
+comp_87=`       co=cos(a*15.83);
+comp_88=`       c.xz=float2(c.x*s+c.z*co,c.x*co-c.z*s);
+comp_89=`       a=c.z*c.x*wb+1.7-T*wt+(p.y+1.1)*15.0*wp;
+comp_90=`       s=sin(a*15.83);
+comp_91=`       co=cos(a*15.83);
+comp_92=`       c.xy=float2(c.x*s+c.y*co,c.x*co-c.y*s);
+comp_93=`       w=1.5-float(i)/16.0;
+comp_94=`       c0+=c*w;
+comp_95=`       w0+=w;
+comp_96=`   }
+comp_97=`  c0=c0/w0*2.0+0.5;
+comp_98=`
+comp_99=`  // Darker grade: lower the base level and deepen midtone contrast.
+comp_100=`  c0=max(c0-0.10,0.0);
+comp_101=`  c0=saturate((c0-0.42)*1.28+0.34);
+comp_102=`
+comp_103=`  // Boost color intensity while preserving the underlying hue balance.
+comp_104=`  float lum=dot(c0,float3(0.299,0.587,0.114));
+comp_105=`  c0=lerp(float3(lum,lum,lum),c0,1.55);
+comp_106=`  c0=pow(saturate(c0*0.92),1.12);
+comp_107=`
+comp_108=`  // Keep the fine fractal ridges bright against the darker field.
+comp_109=`  c0+=pow(
+comp_110=`      length(sin(c0*3.141592654*4.0))/sqrt(3.0),
+comp_111=`      18.0
+comp_112=`  )*(0.34+0.72*c0);
+comp_113=`
+comp_114=`  ret=saturate(c0);
+comp_115=`}

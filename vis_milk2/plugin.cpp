@@ -3698,14 +3698,15 @@ void CShaderParams::CacheParams(LPD3DXCONSTANTTABLE pCT, bool bHardErrors, std::
             if (transitionError)
             {
                 constexpr const char* noiseAliases[][2] = {
-                    {"iNoiseLQ", "fw_noise_lq"}, {"iNoiseLQNearest", "pw_noise_lq"},
-                    {"iNoiseMQ", "fw_noise_mq"}, {"iNoiseMQNearest", "pw_noise_mq"},
-                    {"iNoiseHQ", "fw_noise_hq"}, {"iNoiseHQNearest", "pw_noise_hq"},
-                    {"iNoiseVolLQ", "fw_noisevol_lq"}, {"iNoiseVolLQNearest", "pw_noisevol_lq"},
-                    {"iNoiseVolHQ", "fw_noisevol_hq"}, {"iNoiseVolHQNearest", "pw_noisevol_hq"}
+                    {"noiseLQ", "fw_noise_lq"}, {"noiseLQNearest", "pw_noise_lq"},
+                    {"noiseMQ", "fw_noise_mq"}, {"noiseMQNearest", "pw_noise_mq"},
+                    {"noiseHQ", "fw_noise_hq"}, {"noiseHQNearest", "pw_noise_hq"},
+                    {"noiseVolLQ", "fw_noisevol_lq"}, {"noiseVolLQNearest", "pw_noisevol_lq"},
+                    {"noiseVolHQ", "fw_noisevol_hq"}, {"noiseVolHQNearest", "pw_noisevol_hq"}
                 };
+                const bool legacyNoise = !strncmp(rootName, "iNoise", 6);
                 for (const auto& alias : noiseAliases)
-                    if (!strcmp(rootName, alias[0]))
+                    if (legacyNoise ? !strcmp(rootName + 2, alias[0] + 1) : !strcmp(rootName, alias[0]))
                     {
                         rootName = alias[1];
                         break;
@@ -4403,16 +4404,27 @@ float4 _bdEasing : register(c7);
 #define treb_att (_bdAudioAtt.z)
 sampler2D mainOld;
 sampler2D mainNew;
-sampler2D iNoiseLQ;
-sampler2D iNoiseLQNearest;
-sampler2D iNoiseMQ;
-sampler2D iNoiseMQNearest;
-sampler2D iNoiseHQ;
-sampler2D iNoiseHQNearest;
-sampler3D iNoiseVolLQ;
-sampler3D iNoiseVolLQNearest;
-sampler3D iNoiseVolHQ;
-sampler3D iNoiseVolHQNearest;
+sampler2D noiseLQ;
+sampler2D noiseLQNearest;
+sampler2D noiseMQ;
+sampler2D noiseMQNearest;
+sampler2D noiseHQ;
+sampler2D noiseHQNearest;
+sampler3D noiseVolLQ;
+sampler3D noiseVolLQNearest;
+sampler3D noiseVolHQ;
+sampler3D noiseVolHQNearest;
+// Legacy transition sampler names.
+#define iNoiseLQ noiseLQ
+#define iNoiseLQNearest noiseLQNearest
+#define iNoiseMQ noiseMQ
+#define iNoiseMQNearest noiseMQNearest
+#define iNoiseHQ noiseHQ
+#define iNoiseHQNearest noiseHQNearest
+#define iNoiseVolLQ noiseVolLQ
+#define iNoiseVolLQNearest noiseVolLQNearest
+#define iNoiseVolHQ noiseVolHQ
+#define iNoiseVolHQNearest noiseVolHQNearest
 #define shader_body void BeatDropTransitionBody(float2 uv, float2 fragCoord, inout float3 ret)
 )hlsl";
 
