@@ -5,14 +5,14 @@ Installation and controls
 Place UTF-8 .bdtrans files in BeatDrop Resources\transitions, next to the executable's other resources.
 
 Ctrl+P changes transition mode during visualization. P selects the next transition in that mode.
-The visual window and tray context menus also offer Transition type and Transition pattern. Choose a type to see its available patterns the next time you open the menu. Custom and Hybrid refresh the custom shader list whenever the menu opens. Menu selections are silent.
+The visual window and tray context menus also offer Transition type and Transition pattern. Choose a type to see its available patterns the next time you open the menu. Custom and Hybrid pick up saved additions, edits, renames, and deletions when you open the menu, press P, or start the next soft blend. An ongoing blend keeps the shader it started with. Menu selections are silent.
 - Normal uses the built-in BeatDrop blends and is the default.
 - Custom offers Random followed by the available files, displayed as Name by Author.
 - Hybrid offers Random, the built-in blends, then the custom shaders. Random can choose either kind.
 
 The [settings] section of beatdrop.ini stores nTransitionMode (0 Normal, 1 Custom, 2 Hybrid).
 It also stores nTransitionBlendPattern for built-in choices and sCustomTransition for the selected filename.
-An empty custom filename means Random in Custom mode. Cycle out of and back into the mode to rescan after editing or adding files.
+An empty custom filename means Random in Custom mode.
 
 File format
 
@@ -57,4 +57,4 @@ Compatibility and errors
 
 BeatDrop uses the existing Direct3D 9 shader compiler. Simple shaders can run on Shader Model 2.0 devices. More complex effects may require Shader Model 3.0. If a custom shader or render target is unavailable at the start of a transition, BeatDrop uses a built-in blend. A failed draw during an active transition displays the destination preset.
 
-Syntax errors are appended to BeatDrop Resources\transitions\transitions.log with the file name and the original source line reported by the compiler. Files that fail parsing or compilation are skipped until the file changes and the folder is rescanned.
+Syntax errors are appended to BeatDrop Resources\transitions\transitions.log with the file name and the original source line reported by the compiler. Files that fail parsing or compilation are skipped until you save a change to the file.

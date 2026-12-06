@@ -839,7 +839,7 @@ static void BeginContextMenu(HWND hwnd, bool visualWindowMenu)
     // Refresh on the renderer thread and pass only display data to the menu thread.
     if (request->transitionMode != CPlugin::TransitionMode::Normal)
     {
-        g_plugin.ScanCustomTransitions(false);
+        g_plugin.RefreshCustomTransitions(false);
         if (request->transitionMode == CPlugin::TransitionMode::Custom || !g_plugin.m_customTransitionFile.empty())
             request->transitionPattern = -1;
         for (const auto& entry : g_plugin.m_customTransitions)

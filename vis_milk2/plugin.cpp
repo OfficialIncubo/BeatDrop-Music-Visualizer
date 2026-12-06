@@ -4464,18 +4464,133 @@ void CPlugin::ReportCustomTransitionError(const std::wstring& filename, const st
     log << "\r\n" << diagnostic << "\r\n\r\n";
 }
 
-void CPlugin::ScanCustomTransitions(bool notify)
+bool CPlugin::QueueTransitionWatch()
 {
-    m_transitionCatalogScanned = true;
-    const auto previous = std::move(m_customTransitions);
-    m_customTransitions.clear();
-    const std::wstring directory = std::wstring(m_szMilkdrop2Path) + L"transitions\\";
-    WIN32_FIND_DATAW data = {};
-    HANDLE search = FindFirstFileW((directory + L"*.bdtrans").c_str(), &data);
-    if (search == INVALID_HANDLE_VALUE)
-        return;
+    const HANDLE event = m_transitionWatchRequest.hEvent;
+    ResetEvent(event);
+    m_transitionWatchRequest = {};
+    m_transitionWatchRequest.hEvent = event;
+    m_transitionWatchPending = ReadDirectoryChangesW(m_transitionWatchDirectory,
+        m_transitionWatchBuffer, sizeof(m_transitionWatchBuffer), FALSE,
+        FILE_NOTIFY_CHANGE_FILE_NAME | FILE_NOTIFY_CHANGE_SIZE | FILE_NOTIFY_CHANGE_LAST_WRITE,
+        nullptr, &m_transitionWatchRequest, nullptr) != FALSE;
+    return m_transitionWatchPending;
+}
 
-    do
+void CPlugin::CloseTransitionWatch()
+{
+    if (m_transitionWatchDirectory != INVALID_HANDLE_VALUE)
+    {
+        if (m_transitionWatchPending)
+        {
+            // The kernel must finish with the OVERLAPPED and buffer before either can be reused.
+            CancelIoEx(m_transitionWatchDirectory, &m_transitionWatchRequest);
+            DWORD ignored;
+            GetOverlappedResult(m_transitionWatchDirectory, &m_transitionWatchRequest, &ignored, TRUE);
+        }
+        CloseHandle(m_transitionWatchDirectory);
+        m_transitionWatchDirectory = INVALID_HANDLE_VALUE;
+    }
+    if (m_transitionWatchRequest.hEvent)
+        CloseHandle(m_transitionWatchRequest.hEvent);
+    m_transitionWatchRequest = {};
+    m_transitionWatchPending = false;
+}
+
+void CPlugin::RefreshCustomTransitions(bool notify)
+{
+    m_retiredTransitions.erase(std::remove_if(m_retiredTransitions.begin(), m_retiredTransitions.end(),
+        [](const auto& entry) {
+            return !entry->compilation.valid() ||
+                entry->compilation.wait_for(std::chrono::seconds(0)) == std::future_status::ready;
+        }), m_retiredTransitions.end());
+
+    const std::wstring directory = std::wstring(m_szMilkdrop2Path) + L"transitions";
+    bool scan = !m_transitionCatalogScanned;
+    bool rescanAll = false;
+    std::vector<std::wstring> changed;
+    for (int batch = 0; batch < 8 && m_transitionWatchPending; ++batch)
+    {
+        DWORD bytes = 0;
+        if (GetOverlappedResult(m_transitionWatchDirectory, &m_transitionWatchRequest, &bytes, FALSE))
+        {
+            m_transitionWatchPending = false;
+            rescanAll |= bytes == 0;
+            constexpr auto headerSize = offsetof(FILE_NOTIFY_INFORMATION, FileName);
+            for (DWORD offset = 0; offset < bytes;)
+            {
+                if (bytes - offset < headerSize)
+                {
+                    rescanAll = true;
+                    break;
+                }
+                const auto* event = reinterpret_cast<const FILE_NOTIFY_INFORMATION*>(m_transitionWatchBuffer + offset);
+                if (event->FileNameLength % sizeof(wchar_t) ||
+                    event->FileNameLength > bytes - offset - headerSize)
+                {
+                    rescanAll = true;
+                    break;
+                }
+
+                std::wstring filename(event->FileName, event->FileNameLength / sizeof(wchar_t));
+                const auto dot = filename.find_last_of(L'.');
+                if (dot != std::wstring::npos && _wcsicmp(filename.c_str() + dot, L".bdtrans") == 0)
+                    changed.push_back(std::move(filename));
+                if (!event->NextEntryOffset)
+                    break;
+                if (event->NextEntryOffset % alignof(DWORD) ||
+                    event->NextEntryOffset < headerSize + event->FileNameLength ||
+                    event->NextEntryOffset >= bytes - offset)
+                {
+                    rescanAll = true;
+                    break;
+                }
+                offset += event->NextEntryOffset;
+            }
+            if (!QueueTransitionWatch())
+                CloseTransitionWatch();
+        }
+        else
+        {
+            if (GetLastError() == ERROR_IO_INCOMPLETE)
+                break;
+            m_transitionWatchPending = false;
+            CloseTransitionWatch();
+            rescanAll = true;
+        }
+    }
+
+    if (!m_transitionWatchPending)
+    {
+        // Retry on use when the folder is absent or watching is unavailable.
+        scan = true;
+        m_transitionWatchDirectory = CreateFileW(directory.c_str(), FILE_LIST_DIRECTORY,
+            FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING,
+            FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OVERLAPPED, nullptr);
+        if (m_transitionWatchDirectory != INVALID_HANDLE_VALUE)
+        {
+            m_transitionWatchRequest.hEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+            if (!m_transitionWatchRequest.hEvent || !QueueTransitionWatch())
+                CloseTransitionWatch();
+        }
+    }
+    if (scan || rescanAll || !changed.empty())
+        ScanCustomTransitions(directory + L"\\", changed, rescanAll, notify);
+}
+
+void CPlugin::ScanCustomTransitions(const std::wstring& directory, const std::vector<std::wstring>& changed,
+    bool rescanAll, bool notify)
+{
+    struct SearchHandle
+    {
+        HANDLE handle = INVALID_HANDLE_VALUE;
+        ~SearchHandle() { if (handle != INVALID_HANDLE_VALUE) FindClose(handle); }
+    };
+
+    WIN32_FIND_DATAW data = {};
+    const SearchHandle search{FindFirstFileW((directory + L"*.bdtrans").c_str(), &data)};
+    std::vector<std::shared_ptr<CustomTransition>> updated;
+    if (search.handle != INVALID_HANDLE_VALUE) do
     {
         if (data.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)
             continue;
@@ -4484,21 +4599,24 @@ void CPlugin::ScanCustomTransitions(bool notify)
         if (dot == std::wstring::npos || _wcsicmp(filename.c_str() + dot, L".bdtrans") != 0)
             continue;
 
-        const auto cached = std::find_if(previous.begin(), previous.end(), [&](const auto& entry) {
-            return _wcsicmp(entry->filename.c_str(), filename.c_str()) == 0 &&
-                entry->size == data.nFileSizeLow && CompareFileTime(&entry->modified, &data.ftLastWriteTime) == 0;
-        });
-        if (cached != previous.end())
+        const auto size = (static_cast<ULONGLONG>(data.nFileSizeHigh) << 32) | data.nFileSizeLow;
+        const auto cached = std::lower_bound(m_customTransitions.begin(), m_customTransitions.end(), filename,
+            [](const auto& entry, const auto& name) { return _wcsicmp(entry->filename.c_str(), name.c_str()) < 0; });
+        if (!rescanAll && cached != m_customTransitions.end() && (*cached)->filename == filename &&
+            (*cached)->size == size && CompareFileTime(&(*cached)->modified, &data.ftLastWriteTime) == 0 &&
+            std::none_of(changed.begin(), changed.end(), [&](const auto& name) {
+                return _wcsicmp(name.c_str(), filename.c_str()) == 0;
+            }))
         {
-            m_customTransitions.push_back(*cached);
+            updated.push_back(*cached);
             continue;
         }
 
         auto entry = std::make_shared<CustomTransition>();
         entry->filename = filename;
         entry->modified = data.ftLastWriteTime;
-        entry->size = data.nFileSizeLow;
-        m_customTransitions.push_back(entry);
+        entry->size = size;
+        updated.push_back(entry);
 
         std::ifstream file((directory + filename).c_str(), std::ios::binary);
         if (!file || data.nFileSizeHigh || data.nFileSizeLow > MaxTransitionSource)
@@ -4550,12 +4668,22 @@ void CPlugin::ScanCustomTransitions(bool notify)
             entry->name = filename.substr(0, dot);
         if (entry->author.empty())
             entry->author = L"Unknown author";
-    } while (FindNextFileW(search, &data));
-    FindClose(search);
+    } while (FindNextFileW(search.handle, &data));
 
-    std::sort(m_customTransitions.begin(), m_customTransitions.end(), [](const auto& a, const auto& b) {
+    std::sort(updated.begin(), updated.end(), [](const auto& a, const auto& b) {
         return _wcsicmp(a->filename.c_str(), b->filename.c_str()) < 0;
     });
+
+    // Releasing an entry with an unfinished std::async future can block the renderer.
+    for (const auto& entry : m_customTransitions)
+    {
+        if (entry->compilation.valid() &&
+            entry->compilation.wait_for(std::chrono::seconds(0)) != std::future_status::ready &&
+            std::find(updated.begin(), updated.end(), entry) == updated.end())
+            m_retiredTransitions.push_back(entry);
+    }
+    m_customTransitions.swap(updated);
+    m_transitionCatalogScanned = true;
 }
 
 std::wstring CPlugin::CustomTransitionLabel(const CustomTransition& entry) const
@@ -4577,8 +4705,7 @@ bool CPlugin::CycleCustomTransition()
     if (m_transitionMode == TransitionMode::Normal)
         return false;
     ClearErrors(ERR_TRANSITION);
-    if (!m_transitionCatalogScanned)
-        ScanCustomTransitions();
+    RefreshCustomTransitions();
 
     const bool hybrid = m_transitionMode == TransitionMode::Hybrid;
     if (hybrid && m_customTransitionFile.empty() && m_nTransitionBlendPattern < TransitionLimit)
@@ -4665,8 +4792,7 @@ void CPlugin::PrepareCustomTransition()
         return;
     if (m_nMaxPSVersion_DX9 < MD2_PS_2_0 || m_nMaxPSVersion < MD2_PS_2_0)
         return;
-    if (!m_transitionCatalogScanned)
-        ScanCustomTransitions();
+    RefreshCustomTransitions();
 
     if (!m_customTransitionFile.empty())
     {
@@ -5169,7 +5295,12 @@ void CPlugin::CleanUpMyDX9Stuff(int final_cleanup)
     m_pState->m_bBlending = false;
     ResetCustomTransitionDevice();
     if (final_cleanup)
+    {
+        CloseTransitionWatch();
         m_customTransitions.clear();
+        m_retiredTransitions.clear();
+        m_transitionCatalogScanned = false;
+    }
 
 
     if (GetDevice())

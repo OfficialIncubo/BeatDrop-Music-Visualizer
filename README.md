@@ -184,7 +184,7 @@ Oh, and you can also control presets with CTRL + arrow keys, but you need to pas
 
 ![BeatDrop custom HLSL transitions preview](.github/assets/custom-hlsl-transitions.gif)
 
-Write your own preset blends in HLSL. Drop `.bdtrans` files into `BeatDrop Resources/transitions`, then choose **Normal** (built-in), **Custom** (your shaders), or **Hybrid** (both) under **Transition type** in the right-click menu. Pick a blend under **Transition pattern**. Use HLSL noise samplers such as `noiseLQ` and `noiseLQNearest` in new transitions. Existing `iNoise*` names still work. See the [transition shader guide](resources/Milkdrop2/docs/USER-DEFINED%20TRANSITION%20SHADER%20DOCUMENTATION.txt).
+Write your own preset blends in HLSL. Drop `.bdtrans` files into `BeatDrop Resources/transitions`, then choose **Normal** (built-in), **Custom** (your shaders), or **Hybrid** (both) under **Transition type** in the right-click menu. Pick a blend under **Transition pattern**. Use HLSL noise samplers such as `noiseLQ` and `noiseLQNearest` in new transitions. Existing `iNoise*` names still work. Saved changes are picked up when you open the menu, cycle transitions, or start the next soft blend. See the [transition shader guide](resources/Milkdrop2/docs/USER-DEFINED%20TRANSITION%20SHADER%20DOCUMENTATION.txt).
 
 A separate easy-to-use custom transition editor program will come later, but probably entirely free.
 

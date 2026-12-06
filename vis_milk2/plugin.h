@@ -474,7 +474,7 @@ public:
         {
             std::wstring filename, name, author, license;
             FILETIME modified = {};
-            DWORD size = 0;
+            ULONGLONG size = 0;
             std::string source;
             std::future<TransitionBytecode> compilation;
             std::shared_ptr<TransitionProgram> program;
@@ -484,6 +484,11 @@ public:
         TransitionMode m_transitionMode = TransitionMode::Normal;
         std::wstring m_customTransitionFile;
         bool m_transitionCatalogScanned = false;
+        HANDLE m_transitionWatchDirectory = INVALID_HANDLE_VALUE;
+        OVERLAPPED m_transitionWatchRequest = {};
+        bool m_transitionWatchPending = false;
+        alignas(DWORD) BYTE m_transitionWatchBuffer[8192] = {};
+        std::vector<std::shared_ptr<CustomTransition>> m_retiredTransitions;
         std::vector<std::shared_ptr<CustomTransition>> m_customTransitions;
         std::shared_ptr<CustomTransition> m_loadingTransition;
         std::shared_ptr<TransitionProgram> m_pendingTransition, m_activeTransition;
@@ -503,7 +508,11 @@ public:
         D3DXVECTOR4 m_transitionRandStatic, m_transitionRandFrame;
         std::mt19937_64 m_transitionRandom{GetTickCount()};
 
-        void ScanCustomTransitions(bool notify = true);
+        void RefreshCustomTransitions(bool notify = true);
+        bool QueueTransitionWatch();
+        void CloseTransitionWatch();
+        void ScanCustomTransitions(const std::wstring& directory, const std::vector<std::wstring>& changed,
+            bool rescanAll, bool notify);
         std::wstring CustomTransitionLabel(const CustomTransition& entry) const;
         bool CycleCustomTransition();
         std::shared_ptr<CustomTransition> ChooseRandomCustomTransition();
