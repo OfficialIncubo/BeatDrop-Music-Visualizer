@@ -10,7 +10,7 @@ shader_body
     float2 offset = (uv - 0.5) * aspectScale;
     float2 corner = 0.5 * aspectScale;
     float falloff = saturate(1.0 - dot(offset, offset) / dot(corner, corner));
-    float turns = progressLinear * swirlSpeed * (0.35 + 0.65 * falloff * falloff);
+    float turns = progressLinear * swirlSpeed * (0 + 1 * falloff * falloff);
     float angle = (frac(turns + 0.5) - 0.5) * M_PI_2;
 
     // Inverse sampling rotates the visible image clockwise in screen coordinates.
@@ -22,5 +22,5 @@ shader_body
 
     float3 outgoing = tex2D(mainOld, oldUV).rgb;
     float3 incoming = tex2D(mainNew, uv).rgb;
-    ret = lerp(outgoing, incoming, smoothstep(0.01, 0.99, p));
+    ret = lerp(outgoing, incoming, smoothstep(0, 1, p));
 }

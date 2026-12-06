@@ -1,8 +1,6 @@
 name: projectM Plasma
 author: Kai Blaschke & Incubo_
-description:
-Simple crossfade effect from old to new | transpiled in HLSL and hand-written by Incubo_/Se7enSlasher
-
+description: Simple plasma noise crossfade effect from old to new | transpiled in HLSL and hand-written by Incubo_/Se7enSlasher
 code:
 float sinNoise(float2 uva)
 {
