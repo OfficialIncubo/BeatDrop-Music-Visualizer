@@ -72,9 +72,60 @@ b1x=1.000000
 b2x=1.000000
 b3x=1.000000
 b1ed=0.250000
-wavecode_0_enabled=0
-wavecode_1_enabled=0
-wavecode_2_enabled=0
+wavecode_0_enabled=1
+wavecode_0_samples=512
+wavecode_0_sep=0
+wavecode_0_bSpectrum=0
+wavecode_0_bUseDots=0
+wavecode_0_bDrawThick=1
+wavecode_0_bAdditive=1
+wavecode_0_scaling=1.000000
+wavecode_0_smoothing=0.700000
+wavecode_0_r=0.000000
+wavecode_0_g=0.000000
+wavecode_0_b=1.000000
+wavecode_0_a=1.000000
+wave_0_per_frame1=t1 = 0.20 + 0.15*q1 + 0.08*q4;
+wave_0_per_point1=x = sample;
+wave_0_per_point2=y = 0.40 + t1*value1*(0.6 + 0.4*sin(sample*6.0 + time*0.4));
+wave_0_per_point3=a = 0.85*pow(sin(sample*3.14159), 0.4);
+wavecode_1_enabled=1
+wavecode_1_samples=512
+wavecode_1_sep=0
+wavecode_1_bSpectrum=0
+wavecode_1_bUseDots=0
+wavecode_1_bDrawThick=1
+wavecode_1_bAdditive=1
+wavecode_1_scaling=1.000000
+wavecode_1_smoothing=0.750000
+wavecode_1_r=0.000000
+wavecode_1_g=0.000000
+wavecode_1_b=1.000000
+wavecode_1_a=1.000000
+wave_1_per_frame1=t1 = 0.5 - 0.34*q6; t2 = 0.482 + 0.010*sin(time*0.3); t3 = 0.080*(1.0 + 0.05*q5 + 0.10*q1)*1.30;
+wave_1_per_point1=ang = sample*6.2831853;
+wave_1_per_point2=rr = t3 + 0.012 + value1*(0.05 + 0.05*q1);
+wave_1_per_point3=x = t1 + rr*cos(ang)*q6;
+wave_1_per_point4=yy = t2 + rr*sin(ang);
+wave_1_per_point5=y = yy;
+wave_1_per_point6=a = 0.75*min(max((yy - 0.40)/0.03, 0), 1);
+wavecode_2_enabled=1
+wavecode_2_samples=384
+wavecode_2_sep=0
+wavecode_2_bSpectrum=0
+wavecode_2_bUseDots=0
+wavecode_2_bDrawThick=1
+wavecode_2_bAdditive=1
+wavecode_2_scaling=1.000000
+wavecode_2_smoothing=0.700000
+wavecode_2_r=0.000000
+wavecode_2_g=0.000000
+wavecode_2_b=1.000000
+wavecode_2_a=1.000000
+wave_2_per_frame1=t1 = 0.5 - 0.34*q6;
+wave_2_per_point1=y = 0.395 - sample*0.36;
+wave_2_per_point2=x = t1 + (0.01 + 0.30*sample)*value1*(1.0 + 0.8*q1) + 0.010*sample*sin(sample*40.0 - q3*3.0);
+wave_2_per_point3=a = 0.8*(1.0 - 0.85*sample);
 wavecode_3_enabled=0
 shapecode_0_enabled=0
 shapecode_1_enabled=0
@@ -95,6 +146,7 @@ per_frame_11=q3 = tacc;
 per_frame_12=q4 = min(ts*0.8,1.3);
 per_frame_13=q5 = min(bs,1.5);
 per_frame_14=q8 = 0.5 + 0.5*sin(time*0.35 - 1.0);
+per_frame_15=q6 = aspecty/aspectx;
 warp_1=`shader_body
 warp_2=`{
 warp_3=`  float2 asp = float2(texsize.x / texsize.y, 1.0);
@@ -134,7 +186,7 @@ warp_36=`  float spark = smoothstep(thr, thr + 0.10, s) * step(0.0, dv);
 warp_37=`  float glit = max(spark * (0.55 + 0.45 * saturate(q4)), old.g * 0.80);
 warp_38=`  glit *= step(0.0, dv);
 warp_39=`
-warp_40=`  ret = float3(cloud, glit, 0.0);
+warp_40=`  ret = float3(cloud, glit, old.z*0.35);
 warp_41=`}
 comp_1=`float cone(float x, float c, float h, float wl, float wr, float k)
 comp_2=`{
@@ -274,22 +326,27 @@ comp_135=`  float3 col = lerp(sea, sky, skm);
 comp_136=`  // vesuvius body may extend over the horizon line only via vm already; sea above is masked
 comp_137=`  col += float3(1.0, 0.70, 0.40) * exp(-abs(dv) * 50.0) * 0.16 * (1.0 + 0.7 * kick);
 comp_138=`
-comp_139=`  // foreground headland (bottom right)
-comp_140=`  float hx = saturate((p.x - 0.22) / 0.67);
-comp_141=`  float fgh = 0.010 + 0.19 * pow(hx, 2.0) + 0.006 * sin(p.x * 47.0 + 1.0) * hx + 0.004 * sin(p.x * 113.0) * hx;
-comp_142=`  float fgm = smoothstep(0.002, -0.002, v - fgh) * smoothstep(0.22, 0.26, p.x);
-comp_143=`  float fgrim = smoothstep(0.018, 0.0, fgh - v);
-comp_144=`  float3 fgc = float3(0.020, 0.012, 0.050) + float3(0.55, 0.22, 0.20) * fgrim * 0.22 * (0.5 + 0.5 * q8);
-comp_145=`  col = lerp(col, fgc, fgm);
-comp_146=`
-comp_147=`  // grade
-comp_148=`  col = 1.0 - exp(-col * 1.55);
-comp_149=`  col = pow(col, float3(1.02, 1.04, 1.08));
-comp_150=`  float l = dot(col, float3(0.3, 0.55, 0.15));
-comp_151=`  col = lerp(float3(l, l, l), col, 1.12);
-comp_152=`  float2 vq = (uv - 0.5) * float2(1.0, 0.9);
-comp_153=`  col *= 1.0 - 0.60 * pow(saturate(length(vq) * 1.35), 2.4);
-comp_154=`  float3 dith = tex2D(sampler_noise_lq, uv * texsize.xy / 256.0 + rand_frame.xy).xyz - 0.5;
-comp_155=`  col += dith / 110.0;
-comp_156=`  ret = saturate(col);
-comp_157=`}
+comp_139=`  // waveform binding (field b): horizon glitter line, sun halo, reflection path
+comp_140=`  float2 wd = texsize.zw*3.0;
+comp_141=`  float wv = data.b + (tex2D(sampler_main, uv + float2(0.0, wd.y)).b + tex2D(sampler_main, uv - float2(0.0, wd.y)).b + tex2D(sampler_main, uv + float2(wd.x, 0.0)).b + tex2D(sampler_main, uv - float2(wd.x, 0.0)).b)*0.22 + GetBlur1(uv).b*0.9;
+comp_142=`  float3 wcol = lerp(float3(1.0, 0.90, 0.70), float3(1.0, 0.66, 0.36), saturate(dv*4.0));
+comp_143=`  col += wcol*wv*(0.85 + 0.6*kick);
+comp_144=`  // foreground headland (bottom right)
+comp_145=`  float hx = saturate((p.x - 0.22) / 0.67);
+comp_146=`  float fgh = 0.010 + 0.19 * pow(hx, 2.0) + 0.006 * sin(p.x * 47.0 + 1.0) * hx + 0.004 * sin(p.x * 113.0) * hx;
+comp_147=`  float fgm = smoothstep(0.002, -0.002, v - fgh) * smoothstep(0.22, 0.26, p.x);
+comp_148=`  float fgrim = smoothstep(0.018, 0.0, fgh - v);
+comp_149=`  float3 fgc = float3(0.020, 0.012, 0.050) + float3(0.55, 0.22, 0.20) * fgrim * 0.22 * (0.5 + 0.5 * q8);
+comp_150=`  col = lerp(col, fgc, fgm);
+comp_151=`
+comp_152=`  // grade
+comp_153=`  col = 1.0 - exp(-col * 1.55);
+comp_154=`  col = pow(col, float3(1.02, 1.04, 1.08));
+comp_155=`  float l = dot(col, float3(0.3, 0.55, 0.15));
+comp_156=`  col = lerp(float3(l, l, l), col, 1.12);
+comp_157=`  float2 vq = (uv - 0.5) * float2(1.0, 0.9);
+comp_158=`  col *= 1.0 - 0.60 * pow(saturate(length(vq) * 1.35), 2.4);
+comp_159=`  float3 dith = tex2D(sampler_noise_lq, uv * texsize.xy / 256.0 + rand_frame.xy).xyz - 0.5;
+comp_160=`  col += dith / 110.0;
+comp_161=`  ret = saturate(col);
+comp_162=`}

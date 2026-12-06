@@ -87,11 +87,11 @@ wavecode_0_b=1.000000
 wavecode_0_a=1.000000
 wave_0_per_frame1=t1 = q3;
 wave_0_per_point1=an = sample*6.2831853;
-wave_0_per_point2=rd = 0.23 + 0.12*value1 + 0.04*sin(an*3 + q3*3);
+wave_0_per_point2=vv = value1/(0.12 + abs(value1)); rd = 0.23 + 0.14*vv + 0.04*sin(an*3 + q3*3);
 wave_0_per_point3=x = 0.5 + rd*cos(an + q3*0.7)*0.5625;
 wave_0_per_point4=y = 0.5 + rd*sin(an + q3*0.7);
 wave_0_per_point5=r = 0.8 + 0.2*sin(an+q7*6); g = 0.85; b = 1;
-wave_0_per_point6=a = 0.22 + 0.3*q1;
+wave_0_per_point6=a = 0.9;
 wavecode_1_enabled=1
 wavecode_1_samples=64
 wavecode_1_sep=0
@@ -107,13 +107,32 @@ wavecode_1_b=1.000000
 wavecode_1_a=1.000000
 wave_1_per_frame1=t1 = q3;
 wave_1_per_point1=d = (sample-0.5)*0.9;
-wave_1_per_point2=h = 0.04 + value1*0.55;
+wave_1_per_point2=h = 0.04 + value1*0.85;
 wave_1_per_point3=ca = cos(-q3*0.5); sa = sin(-q3*0.5);
 wave_1_per_point4=x = 0.5 + (d*ca - h*sa)*0.5625;
 wave_1_per_point5=y = 0.5 + (d*sa + h*ca);
 wave_1_per_point6=r = 0.7; g = 0.9; b = 1;
-wave_1_per_point7=a = 0.15;
-wavecode_2_enabled=0
+wave_1_per_point7=a = 0.7;
+wavecode_2_enabled=1
+wavecode_2_samples=256
+wavecode_2_sep=0
+wavecode_2_bSpectrum=0
+wavecode_2_bUseDots=0
+wavecode_2_bDrawThick=1
+wavecode_2_bAdditive=1
+wavecode_2_scaling=1.000000
+wavecode_2_smoothing=0.500000
+wavecode_2_r=1.000000
+wavecode_2_g=1.000000
+wavecode_2_b=1.000000
+wavecode_2_a=1.000000
+wave_2_per_point1=d = (sample-0.5)*0.8;
+wave_2_per_point2=vv = value2/(0.12 + abs(value2)); h = vv*0.20*sin(3.14159*sample);
+wave_2_per_point3=ra = q3*0.45 + 0.5;
+wave_2_per_point4=x = 0.5 + (d*cos(ra) - h*sin(ra))*0.5625;
+wave_2_per_point5=y = 0.5 + d*sin(ra) + h*cos(ra);
+wave_2_per_point6=r = 0.85; g = 0.95; b = 1;
+wave_2_per_point7=a = 0.9;
 wavecode_3_enabled=0
 shapecode_0_enabled=1
 shapecode_0_sides=40
@@ -234,11 +253,11 @@ comp_12=`  float2 us = 0.5 + (f*0.68 + c0)/float2(ar,1);
 comp_13=`  float d = 0.012;
 comp_14=`  float2 ex = float2(d,0);
 comp_15=`  float2 ey = float2(0,d*ar);
-comp_16=`  float hC = lum(GetBlur1(us))*0.6 + lum(GetBlur2(us))*0.6;
-comp_17=`  float hx1 = lum(GetBlur1(us+ex))*0.6 + lum(GetBlur2(us+ex))*0.6;
-comp_18=`  float hx2 = lum(GetBlur1(us-ex))*0.6 + lum(GetBlur2(us-ex))*0.6;
-comp_19=`  float hy1 = lum(GetBlur1(us+ey))*0.6 + lum(GetBlur2(us+ey))*0.6;
-comp_20=`  float hy2 = lum(GetBlur1(us-ey))*0.6 + lum(GetBlur2(us-ey))*0.6;
+comp_16=`  float hC = lum(GetBlur1(us))*0.6 + lum(GetBlur2(us))*0.6 + lum(tex2D(sampler_main, us))*0.7;
+comp_17=`  float hx1 = lum(GetBlur1(us+ex))*0.6 + lum(GetBlur2(us+ex))*0.6 + lum(tex2D(sampler_main, us+ex))*0.7;
+comp_18=`  float hx2 = lum(GetBlur1(us-ex))*0.6 + lum(GetBlur2(us-ex))*0.6 + lum(tex2D(sampler_main, us-ex))*0.7;
+comp_19=`  float hy1 = lum(GetBlur1(us+ey))*0.6 + lum(GetBlur2(us+ey))*0.6 + lum(tex2D(sampler_main, us+ey))*0.7;
+comp_20=`  float hy2 = lum(GetBlur1(us-ey))*0.6 + lum(GetBlur2(us-ey))*0.6 + lum(tex2D(sampler_main, us-ey))*0.7;
 comp_21=`  float2 g = float2(hx2-hx1, hy2-hy1)*3.2;
 comp_22=`  float2 fq = f*0.72;
 comp_23=`  float w1 = fq.x*9.0 + q3*1.2 + 2.0*sin(fq.y*7.0 - q3);

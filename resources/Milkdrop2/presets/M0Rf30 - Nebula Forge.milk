@@ -72,58 +72,86 @@ b1x=1.000000
 b2x=1.000000
 b3x=1.000000
 b1ed=0.250000
-wavecode_0_enabled=0
+wavecode_0_enabled=1
 wavecode_0_samples=512
 wavecode_0_sep=0
 wavecode_0_bSpectrum=0
 wavecode_0_bUseDots=0
-wavecode_0_bDrawThick=0
-wavecode_0_bAdditive=0
+wavecode_0_bDrawThick=1
+wavecode_0_bAdditive=1
 wavecode_0_scaling=1.000000
-wavecode_0_smoothing=0.500000
+wavecode_0_smoothing=0.750000
 wavecode_0_r=1.000000
-wavecode_0_g=1.000000
-wavecode_0_b=1.000000
+wavecode_0_g=0.500000
+wavecode_0_b=0.200000
 wavecode_0_a=1.000000
-wavecode_1_enabled=0
+wave_0_per_frame1=t1 = 0.11 + 0.05*q1; t2 = 0.15 + 0.10*q1 + 0.05*q4; t3 = q10;
+wave_0_per_point1=ang = sample*6.2831853;
+wave_0_per_point2=rr = t1 + t2*value1;
+wave_0_per_point3=x = q8 + rr*cos(ang)*q11;
+wave_0_per_point4=y = 1 - q9 + rr*sin(ang);
+wave_0_per_point5=r = 0.30 + 0.35*(0.5 + 0.5*sin(ang*2.0 + t3)); g = 0.50 + 0.15*sin(ang + t3); b = 1.0;
+wave_0_per_point6=a = 0.75 + 0.25*q1;
+wavecode_1_enabled=1
 wavecode_1_samples=512
 wavecode_1_sep=0
 wavecode_1_bSpectrum=0
 wavecode_1_bUseDots=0
-wavecode_1_bDrawThick=0
-wavecode_1_bAdditive=0
+wavecode_1_bDrawThick=1
+wavecode_1_bAdditive=1
 wavecode_1_scaling=1.000000
-wavecode_1_smoothing=0.500000
-wavecode_1_r=1.000000
-wavecode_1_g=1.000000
+wavecode_1_smoothing=0.800000
+wavecode_1_r=0.200000
+wavecode_1_g=0.400000
 wavecode_1_b=1.000000
 wavecode_1_a=1.000000
-wavecode_2_enabled=0
-wavecode_2_samples=512
+wave_1_per_frame1=t1 = q10*0.25; t2 = 0.22 + 0.10*q1;
+wave_1_per_point1=ang = sample*5.5 + t1;
+wave_1_per_point2=rr = 0.05 + sample*0.52 + t2*value2*(0.3 + sample);
+wave_1_per_point3=x = q8 + rr*cos(ang)*q11;
+wave_1_per_point4=y = 1 - q9 + rr*sin(ang);
+wave_1_per_point5=r = 1.0; g = 0.45 - 0.30*sample; b = 0.10 + 0.50*sample;
+wave_1_per_point6=a = 0.70*(1.0 - 0.4*sample);
+wavecode_2_enabled=1
+wavecode_2_samples=128
 wavecode_2_sep=0
-wavecode_2_bSpectrum=0
+wavecode_2_bSpectrum=1
 wavecode_2_bUseDots=0
-wavecode_2_bDrawThick=0
-wavecode_2_bAdditive=0
+wavecode_2_bDrawThick=1
+wavecode_2_bAdditive=1
 wavecode_2_scaling=1.000000
 wavecode_2_smoothing=0.500000
-wavecode_2_r=1.000000
-wavecode_2_g=1.000000
-wavecode_2_b=1.000000
+wavecode_2_r=0.950000
+wavecode_2_g=0.100000
+wavecode_2_b=0.600000
 wavecode_2_a=1.000000
-wavecode_3_enabled=0
-wavecode_3_samples=512
+wave_2_per_frame1=t1 = 0.8 + 0.5*q1;
+wave_2_per_point1=ang = sample*3.14159 - 1.5708;
+wave_2_per_point2=rr = 0.27 + value1*(0.40 + 0.9*sample)*t1;
+wave_2_per_point3=x = q8 + rr*cos(ang)*q11;
+wave_2_per_point4=y = 1 - q9 + rr*sin(ang);
+wave_2_per_point5=r = 0.95 - 0.3*sample; g = 0.10 + 0.25*sample; b = 0.55 + 0.45*sample;
+wave_2_per_point6=a = 0.8;
+wavecode_3_enabled=1
+wavecode_3_samples=128
 wavecode_3_sep=0
-wavecode_3_bSpectrum=0
+wavecode_3_bSpectrum=1
 wavecode_3_bUseDots=0
-wavecode_3_bDrawThick=0
-wavecode_3_bAdditive=0
+wavecode_3_bDrawThick=1
+wavecode_3_bAdditive=1
 wavecode_3_scaling=1.000000
 wavecode_3_smoothing=0.500000
-wavecode_3_r=1.000000
-wavecode_3_g=1.000000
-wavecode_3_b=1.000000
+wavecode_3_r=0.950000
+wavecode_3_g=0.100000
+wavecode_3_b=0.600000
 wavecode_3_a=1.000000
+wave_3_per_frame1=t1 = 0.8 + 0.5*q1;
+wave_3_per_point1=ang = 4.71239 - sample*3.14159;
+wave_3_per_point2=rr = 0.27 + value1*(0.40 + 0.9*sample)*t1;
+wave_3_per_point3=x = q8 + rr*cos(ang)*q11;
+wave_3_per_point4=y = 1 - q9 + rr*sin(ang);
+wave_3_per_point5=r = 0.95 - 0.3*sample; g = 0.10 + 0.25*sample; b = 0.55 + 0.45*sample;
+wave_3_per_point6=a = 0.8;
 shapecode_0_enabled=1
 shapecode_0_sides=48
 shapecode_0_additive=1
@@ -254,7 +282,8 @@ per_frame_22=q7 = exp(-ringt*3.2);
 per_frame_23=q8 = cx;
 per_frame_24=q9 = cy;
 per_frame_25=q10 = time*0.37 + sm*0.4;
-per_frame_26=monitor = kick;
+per_frame_26=q11 = aspecty/aspectx;
+per_frame_27=monitor = kick;
 warp_1=`shader_body
 warp_2=`{
 warp_3=`  float ar = texsize.x*texsize.w;
@@ -291,7 +320,6 @@ warp_33=`  float rcw = length(p - float2((q8-0.5)*ar, q9-0.5));
 warp_34=`  ret *= lerp(0.94, 1.0, smoothstep(0.02, 0.26, rcw));
 warp_35=`  ret = max(ret - 0.004, 0.0);
 warp_36=`}
-
 comp_1=`sampler sampler_pw_noise_lq;
 comp_2=`shader_body
 comp_3=`{
