@@ -1,0 +1,26 @@
+name: Random 4-Way Flip
+author: Incubo_
+description: Flip from the old preset to the new one in one of four directions, with black behind the panel. Inspired by Kaufland signage and the original ShaderToy code: https://www.shadertoy.com/view/McjSWV.
+code:
+shader_body
+{
+    // randStatic components are integer-valued floats from 0 to 65535.
+    int direction = (int)(randStatic.x / 16384.0);
+    bool vertical = direction < 2;
+    float turn = direction == 0 || direction == 2 ? 1.0 : -1.0;
+
+    float p = saturate(progressLinear);
+    bool incoming = p >= 0.5;
+    float s, width;
+    sincos(M_PI * min(p, 1.0 - p), s, width);
+
+    float2 panel = (vertical ? uv : uv.yx) - 0.5;
+    float depth = width - 0.5 * (incoming ? -turn : turn) * s * panel.y;
+    float2 sampleUV = float2(panel.x * width, panel.y) / max(depth, 0.0001) + 0.5;
+    bool visible = width > 0.0001 && depth > 0.0 && all(sampleUV >= 0.0) && all(sampleUV <= 1.0);
+
+    sampleUV = saturate(vertical ? sampleUV : sampleUV.yx);
+    float3 oldColor = tex2D(mainOld, sampleUV).rgb;
+    float3 newColor = tex2D(mainNew, sampleUV).rgb;
+    ret = visible ? (incoming ? newColor : oldColor) : 0.0;
+}
