@@ -1,0 +1,17 @@
+name: Random 4-way Corner Wipe (Inset)
+author: Incubo_
+description: Reveal the incoming preset with a rectangle that grows from a randomly chosen corner. Each run uses either linear or cosine easing. Inspired by Kaufland Digital Signage and https://www.shadertoy.com/view/NdGfzG.
+code:
+shader_body
+{
+    float dir = randStatic.y % 4;
+    float2 corner = float2(fmod(dir, 2.0), floor(dir / 2.0));
+    float progress = (randStatic.x % 2 == 0) ? progressLinear : progressCosine;
+
+    float2 fromCorner = abs(uv - corner);
+    float reach = max(fromCorner.x, fromCorner.y);
+
+    float3 prevP = tex2D(mainOld, uv).rgb;
+    float3 newP = tex2D(mainNew, uv).rgb;
+    ret = progress > 0.0 && reach <= progress ? newP : prevP;
+}
