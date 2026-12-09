@@ -95,7 +95,7 @@ wave_0_per_point16=size = sin(n*7)*0.5+0.5;
 wave_0_per_point17=size = size * q1*0.5;
 wave_0_per_point18=x=0.5 + sin(n)*size;
 wave_0_per_point19=y = 0.5+cos(n)*size;
-wave_0_per_point20=//x=0;y=0;
+wave_0_per_point20=x=0;y=0;
 wave_0_per_point21=
 wave_0_per_point22=t1 = current;
 wavecode_1_enabled=1

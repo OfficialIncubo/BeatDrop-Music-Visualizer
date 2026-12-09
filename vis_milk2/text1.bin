@@ -10,6 +10,7 @@
    CTRL + D             toggle output/input audio device
    CTRL + T             instantly reset time variable
    CTRL + L             enable/disable synchronized lyrics
+   CTRL + P             change transition mode (normal/custom HLSL/hybrid)
    CTRL + SHIFT + E     open lyrics editor
    SHIFT + UP           increase window opacity
    SHIFT + DOWN         decrease window opacity
@@ -53,7 +54,7 @@
    F11                  hardcut mode: normal/based of music
    F12                  transparency mode (removes the black background)
    N                    show/hide per-frame monitor
-   P                    force transition blend pattern
+   P                    change transition blend pattern
 
  PLAYBACK:
 
