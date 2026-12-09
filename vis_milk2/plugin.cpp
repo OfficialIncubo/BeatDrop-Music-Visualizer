@@ -7500,6 +7500,17 @@ LRESULT CPlugin::MyWindowProc(HWND hWnd, unsigned uMsg, WPARAM wParam, LPARAM lP
          break;
 
     case WM_KEYDOWN:    // virtual-key codes
+        if (wParam == 'G' && m_UI_mode == UI_REGULAR && !m_waitstring.bActive &&
+            bCtrlHeldDown && !bShiftHeldDown && !(GetKeyState(VK_MENU) & 0x8000))
+        {
+            if (!(lParam & (static_cast<LPARAM>(1) << 30)))
+            {
+                m_supertext.fStartTime = -1.0f;
+                m_supertext.bRedrawSuperText = false;
+            }
+            return 0;
+        }
+
         if (wParam == 'P' && m_UI_mode == UI_REGULAR && bCtrlHeldDown && !bShiftHeldDown &&
             !(GetKeyState(VK_MENU) & 0x8000))
         {
