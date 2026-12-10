@@ -1236,14 +1236,6 @@ void OnUserEditedCompShaders(LPARAM param1, LPARAM param2)
     }
 }
 
-// Modify the help screen text here.
-// Watch the # of lines, though; if there are too many, they will get cut off;
-//   and watch the length of the lines, since there is no wordwrap.
-// A good guideline: your entire help screen should be visible when fullscreen
-//   @ 640x480 and using the default help screen font.
-wchar_t* g_szHelp = 0;
-int g_szHelp_W = 0;
-
 // this is for integrating modern skins (with their Random button)
 // and having it match our Scroll Lock (preset lock) state...
 #define IPC_CB_VISRANDOM 628
@@ -1338,11 +1330,6 @@ void CPlugin::MyPreInitialize()
 	
     // seed the system's random number generator w/the current system time:
     //srand((unsigned)time(NULL));  -don't - let winamp do it
-
-	// attempt to load a unicode F1 help message otherwise revert to the ansi version
-	g_szHelp = (wchar_t*)GetTextResource(IDR_TEXT2,1);
-	if(!g_szHelp) g_szHelp = (wchar_t*)GetTextResource(IDR_TEXT1,0);
-	else g_szHelp_W = 1;
 
     // CONFIG PANEL SETTINGS THAT WE'VE ADDED (TAB #2)
 	m_bFirstRun		            = true;
@@ -7566,7 +7553,7 @@ LRESULT CPlugin::MyWindowProc(HWND hWnd, unsigned uMsg, WPARAM wParam, LPARAM lP
 			m_waitstring.bActive = false; // For F8
 			// Toggle help display
 			m_show_press_f1_msg = 0;
-			ToggleHelp();
+			if (!(lParam & (static_cast<LPARAM>(1) << 30))) AdvanceHelp();
 			return 0;
 		}
 

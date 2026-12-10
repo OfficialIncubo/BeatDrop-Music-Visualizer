@@ -1136,8 +1136,6 @@ typedef struct _SIMPLEVERTEX
 } SIMPLEVERTEX, *LPSIMPLEVERTEX;
 #define SIMPLE_VERTEX_FORMAT (D3DFVF_XYZ | D3DFVF_DIFFUSE)
 
-extern wchar_t* g_szHelp;
-extern int g_szHelp_W;
 
 // resides in vms_desktop.dll/lib:
 //void getItemData(int x);
@@ -1584,13 +1582,14 @@ int CPluginShell::AllocateFonts(IDirect3DDevice9* pDevice)
 	for (int i=0; i<NUM_BASIC_FONTS + NUM_EXTRA_FONTS; i++)
 		if (D3DXCreateFontW(pDevice,  //m_font[i],
 		                   m_fontinfo[i].nSize,
-		                   m_fontinfo[i].nSize*4/10,
+		                   i == HELPSCREEN_FONT ? 0 : m_fontinfo[i].nSize*4/10,
 		                   m_fontinfo[i].bBold ? 900 : 400,
 		                   1,  // mip levels
 		                   m_fontinfo[i].bItalic,
 		                   DEFAULT_CHARSET,
 		                   OUT_DEFAULT_PRECIS,
-		                   m_fontinfo[i].bAntiAliased ? ANTIALIASED_QUALITY : DEFAULT_QUALITY,
+		                   m_fontinfo[i].bAntiAliased ? ANTIALIASED_QUALITY :
+		                       (i == HELPSCREEN_FONT ? NONANTIALIASED_QUALITY : DEFAULT_QUALITY),
 		                   DEFAULT_PITCH,
 		                   m_fontinfo[i].szFace,
 		                   &m_d3dx_font[i]
@@ -1606,6 +1605,7 @@ int CPluginShell::AllocateFonts(IDirect3DDevice9* pDevice)
 	// get actual font heights
 	for (i=0; i<NUM_BASIC_FONTS + NUM_EXTRA_FONTS; i++)
 	{
+		if (i == HELPSCREEN_FONT) continue;  // Preserve the configured size across device resets and INI saves.
 		RECT r;
 		SetRect(&r, 0, 0, 1024, 1024);
 		int h = m_d3dx_font[i]->DrawText(NULL, "M", -1, &r, DT_CALCRECT, 0xFFFFFFFF);
@@ -1617,6 +1617,8 @@ int CPluginShell::AllocateFonts(IDirect3DDevice9* pDevice)
 
 void CPluginShell::CleanUpFonts()
 {
+	SafeRelease(m_helpTexture);
+	m_helpLayoutWidth = 0;
 	for (int i=0; i<NUM_BASIC_FONTS + NUM_EXTRA_FONTS; i++)
 		SafeRelease(m_d3dx_font[i]);
 }
@@ -1684,8 +1686,7 @@ void CPluginShell::CleanUpDX9Stuff(int final_cleanup)
 
 	if (!m_vj_mode)
 	{
-		for (int i=0; i<NUM_BASIC_FONTS + NUM_EXTRA_FONTS; i++)
-			SafeRelease(m_d3dx_font[i]);
+		CleanUpFonts();
 		SafeRelease(m_lpDDSText);
 	}
 
@@ -2202,7 +2203,7 @@ void CPluginShell::READ_FONT(int n){
 	m_fontinfo[n].nSize   = GetPrivateProfileIntW(L"settings",BuildSettingName(L"nFontSize",n),m_fontinfo[n].nSize  ,m_szConfigIniFile);
 	m_fontinfo[n].bBold   = GetPrivateProfileIntW(L"settings",BuildSettingName(L"bFontBold",n),m_fontinfo[n].bBold  ,m_szConfigIniFile);
 	m_fontinfo[n].bItalic = GetPrivateProfileIntW(L"settings",BuildSettingName(L"bFontItalic",n),m_fontinfo[n].bItalic,m_szConfigIniFile);
-	m_fontinfo[n].bAntiAliased = GetPrivateProfileIntW(L"settings",BuildSettingName(L"bFontAA",n),m_fontinfo[n].bItalic,m_szConfigIniFile);
+	m_fontinfo[n].bAntiAliased = GetPrivateProfileIntW(L"settings",BuildSettingName(L"bFontAA",n),m_fontinfo[n].bAntiAliased,m_szConfigIniFile);
 }
 
 void CPluginShell::ReadConfig()
@@ -2493,6 +2494,9 @@ void CPluginShell::DrawAndDisplay(int redraw)
 	m_lower_right_corner_y = cy - TEXT_MARGIN - GetCanvasMarginY();
 	m_left_edge            = TEXT_MARGIN + GetCanvasMarginX();
 	m_right_edge           = cx - TEXT_MARGIN - GetCanvasMarginX();
+	const int helpMarginX = m_vjd3d9_device ? 0 : GetCanvasMarginX();
+	const int helpMarginY = m_vjd3d9_device ? 0 : GetCanvasMarginY();
+	const RECT helpViewport{helpMarginX, helpMarginY, cx - helpMarginX, cy - helpMarginY};
 
 	/*if (m_screenmode == DESKTOP || m_screenmode == FAKE_FULLSCREEN)
 	{
@@ -2577,14 +2581,16 @@ void CPluginShell::DrawAndDisplay(int redraw)
 	{
 		PrepareFor2DDrawing_B(GetDevice(), GetWidth(), GetHeight());
 
-		if (!m_vjd3d9_device)   // in VJ mode, this renders to different context, so do it after BeginScene() on 2nd device.
-			RenderBuiltInTextMsgs();    // to m_lpDDSText?
+		if (!m_vjd3d9_device)   // In VJ mode, draw after BeginScene on the text device.
+		{
+			RenderHelp(GetDevice(), helpViewport);
+			RenderBuiltInTextMsgs();
+		}
 		
 		MyRenderUI(&m_upper_left_corner_y, &m_upper_right_corner_y, &m_lower_left_corner_y, &m_lower_right_corner_y, m_left_edge, m_right_edge);
 		RenderPlaylist();
 
-		if (!m_vjd3d9_device)
-			m_text.DrawNow();
+		if (!m_vjd3d9_device) m_text.DrawNow();
 
 		sceneFinished = SUCCEEDED(m_lpDX->m_lpDevice->EndScene());
 	}
@@ -2612,6 +2618,7 @@ void CPluginShell::DrawAndDisplay(int redraw)
 
 		PrepareFor2DDrawing_B(m_vjd3d9_device, m_nTextWndWidth, m_nTextWndHeight);
 
+		RenderHelp(m_vjd3d9_device, helpViewport);
 		m_text.DrawNow();
 
 		m_vjd3d9_device->EndScene();
@@ -3069,39 +3076,199 @@ void CPluginShell::DrawDarkTranslucentBox(RECT* pr)
 	m_lpDX->m_lpDevice->SetRenderState(D3DRS_ALPHABLENDENABLE, FALSE);
 }
 
+namespace
+{
+    std::wstring LoadHelpText(HINSTANCE instance)
+    {
+        for (const auto id : {IDR_TEXT2, IDR_TEXT1})
+        {
+            const auto resource = FindResourceW(instance, MAKEINTRESOURCEW(id), L"TEXT");
+            if (!resource) continue;
+            const auto size = SizeofResource(instance, resource);
+            const auto bytes = static_cast<const char*>(LockResource(LoadResource(instance, resource)));
+            if (!bytes || !size) continue;
+            if (id == IDR_TEXT2)
+            {
+                const auto text = reinterpret_cast<const wchar_t*>(bytes);
+                std::wstring result(text, size / sizeof(wchar_t));
+                if (!result.empty() && result.front() == 0xfeff) result.erase(0, 1);
+                const auto terminator = result.find(L'\0');
+                if (terminator != result.npos) result.resize(terminator);
+                return result;
+            }
+            const auto count = MultiByteToWideChar(CP_ACP, 0, bytes, size, nullptr, 0);
+            std::wstring result(count, L'\0');
+            if (count) MultiByteToWideChar(CP_ACP, 0, bytes, size, result.data(), count);
+            const auto terminator = result.find(L'\0');
+            if (terminator != result.npos) result.resize(terminator);
+            return result;
+        }
+        return {};
+    }
+
+}
+
+void CPluginShell::RenderHelp(IDirect3DDevice9* device, RECT viewport)
+{
+    auto* font = m_d3dx_font[HELPSCREEN_FONT];
+    if (!m_show_help || !device || !font) return;
+    D3DVIEWPORT9 target{};
+    if (FAILED(device->GetViewport(&target))) return;
+    const RECT actual{static_cast<LONG>(target.X), static_cast<LONG>(target.Y),
+        static_cast<LONG>(target.X + target.Width), static_cast<LONG>(target.Y + target.Height)};
+    if (!IntersectRect(&viewport, &viewport, &actual)) return;
+
+    const int width = viewport.right - viewport.left, height = viewport.bottom - viewport.top;
+    const int padding = (std::clamp)((std::min)(width, height) / 35, 2, 12);
+    const int bodyWidth = width - 3 * padding;
+    if (bodyWidth <= 0) return;
+
+    const bool reflow = width != m_helpLayoutWidth || height != m_helpLayoutHeight;
+    if (reflow || m_helpFormattedPage != m_helpPage || !m_helpTexture)
+    {
+        // Use the same font and sampling scale for layout and painting.
+        const bool antialias = m_fontinfo[HELPSCREEN_FONT].bAntiAliased;
+        const int scale = !antialias ? 1 :
+            (static_cast<size_t>(width) * height <= 2000000 ? 3 : 2);
+        BeatDropText::Canvas metricsCanvas(font, 0, 0, scale);
+        TEXTMETRICW metrics{};
+        if (!metricsCanvas.Valid() || !GetTextMetricsW(metricsCanvas.dc, &metrics)) return;
+        const auto measure = [&metricsCanvas, scale](std::wstring_view text) -> int
+        {
+            if (text.empty()) return 0;
+            RECT bounds{0, 0, 32767, 1024};
+            ::DrawTextW(metricsCanvas.dc, text.data(), static_cast<int>(text.size()), &bounds,
+                DT_CALCRECT | DT_SINGLELINE | DT_NOPREFIX);
+            return (bounds.right + scale - 1) / scale;
+        };
+
+        if (reflow)
+        {
+            if (m_helpSections.empty()) m_helpSections = BeatDropHelp::Parse(LoadHelpText(GetInstance()));
+            const int lineHeight = metrics.tmHeight + metrics.tmExternalLeading;
+            m_helpRowHeight = (lineHeight + scale - 1) / scale + 1;
+            const int rows = (height - 3 * padding) / m_helpRowHeight;
+            if (rows <= 0 || measure(L"M") > bodyWidth) return;
+
+            m_helpHeader = rows >= 2;
+            const auto footerBudget = static_cast<size_t>((rows - m_helpHeader) / 2);
+            const auto docs = BeatDropHelp::Wrap(
+                L"--- for more information, please read these from docs folder. ---", bodyWidth, measure);
+            const auto paginate = [&]
+            {
+                m_helpFooter.insert(m_helpFooter.end(), docs.begin(), docs.end());
+                if (m_helpFooter.size() > footerBudget)
+                {
+                    m_helpFooter.resize(footerBudget);
+                    if (!m_helpFooter.empty()) m_helpFooter.back() += L" ...";
+                }
+                return BeatDropHelp::Paginate(m_helpSections, bodyWidth,
+                    rows - m_helpHeader - m_helpFooter.size(), measure(L"    "), measure);
+            };
+
+            const bool hadPage = m_helpPage < m_helpPages.size();
+            const auto section = hadPage ? m_helpPages[m_helpPage].section : 0;
+            const auto entry = hadPage ? m_helpPages[m_helpPage].firstEntry : 0;
+            m_helpFooter.clear();
+            m_helpPages = paginate();
+            if (m_helpPages.size() > 1 && footerBudget)
+            {
+                std::wstring_view tip = L"TIP: Left/Right arrow keys or mouse wheel browse pages.   Esc closes help.";
+                if (measure(tip) > bodyWidth) tip = L"TIP: Left/Right arrow keys or mouse wheel browse pages.";
+                if (measure(tip) > bodyWidth) tip = L"Left/Right or mouse wheel to browse.";
+                m_helpFooter = BeatDropHelp::Wrap(tip, bodyWidth, measure);
+                m_helpPages = paginate();
+            }
+            m_helpPage = 0;
+            for (size_t i = 0; hadPage && i < m_helpPages.size(); ++i)
+            {
+                const auto& page = m_helpPages[i];
+                if (page.section > section || (page.section == section && page.firstEntry > entry)) break;
+                m_helpPage = i;
+                if (page.section == section && page.firstEntry == entry) break;
+            }
+            m_helpLayoutWidth = width;
+            m_helpLayoutHeight = height;
+            m_helpFormattedPage = static_cast<size_t>(-1);
+        }
+        if (m_helpPages.empty()) return;
+
+        const auto& page = m_helpPages[m_helpPage];
+        std::wstring heading;
+        if (m_helpHeader)
+        {
+            const auto& topic = m_helpSections[page.section].title;
+            heading = topic + L":";
+            if (m_helpPages.size() > 1)
+            {
+                const auto number = std::to_wstring(m_helpPage + 1) + L"/" + std::to_wstring(m_helpPages.size());
+                heading += L"   Page " + number;
+                if (measure(heading) > bodyWidth) heading = L"Page " + number + L"   " + topic;
+            }
+        }
+        int textWidth = measure(heading);
+        for (const auto& row : page.lines)
+        {
+            if (!row.key.empty())
+                textWidth = (std::max)(textWidth, page.keyOffset + measure(row.key));
+            if (!row.description.empty())
+                textWidth = (std::max)(textWidth, page.descriptionOffset + measure(row.description));
+        }
+        for (const auto& line : m_helpFooter) textWidth = (std::max)(textWidth, measure(line));
+
+        // Keep a little room for italic overhang while fitting the entire panel to the viewport.
+        const int contentWidth = (std::min)(bodyWidth, textWidth);
+        const int textureWidth = contentWidth + 2 * padding;
+        const int textureHeight = 2 * padding + m_helpRowHeight *
+            static_cast<int>(m_helpHeader + page.lines.size() + m_helpFooter.size());
+        BeatDropText::ComPtr<IDirect3DTexture9> texture;
+        if (FAILED(device->CreateTexture(textureWidth, textureHeight, 1, 0,
+            D3DFMT_A8R8G8B8, D3DPOOL_DEFAULT, &texture.p, nullptr))) return;
+        D3DSURFACE_DESC desc{};
+        if (FAILED(texture.p->GetLevelDesc(0, &desc))) return;
+        BeatDropText::Canvas canvas(font, desc.Width * scale, desc.Height * scale, scale);
+        if (!canvas.Valid() || !canvas.pixels) return;
+
+        const auto paint = [&canvas, contentWidth, padding, scale, this](const std::wstring& text, int x, int y)
+        {
+            if (text.empty()) return;
+            RECT row{(padding + x) * scale, y * scale,
+                (padding + contentWidth) * scale, (y + m_helpRowHeight) * scale};
+            ::DrawTextW(canvas.dc, text.c_str(), static_cast<int>(text.size()), &row,
+                DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX);
+        };
+        paint(heading, 0, padding);
+        int y = padding + m_helpHeader * m_helpRowHeight;
+        for (const auto& row : page.lines)
+        {
+            paint(row.key, page.keyOffset, y);
+            paint(row.description, page.descriptionOffset, y);
+            y += m_helpRowHeight;
+        }
+        for (const auto& line : m_helpFooter)
+        {
+            paint(line, 0, y);
+            y += m_helpRowHeight;
+        }
+
+        // Composite the background with the text so they share the same screen-space bounds.
+        const DWORD backdropAlpha = m_vjd3d9_device ? 0 : 0xD0;
+        if (!BeatDropText::UploadMask(device, texture.p, canvas, desc, 0xFFFFFFFF, scale, backdropAlpha)) return;
+        std::swap(m_helpTexture, texture.p);
+        m_helpTextureSize = {textureWidth, textureHeight};
+        m_helpFormattedPage = m_helpPage;
+    }
+
+    const LONG left = viewport.left + padding, top = viewport.top + padding;
+    const RECT area{left, top, left + m_helpTextureSize.cx, top + m_helpTextureSize.cy};
+    BeatDropText::DrawTexture(device, m_helpTexture, area, D3DTEXF_POINT);
+}
+
 void CPluginShell::RenderBuiltInTextMsgs()
 {
 	int _show_press_f1_NOW = (m_show_press_f1_msg && m_time < PRESS_F1_DUR);
 	{
 		RECT r;
-
-		if (m_show_help)
-		{
-			int y = m_upper_left_corner_y;
-
-			SetRect(&r, 0, 0, GetWidth(), GetHeight());
-			if (!g_szHelp_W)
-				m_d3dx_font[HELPSCREEN_FONT]->DrawTextA(NULL, (char*)g_szHelp, -1, &r, DT_CALCRECT, 0xFFFFFFFF);
-			else
-				BeatDropText::Draw(m_d3dx_font[HELPSCREEN_FONT], g_szHelp, -1, &r, DT_CALCRECT, 0xFFFFFFFF);
-
-			r.top += m_upper_left_corner_y;
-			r.left += m_left_edge;
-			r.right += m_left_edge + PLAYLIST_INNER_MARGIN * 2;
-			r.bottom += m_upper_left_corner_y + PLAYLIST_INNER_MARGIN * 2;
-			DrawDarkTranslucentBox(&r);
-
-			r.top += PLAYLIST_INNER_MARGIN;
-			r.left += PLAYLIST_INNER_MARGIN;
-			r.right -= PLAYLIST_INNER_MARGIN;
-			r.bottom -= PLAYLIST_INNER_MARGIN;
-			if (!g_szHelp_W)
-				m_d3dx_font[HELPSCREEN_FONT]->DrawTextA(NULL, (char*)g_szHelp, -1, &r, 0, 0xFFFFFFFF);
-			else
-				BeatDropText::Draw(m_d3dx_font[HELPSCREEN_FONT], g_szHelp, -1, &r, 0, 0xFFFFFFFF);
-
-			m_upper_left_corner_y += r.bottom - r.top + PLAYLIST_INNER_MARGIN * 3;
-		}
 
 		// render 'Press F1 for Help' message in lower-right corner:
 		if (_show_press_f1_NOW)
@@ -3536,6 +3703,16 @@ LRESULT CPluginShell::PluginShellWindowProc(HWND hWnd, unsigned uMsg, WPARAM wPa
 		}
 		break;
 
+	case WM_MOUSEWHEEL:
+		if (!m_show_help) return MyWindowProc(hWnd, uMsg, wParam, lParam);
+		if (!m_helpPages.empty())
+		{
+			const int delta = GET_WHEEL_DELTA_WPARAM(wParam);
+			if (delta < 0 && m_helpPage + 1 < m_helpPages.size()) ++m_helpPage;
+			if (delta > 0 && m_helpPage > 0) --m_helpPage;
+		}
+		return 0;
+
 	case WM_CHAR:
 		// if playlist is showing, steal p/j keys from the plugin:
 		if (m_show_playlist)
@@ -3588,6 +3765,24 @@ LRESULT CPluginShell::PluginShellWindowProc(HWND hWnd, unsigned uMsg, WPARAM wPa
 		break;
 
 	case WM_KEYDOWN:
+
+		if (m_show_help)
+		{
+			switch (wParam)
+			{
+			case VK_ESCAPE: m_show_help = 0; return 0;
+			case VK_LEFT: case VK_PRIOR:
+				if (m_helpPage > 0) --m_helpPage;
+				return 0;
+			case VK_RIGHT: case VK_NEXT:
+				if (m_helpPage + 1 < m_helpPages.size()) ++m_helpPage;
+				return 0;
+			case VK_HOME: m_helpPage = 0; return 0;
+			case VK_END:
+				if (!m_helpPages.empty()) m_helpPage = m_helpPages.size() - 1;
+				return 0;
+			}
+		}
 
 		// SPOUT DEBUG : BeatDrop help changed from F12
 		// Special case to pass the key code on to plugin
@@ -3681,8 +3876,6 @@ LRESULT CPluginShell::PluginShellWindowProc(HWND hWnd, unsigned uMsg, WPARAM wPa
 			}
 
 		    case VK_ESCAPE:
-			    if (m_show_help)
-				    ToggleHelp();
 			    return 0;
 
 		    case VK_LEFT:
@@ -3701,9 +3894,15 @@ LRESULT CPluginShell::PluginShellWindowProc(HWND hWnd, unsigned uMsg, WPARAM wPa
 	return MyWindowProc(hWnd, uMsg, wParam, lParam);
 }
 
-void CPluginShell::ToggleHelp()
+void CPluginShell::AdvanceHelp()
 {
-    m_show_help = 1 - m_show_help;
+    if (!m_show_help)
+    {
+        m_helpPage = 0;
+        m_show_help = 1;
+    }
+    else if (m_helpPage + 1 < m_helpPages.size()) ++m_helpPage;
+    else m_show_help = 0;
 }
 
 LRESULT CALLBACK CPluginShell::DesktopWndProc(HWND hWnd, unsigned uMsg, WPARAM wParam, LPARAM lParam)

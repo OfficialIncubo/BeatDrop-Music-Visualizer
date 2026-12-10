@@ -1,0 +1,27 @@
+name: Random 4-way Wipe
+author: Incubo_
+description: First hand-written transition using the own transition editor.
+Horizontally/Vertically wipes in 4-way random.
+code:
+shader_body
+{
+    float progress = randStatic.x % 2 == 0 ? progressLinear : progressCosine;
+    int dir = randStatic.y % 4;
+    float3 oldP = tex2d(mainOld, uv).xyz;
+    float3 newP = tex2d(mainNew, uv).xyz;
+    
+    ret = oldP;
+    
+    if (dir == 0)
+        if (uv.x < progress)
+            ret = newP;
+    if (dir == 1)
+        if (uv.y < progress)
+            ret = newP;
+    if (dir == 2)
+        if (1-uv.x < progress)
+            ret = newP;
+    if (dir == 3)
+        if (1-uv.y < progress)
+            ret = newP;
+}

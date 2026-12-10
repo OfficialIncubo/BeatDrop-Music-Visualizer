@@ -1,6 +1,6 @@
  GENERAL:
 
-   ESC                  exit BeatDrop / menus
+   ESC                  close help, menus or exit BeatDrop
    ALT + ENTER          toggle fullscreen (or double-click)
    ALT + S              toggle multiple monitor stretch (or double-right click)
    CTRL + Z             enable/disable spout output
@@ -40,7 +40,7 @@
 
  INFO:
 
-   F1                   show/hide help
+   F1                   open help, advance pages, or close on the last page
    F4                   show/hide preset info
    F5                   show/hide fps
    F6                   show/hide rating

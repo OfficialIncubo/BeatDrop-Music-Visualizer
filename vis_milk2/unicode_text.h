@@ -24,13 +24,15 @@ namespace BeatDropText
     public:
         HDC dc = nullptr;
         DWORD* pixels = nullptr;
-        Canvas(ID3DXFont* source, int width = 0, int height = 0)
+        Canvas(ID3DXFont* source, int width = 0, int height = 0, int scale = 1)
         {
             if (!source) return;
             LOGFONTW lf = {};
             HDC sourceDC = source->GetDC();
             if (!sourceDC || !GetObjectW(GetCurrentObject(sourceDC, OBJ_FONT), sizeof(lf), &lf))
                 return;
+            lf.lfHeight *= scale;
+            lf.lfWidth *= scale;
             // ClearType is for opaque LCD backgrounds, not alpha textures.
             if (lf.lfQuality != NONANTIALIASED_QUALITY) lf.lfQuality = ANTIALIASED_QUALITY;
             font = CreateFontIndirectW(&lf);
@@ -85,6 +87,51 @@ namespace BeatDropText
 
     // Destination must be a DEFAULT-pool A8R8G8B8 texture, not a render target.
     // GDI leaves the DIB alpha byte undefined; derive it from grayscale coverage.
+    inline bool UploadMask(IDirect3DDevice9* device, IDirect3DTexture9* texture,
+        const Canvas& canvas, const D3DSURFACE_DESC& desc, DWORD color, UINT scale = 1,
+        DWORD backdropAlpha = 0)
+    {
+        if (!GdiFlush()) return false;
+        ComPtr<IDirect3DTexture9> staging;
+        if (FAILED(device->CreateTexture(desc.Width, desc.Height, 1, 0,
+            D3DFMT_A8R8G8B8, D3DPOOL_SYSTEMMEM, &staging.p, nullptr))) return false;
+        D3DLOCKED_RECT locked = {};
+        if (FAILED(staging.p->LockRect(0, &locked, nullptr, 0))) return false;
+        const UINT maskWidth = desc.Width * scale;
+        const UINT sampleCount = scale * scale;
+        for (UINT y = 0; y < desc.Height; ++y)
+        {
+            DWORD* row = reinterpret_cast<DWORD*>(static_cast<BYTE*>(locked.pBits) + y * locked.Pitch);
+            for (UINT x = 0; x < desc.Width; ++x)
+            {
+                DWORD coverage = 0;
+                for (UINT sampleY = 0; sampleY < scale; ++sampleY)
+                {
+                    const auto* samples = canvas.pixels + (y * scale + sampleY) * maskWidth + x * scale;
+                    for (UINT sampleX = 0; sampleX < scale; ++sampleX)
+                    {
+                        const DWORD mask = samples[sampleX];
+                        coverage += (std::max)(mask & 255, (std::max)((mask >> 8) & 255, (mask >> 16) & 255));
+                    }
+                }
+                coverage = (coverage + sampleCount / 2) / sampleCount;
+                const DWORD alpha = (coverage * (color >> 24) + 127) / 255;
+                if (backdropAlpha)
+                {
+                    // Combine text over translucent black into a single straight-alpha pixel.
+                    const DWORD combined = alpha + (backdropAlpha * (255 - alpha) + 127) / 255;
+                    const auto channel = [alpha, combined](DWORD value) {
+                        return (value * alpha + combined / 2) / combined;
+                    };
+                    row[x] = (combined << 24) | (channel((color >> 16) & 255) << 16) |
+                        (channel((color >> 8) & 255) << 8) | channel(color & 255);
+                }
+                else row[x] = (alpha << 24) | (color & 0x00ffffff);
+            }
+        }
+        return SUCCEEDED(staging.p->UnlockRect(0)) && SUCCEEDED(device->UpdateTexture(staging.p, texture));
+    }
+
     inline int Upload(IDirect3DDevice9* device, IDirect3DTexture9* texture,
         ID3DXFont* font, const wchar_t* text, int count, RECT rect, DWORD flags, DWORD color)
     {
@@ -96,26 +143,7 @@ namespace BeatDropText
         if (!canvas.Valid() || !canvas.pixels) return 0;
         int height = ::DrawTextW(canvas.dc, text, count, &rect,
             (flags & ~(DT_CALCRECT | DT_MODIFYSTRING)) | DT_NOPREFIX);
-        if (!height || !GdiFlush()) return 0;
-        ComPtr<IDirect3DTexture9> staging;
-        if (FAILED(device->CreateTexture(desc.Width, desc.Height, 1, 0,
-            D3DFMT_A8R8G8B8, D3DPOOL_SYSTEMMEM, &staging.p, nullptr))) return 0;
-        D3DLOCKED_RECT locked = {};
-        if (FAILED(staging.p->LockRect(0, &locked, nullptr, 0))) return 0;
-        for (UINT y = 0; y < desc.Height; ++y)
-        {
-            DWORD* row = reinterpret_cast<DWORD*>(static_cast<BYTE*>(locked.pBits) + y * locked.Pitch);
-            for (UINT x = 0; x < desc.Width; ++x)
-            {
-                DWORD mask = canvas.pixels[y * desc.Width + x];
-                DWORD coverage = (std::max)(mask & 255, (std::max)((mask >> 8) & 255, (mask >> 16) & 255));
-                DWORD alpha = (coverage * (color >> 24) + 127) / 255;
-                row[x] = (alpha << 24) | (color & 0x00ffffff);
-            }
-        }
-        if (FAILED(staging.p->UnlockRect(0)) || FAILED(device->UpdateTexture(staging.p, texture)))
-            return 0;
-        return height;
+        return height && UploadMask(device, texture, canvas, desc, color) ? height : 0;
     }
 
     inline void SetOverlayState(IDirect3DDevice9* device)
@@ -158,6 +186,32 @@ namespace BeatDropText
         device->SetSamplerState(0, D3DSAMP_MIPFILTER, D3DTEXF_NONE);
         device->SetSamplerState(0, D3DSAMP_ADDRESSU, D3DTADDRESS_CLAMP);
         device->SetSamplerState(0, D3DSAMP_ADDRESSV, D3DTADDRESS_CLAMP);
+    }
+
+    inline bool DrawTexture(IDirect3DDevice9* device, IDirect3DTexture9* texture, const RECT& area,
+        D3DTEXTUREFILTERTYPE filter = D3DTEXF_LINEAR)
+    {
+        D3DSURFACE_DESC desc = {};
+        if (FAILED(texture->GetLevelDesc(0, &desc))) return false;
+        ComPtr<IDirect3DStateBlock9> state;
+        if (FAILED(device->CreateStateBlock(D3DSBT_ALL, &state.p)) || FAILED(state.p->Capture()))
+            return false;
+        SetOverlayState(device);
+        device->SetSamplerState(0, D3DSAMP_MINFILTER, filter);
+        device->SetSamplerState(0, D3DSAMP_MAGFILTER, filter);
+        struct Vertex { float x, y, z, rhw; DWORD color; float u, v; };
+        float left = area.left - 0.5f, top = area.top - 0.5f;
+        float right = area.right - 0.5f, bottom = area.bottom - 0.5f;
+        float u = float(area.right - area.left) / desc.Width;
+        float v = float(area.bottom - area.top) / desc.Height;
+        Vertex vertices[] = { {left, top, 0, 1, 0xffffffff, 0, 0},
+            {right, top, 0, 1, 0xffffffff, u, 0}, {left, bottom, 0, 1, 0xffffffff, 0, v},
+            {right, bottom, 0, 1, 0xffffffff, u, v} };
+        device->SetFVF(D3DFVF_XYZRHW | D3DFVF_DIFFUSE | D3DFVF_TEX1);
+        device->SetTexture(0, texture);
+        HRESULT result = device->DrawPrimitiveUP(D3DPT_TRIANGLESTRIP, 2, vertices, sizeof(Vertex));
+        state.p->Apply();
+        return SUCCEEDED(result);
     }
 
     // Matches the null-sprite D3DX DrawText calls used by song information,
@@ -209,24 +263,6 @@ namespace BeatDropText
         OffsetRect(&local, -area.left, -area.top);
         int height = Upload(device.p, texture.p, font, text, count, local, flags, color);
         if (!height) return 0;
-        D3DSURFACE_DESC desc = {};
-        texture.p->GetLevelDesc(0, &desc);
-        ComPtr<IDirect3DStateBlock9> state;
-        if (FAILED(device.p->CreateStateBlock(D3DSBT_ALL, &state.p))) return 0;
-        if (FAILED(state.p->Capture())) return 0;
-        SetOverlayState(device.p);
-        struct Vertex { float x, y, z, rhw; DWORD color; float u, v; };
-        float left = area.left - 0.5f, top = area.top - 0.5f;
-        float right = area.right - 0.5f, bottom = area.bottom - 0.5f;
-        float u = float(area.right - area.left) / desc.Width;
-        float v = float(area.bottom - area.top) / desc.Height;
-        Vertex vertices[] = { {left, top, 0, 1, 0xffffffff, 0, 0},
-            {right, top, 0, 1, 0xffffffff, u, 0}, {left, bottom, 0, 1, 0xffffffff, 0, v},
-            {right, bottom, 0, 1, 0xffffffff, u, v} };
-        device.p->SetFVF(D3DFVF_XYZRHW | D3DFVF_DIFFUSE | D3DFVF_TEX1);
-        device.p->SetTexture(0, texture.p);
-        HRESULT result = device.p->DrawPrimitiveUP(D3DPT_TRIANGLESTRIP, 2, vertices, sizeof(Vertex));
-        state.p->Apply();
-        return SUCCEEDED(result) ? height : 0;
+        return DrawTexture(device.p, texture.p, area) ? height : 0;
     }
 }

@@ -35,6 +35,7 @@ OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "fft.h"
 #include "defines.h"
 #include "textmgr.h"
+#include "help_pages.h"
 #include <vector>
 
 // SPOUT
@@ -252,7 +253,7 @@ public:
 	int  PluginRender(unsigned char *pWaveL, unsigned char *pWaveR);
     void PluginQuit();
 
-    void ToggleHelp();
+    void AdvanceHelp();
 
 	void READ_FONT(int n);
 	void WRITE_FONT(int n);
@@ -294,6 +295,18 @@ private:
     void OnUserResizeTextWindow();
     void PrepareFor2DDrawing_B(IDirect3DDevice9 *pDevice, int w, int h);
     void RenderBuiltInTextMsgs();
+    void RenderHelp(IDirect3DDevice9* device, RECT viewport);
+
+    std::vector<BeatDropHelp::Section> m_helpSections;
+    std::vector<BeatDropHelp::Page> m_helpPages;
+    size_t m_helpPage = 0;
+    size_t m_helpFormattedPage = static_cast<size_t>(-1);
+    int m_helpLayoutWidth = 0, m_helpLayoutHeight = 0;
+    int m_helpRowHeight = 0;
+    SIZE m_helpTextureSize{};
+    bool m_helpHeader = false;
+    std::vector<std::wstring> m_helpFooter;
+    IDirect3DTexture9* m_helpTexture = nullptr;
     int  GetCanvasMarginX();     // returns the # of pixels that exist on the canvas, on each side, that the user will never see.  Mainly here for windowed mode, where sometimes, up to 15 pixels get cropped at edges of the screen.
     int  GetCanvasMarginY();     // returns the # of pixels that exist on the canvas, on each side, that the user will never see.  Mainly here for windowed mode, where sometimes, up to 15 pixels get cropped at edges of the screen.
 public:
