@@ -1,0 +1,100 @@
+MILKDROP_PRESET_VERSION=201
+PSVERSION=4
+PSVERSION_WARP=4
+PSVERSION_COMP=4
+[preset00]
+FFTAttack=0.500
+FFTDecay=0.700
+fRating=1.000
+fGammaAdj=2.000
+fDecay=0.999
+fVideoEchoZoom=4.013
+fVideoEchoAlpha=0.500
+nVideoEchoOrientation=2
+nWaveMode=6
+bAdditiveWaves=0
+bWaveDots=0
+bWaveThick=1
+bModWaveAlphaByVolume=0
+bMaximizeWaveColor=1
+bTexWrap=1
+bDarkenCenter=0
+bRedBlueStereo=0
+bBrighten=0
+bDarken=0
+bSolarize=0
+bInvert=0
+fWaveAlpha=0.800
+fWaveScale=1.000
+fWaveSmoothing=0.000
+fWaveParam=1.000
+fModWaveAlphaStart=0.750
+fModWaveAlphaEnd=0.950
+fWarpAnimSpeed=3.300
+fWarpScale=2.705
+fZoomExponent=1.00000
+fShader=0.000
+zoom=1.01000
+rot=0.00000
+cx=0.500
+cy=0.500
+dx=0.00000
+dy=0.00000
+warp=2.44863
+sx=1.00000
+sy=1.00000
+wave_r=1.000
+wave_g=0.300
+wave_b=0.000
+wave_x=0.080
+wave_y=0.500
+ob_size=0.010
+ob_r=0.000
+ob_g=0.000
+ob_b=0.000
+ob_a=0.000
+ib_size=0.010
+ib_r=0.250
+ib_g=0.250
+ib_b=0.250
+ib_a=0.000
+nMotionVectorsX=12.000
+nMotionVectorsY=9.000
+mv_dx=0.000
+mv_dy=0.000
+mv_l=0.900
+mv_r=1.000
+mv_g=1.000
+mv_b=1.000
+mv_a=0.000
+b1n=0.000
+b2n=0.000
+b3n=0.000
+b1x=1.000
+b2x=1.000
+b3x=1.000
+b1ed=0.250
+per_frame_1=decay = .999999970089;
+per_frame_2=wave_g = .5+.5*sin(time);
+per_pixel_1=dx = dx + ((x + 1)*.001) * -int(rand(40));
+warp_1=`shader_body
+warp_2=`{
+warp_3=`    // sample previous frame
+warp_4=`    ret = tex2D( sampler_main, uv ).xyz;
+warp_5=`    
+warp_6=`    // darken (decay) over time
+warp_7=`    ret.x *= .999;
+warp_8=`    ret.y *= .996;
+warp_9=`    ret.z *= .95;
+warp_10=`     
+warp_11=`   }
+comp_1=`shader_body
+comp_2=`{
+comp_3=`    float2 uv_echo = (uv - 0.5)*0.249*float2(1,-1) + 0.5;
+comp_4=`    ret = lerp( tex2D(sampler_main, uv).xyz, 
+comp_5=`                tex2D(sampler_main, uv_echo).xyz, 
+comp_6=`                0.50 
+comp_7=`              ); //video echo
+comp_8=`    ret *= 2.00;
+comp_9=`
+comp_10=`}

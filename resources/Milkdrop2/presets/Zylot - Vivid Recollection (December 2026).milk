@@ -1,0 +1,176 @@
+MILKDROP_PRESET_VERSION=201
+PSVERSION=4
+PSVERSION_WARP=4
+PSVERSION_COMP=4
+[preset00]
+FFTAttack=0.500
+FFTDecay=0.700
+fRating=5.000
+fGammaAdj=2.000
+fDecay=0.980
+fVideoEchoZoom=2.000
+fVideoEchoAlpha=0.000
+nVideoEchoOrientation=0
+nWaveMode=0
+bAdditiveWaves=0
+bWaveDots=0
+bWaveThick=0
+bModWaveAlphaByVolume=0
+bMaximizeWaveColor=1
+bTexWrap=1
+bDarkenCenter=0
+bRedBlueStereo=0
+bBrighten=0
+bDarken=0
+bSolarize=0
+bInvert=0
+fWaveAlpha=0.800
+fWaveScale=0.264
+fWaveSmoothing=0.720
+fWaveParam=-0.140
+fModWaveAlphaStart=0.750
+fModWaveAlphaEnd=0.950
+fWarpAnimSpeed=1.000
+fWarpScale=1.000
+fZoomExponent=1.00000
+fShader=0.000
+zoom=1.00000
+rot=0.00000
+cx=0.500
+cy=0.500
+dx=0.00000
+dy=0.00000
+warp=1.00000
+sx=1.00000
+sy=1.00000
+wave_r=0.500
+wave_g=0.500
+wave_b=0.500
+wave_x=0.500
+wave_y=0.500
+ob_size=0.010
+ob_r=0.000
+ob_g=0.000
+ob_b=0.000
+ob_a=0.000
+ib_size=0.010
+ib_r=0.250
+ib_g=0.250
+ib_b=0.250
+ib_a=0.000
+nMotionVectorsX=12.000
+nMotionVectorsY=9.000
+mv_dx=0.000
+mv_dy=0.000
+mv_l=0.900
+mv_r=1.000
+mv_g=1.000
+mv_b=1.000
+mv_a=0.000
+b1n=0.000
+b2n=0.000
+b3n=0.000
+b1x=1.000
+b2x=1.000
+b3x=1.000
+b1ed=0.250
+per_frame_1=warp = 0;
+per_frame_2=wave_r = bass_att*.5;
+per_frame_3=wave_g = treb_att*.5;
+per_frame_4=wave_b = mid_att*.5;
+per_pixel_1=zoom = 1.01;
+warp_1=`float3 rgb2hsv(float3 c)
+warp_2=`{
+warp_3=`    float4 K = float4(0.0, -1.0 / 3.0, 2.0 / 3.0, -1.0);
+warp_4=`    float4 p = lerp(float4(c.bg, K.wz), float4(c.gb, K.xy), step(c.b, c.g));
+warp_5=`    float4 q = lerp(float4(p.xyw, c.r), float4(c.r, p.yzx), step(p.x, c.r));
+warp_6=`    float d = q.x - min(q.w, q.y);
+warp_7=`    float e = 1.0e-10;
+warp_8=`    return float3(abs(q.z + (q.w - q.y) / (6.0 * d + e)), d / (q.x + e), q.x);
+warp_9=`}
+warp_10=`
+warp_11=`float3 hsv2rgb(float3 c)
+warp_12=`{
+warp_13=`    float4 K = float4(1.0, 2.0 / 3.0, 1.0 / 3.0, 3.0);
+warp_14=`    float3 p = abs(frac(c.xxx + K.xyz) * 6.0 - K.www);
+warp_15=`    return c.z * lerp(K.xxx, saturate(p - K.xxx), c.y);
+warp_16=`}
+warp_17=`
+warp_18=`shader_body
+warp_19=`{
+warp_20=`    float2 center = float2(0.5, 0.5);
+warp_21=`    float2 dir = uv - center;
+warp_22=`    float dist = length(dir * aspect.xy);
+warp_23=`
+warp_24=`    float ring_freq = 155.0 + 7.5 * sin(time * 8.776655);
+warp_25=`    float ring_wave = sin(dist * ring_freq - 1.2);
+warp_26=`    float dist_stage = smoothstep(0.55, 0.95, ring_wave);
+warp_27=`
+warp_28=`    float fast_zoom = 0.022;
+warp_29=`    float slow_zoom = -0.0097;
+warp_30=`    float zoom_speed = lerp(fast_zoom, slow_zoom, dist_stage);
+warp_31=`
+warp_32=`    float2 z_uv = center + dir * (1.0 - zoom_speed);
+warp_33=`
+warp_34=`    float3 col = tex2D(sampler_main, z_uv).xyz;
+warp_35=`
+warp_36=`    float3 blurry = GetBlur1(z_uv);
+warp_37=`
+warp_38=`    float2 px = texsize.zw;
+warp_39=`    float3 blur = (
+warp_40=`        tex2D(sampler_main, z_uv + float2(px.x, 0)).xyz +
+warp_41=`        tex2D(sampler_main, z_uv - float2(px.x, 0)).xyz +
+warp_42=`        tex2D(sampler_main, z_uv + float2(0, px.y)).xyz +
+warp_43=`        tex2D(sampler_main, z_uv - float2(0, px.y)).xyz
+warp_44=`    ) * 0.25;
+warp_45=`
+warp_46=`    float3 detail = clamp(col - blur, -0.12, 0.12);
+warp_47=`    col = saturate(col + detail * (0.48 * dist_stage));
+warp_48=`
+warp_49=`    float3 hsv = rgb2hsv(col);
+warp_50=`
+warp_51=`    float hue_shift = (0.012 + 0.008 * sin(time * 0.47)) * dist_stage;
+warp_52=`    hsv.x = frac(hsv.x + hue_shift);
+warp_53=`
+warp_54=`    if (hsv.y > 0.05) {
+warp_55=`        hsv.y = lerp(hsv.y, max(hsv.y, 0.88), 0.35 * dist_stage);
+warp_56=`    }
+warp_57=`
+warp_58=`    float max_val = lerp(0.95, 0.82, dist_stage);
+warp_59=`    hsv.z = min(hsv.z, max_val);
+warp_60=`
+warp_61=`    col = hsv2rgb(hsv);
+warp_62=`
+warp_63=`    float decay = lerp(0.972, 1.0, dist_stage);
+warp_64=`    col *= decay;
+warp_65=`    col *= smoothstep(0.0, 0.1, dist);
+warp_66=`
+warp_67=`    ret = saturate(col);
+warp_68=`    ret = lerp(ret,blurry,pow(rad,2.5));
+warp_69=`
+warp_70=`    ret.x -= max((bass_att*.05)-.1,0)*rad;
+warp_71=`    ret.y -= max((treb_att*.05)-.1,0)*rad;
+warp_72=`    ret.z -= max((mid_att*.05)-.1,0)*rad;
+warp_73=`}
+comp_1=`shader_body
+comp_2=`{
+comp_3=`
+comp_4=`    float2 nuv1 = uv + float2(0.01+.02*sin(time*1.11), -0.01+.02*cos(time*0.9666));
+comp_5=`    float2 nuv2 = uv + float2(-0.01+.02*sin(time), -0.01+.02*cos(time*1.44));
+comp_6=`    float2 nuv3 = uv + float2(0.01+.02*sin(time*2.22), +0.01+.02*cos(time));
+comp_7=`    float2 nuv4 = uv + float2(-0.01+.02*sin(time*1.566), +0.01+.02*cos(time*2.11));
+comp_8=`
+comp_9=`    float3 scn1 = lum(tex2D(sampler_pc_main, nuv1).xyz);
+comp_10=`    float3 scn2 = lum(tex2D(sampler_main, nuv2).xyz);
+comp_11=`    float3 scn3 = lum(tex2D(sampler_main, nuv3).xyz);
+comp_12=`    float3 scn4 = lum(tex2D(sampler_main, nuv4).xyz);
+comp_13=`
+comp_14=`    ret = tex2D(sampler_main, uv).xyz;
+comp_15=`    
+comp_16=`    ret = lerp(ret,scn1,(ret*2.75*scn1)+bass_att*.05);
+comp_17=`    ret = lerp(ret,scn2,(ret*2.75*scn2)+treb_att*.05);
+comp_18=`    ret = lerp(ret,scn3,(ret*2.75*scn3)+mid_att*.05);
+comp_19=`    ret = lerp(ret,scn4,(ret*2.75*scn4)+vol_att*.2);
+comp_20=`    
+comp_21=`    ret *= 5.00; //gamma;
+comp_22=`}
