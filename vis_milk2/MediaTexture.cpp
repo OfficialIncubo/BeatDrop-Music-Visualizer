@@ -3,6 +3,7 @@
 */
 
 #include "MediaTexture.h"
+#include "portable_dll_loader.h"
 
 #include "../spoutDX9/SpoutDX9.h"
 
@@ -389,7 +390,7 @@ bool MediaTexture::IsSpoutPath(const wchar_t* path)
 }
 
 MediaTexture* MediaTexture::Create(LPDIRECT3DDEVICE9EX device, const wchar_t* path, unsigned int colorKey,
-    bool allowSpout, bool isVideoSprite, bool* outOfMemory)
+    bool allowSpout, bool isVideoSprite, bool* outOfMemory, std::wstring* error)
 {
     if (outOfMemory)
         *outOfMemory = false;
@@ -405,7 +406,15 @@ MediaTexture* MediaTexture::Create(LPDIRECT3DDEVICE9EX device, const wchar_t* pa
         else if (IsGifFile(path))
             initialized = media->InitGif(path, colorKey);
         else if (IsVideoFile(path))
+        {
+            std::wstring runtimeError;
+            if (!BeatDropPortableDll::PreloadFFmpeg(runtimeError))
+            {
+                if (error) *error = std::move(runtimeError);
+                return nullptr;
+            }
             initialized = media->InitVideo(path, colorKey, isVideoSprite, outOfMemory);
+        }
 
         return initialized ? media.release() : nullptr;
     }

@@ -35,6 +35,8 @@ OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "plugin.h"
 #include "utility.h"
 
+extern CPlugin g_plugin;
+
 namespace
 {
 	bool IsExprIdentChar(char ch)
@@ -168,9 +170,13 @@ int texmgr::LoadTex(wchar_t *szFilename, int iSlot, char *szInitCode, char *szCo
 		if (MediaTexture::IsSupportedFile(szFilename) || MediaTexture::IsSpoutPath(szFilename))
 		{
 			bool outOfMemory = false;
-			m_tex[iSlot].pMedia = MediaTexture::Create(m_lpDD, szFilename, ck, true, true, &outOfMemory);
+			std::wstring error;
+			m_tex[iSlot].pMedia = MediaTexture::Create(m_lpDD, szFilename, ck, true, true, &outOfMemory, &error);
 			if (!m_tex[iSlot].pMedia)
+			{
+				if (!error.empty()) g_plugin.AddErrorNotif(error.data());
 				return outOfMemory ? TEXMGR_ERR_OUTOFMEM : TEXMGR_ERR_BADFILE;
+			}
 
 			m_tex[iSlot].pSurface = m_tex[iSlot].pMedia->GetTexture();
 			m_tex[iSlot].img_w = m_tex[iSlot].pMedia->GetWidth();

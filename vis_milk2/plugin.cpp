@@ -3922,6 +3922,7 @@ void CShaderParams::CacheParams(LPD3DXCONSTANTTABLE pCT, bool bHardErrors, std::
 
                     //load the texture
                     wchar_t szFilename[MAX_PATH];
+                    std::wstring mediaError;
                     for (int z=0; z<sizeof(texture_exts)/sizeof(texture_exts[0]); z++)
                     {
                         swprintf(szFilename, L"%stextures\\%s.%s", g_plugin.m_szMilkdrop2Path, szRootName, texture_exts[z].c_str());
@@ -3936,7 +3937,8 @@ void CShaderParams::CacheParams(LPD3DXCONSTANTTABLE pCT, bool bHardErrors, std::
 
                         if (MediaTexture::IsSupportedFile(szFilename))
                         {
-                            x.pMedia = MediaTexture::Create(g_plugin.GetDevice(), szFilename, 0, false);
+                            x.pMedia = MediaTexture::Create(g_plugin.GetDevice(), szFilename, 0,
+                                false, false, nullptr, &mediaError);
                             if (x.pMedia)
                             {
                                 x.texptr = x.pMedia->GetTexture();
@@ -3995,11 +3997,15 @@ void CShaderParams::CacheParams(LPD3DXCONSTANTTABLE pCT, bool bHardErrors, std::
                     {
                         if (transitionError)
                         {
-                            *transitionError = std::string("Could not load a texture for sampler ") + cd.Name + ".";
+                            *transitionError = mediaError.empty() ?
+                                std::string("Could not load a texture for sampler ") + cd.Name + "." :
+                                std::string(mediaError.begin(), mediaError.end());
                             return;
                         }
 		                wchar_t buf[2048], title[64];
-                        swprintf(buf, wasabiApiLangString(IDS_COULD_NOT_LOAD_TEXTURE_X), szRootName, szExtsWithSlashes);
+                        if (mediaError.empty())
+                            swprintf(buf, wasabiApiLangString(IDS_COULD_NOT_LOAD_TEXTURE_X), szRootName, szExtsWithSlashes);
+                        else wcscpy_s(buf, mediaError.c_str());
 		                g_plugin.dumpmsg(buf);
                         if (bHardErrors)
 		                    MessageBoxW(g_plugin.GetPluginWindow(), buf, wasabiApiLangString(IDS_MILKDROP_ERROR,title,64), MB_OK|MB_SETFOREGROUND|MB_TOPMOST );

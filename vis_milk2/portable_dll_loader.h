@@ -1,6 +1,7 @@
 #pragma once
 
 #include <windows.h>
+#include <string>
 
 // Runtime libraries are shipped beside the resources instead of the executable.
 // The implementation always chooses the folder matching this binary's architecture.
@@ -12,4 +13,5 @@ namespace BeatDropPortableDll
     HMODULE LoadD3DX9();
     bool PreloadD3DX9();
     bool IsD3DX9Available();
+    bool PreloadFFmpeg(std::wstring& error);
 }

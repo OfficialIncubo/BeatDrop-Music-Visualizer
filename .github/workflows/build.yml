@@ -75,7 +75,7 @@ jobs:
       run: |
         . .github/scripts/install-directx-sdk.ps1
 
-    - name: Install x86 dependencies and build Release_x86
+    - name: Install Release_x86 dependencies
       if: matrix.config == 'release' || matrix.config == 'full-package'
       shell: bash
       run: |
@@ -87,16 +87,47 @@ jobs:
         find "$triplet_root" -path '*/debug/*' -prune -o -name 'projectM_eval.lib' -type f -exec cp {} lib/ \;
         find "$triplet_root" -path '*/debug/*' -prune -o -name 'projectM_ns-eel2.lib' -type f -exec cp {} lib/ \;
         find "$triplet_root" -name 'ns-eel.h' -type f -exec cp {} ns-eel2-shim/ \;
-        cmd.exe //D //C 'msbuild BeatDrop.sln /p:Configuration=Release_x86 /p:Platform=Win32 /m'
 
-    - name: Package Release_x86
+    - name: Build and package Release_x86
       if: matrix.config == 'release' || matrix.config == 'full-package'
-      shell: bash
-      run: |
-        mkdir -p package
-        cp BeatDrop/BeatDrop_x86.exe package/
+      shell: powershell
+      env:
+        BEATDROP_CONFIG: Release_x86
+        BEATDROP_PLATFORM: Win32
+        BEATDROP_EXE: BeatDrop_x86.exe
+      run: &build_with_crash_lines |
+        $ErrorActionPreference = 'Stop'
+        $root = (Get-Location).Path
+        $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
+        $vs = & $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+        if (!$vs) { throw 'Visual Studio C++ tools were not found.' }
+        & (Join-Path $vs 'Common7\Tools\Launch-VsDevShell.ps1') -Arch amd64 -HostArch amd64 -SkipAutomaticLocation
 
-    - name: Install x86 dependencies and build Release_OldOS_x86
+        $symbols = Join-Path $env:RUNNER_TEMP $env:BEATDROP_CONFIG
+        $package = Join-Path $root 'package'
+        New-Item -ItemType Directory -Force $symbols, $package | Out-Null
+        $symbolName = [IO.Path]::ChangeExtension($env:BEATDROP_EXE, '.pdb')
+        $pdb = Join-Path $symbols $symbolName
+        $previousLinkFlags = $env:_LINK_
+        try {
+          $env:_LINK_ = "/DEBUG:FULL /PDB:`"$pdb`" /PDBALTPATH:$symbolName /INCREMENTAL:NO /OPT:REF /OPT:ICF"
+          & msbuild BeatDrop.sln "/p:Configuration=$env:BEATDROP_CONFIG" "/p:Platform=$env:BEATDROP_PLATFORM" /m
+          if ($LASTEXITCODE -ne 0) { throw 'BeatDrop build failed.' }
+        } finally {
+          $env:_LINK_ = $previousLinkFlags
+        }
+
+        $tool = Join-Path $symbols 'embed-crash-lines.exe'
+        $toolObject = Join-Path $symbols 'embed-crash-lines.obj'
+        & cl.exe /nologo /std:c++17 /EHsc /O2 /DBEATDROP_BUILD_CRASH_LINE_MAP vis_milk2\Milkdrop2PcmVisualizer.cpp "/Fe:$tool" "/Fo:$toolObject"
+        if ($LASTEXITCODE -ne 0) { throw 'Crash line table tool build failed.' }
+
+        $linkedExe = Join-Path $root ("BeatDrop\" + $env:BEATDROP_EXE)
+        $outputExe = Join-Path $package $env:BEATDROP_EXE
+        & $tool $linkedExe $symbols $root $outputExe
+        if ($LASTEXITCODE -ne 0) { throw 'Could not embed the crash line table.' }
+
+    - name: Install Release_OldOS_x86 dependencies
       if: matrix.config == 'release-oldos' || matrix.config == 'full-package'
       shell: bash
       run: |
@@ -108,16 +139,17 @@ jobs:
         find "$triplet_root" -path '*/debug/*' -prune -o -name 'projectM_eval.lib' -type f -exec cp {} lib/ \;
         find "$triplet_root" -path '*/debug/*' -prune -o -name 'projectM_ns-eel2.lib' -type f -exec cp {} lib/ \;
         find "$triplet_root" -name 'ns-eel.h' -type f -exec cp {} ns-eel2-shim/ \;
-        cmd.exe //D //C 'msbuild BeatDrop.sln /p:Configuration=Release_OldOS_x86 /p:Platform=Win32 /m'
 
-    - name: Package Release_OldOS_x86
+    - name: Build and package Release_OldOS_x86
       if: matrix.config == 'release-oldos' || matrix.config == 'full-package'
-      shell: bash
-      run: |
-        mkdir -p package
-        cp BeatDrop/BeatDrop_OldOS_x86.exe package/
+      shell: powershell
+      env:
+        BEATDROP_CONFIG: Release_OldOS_x86
+        BEATDROP_PLATFORM: Win32
+        BEATDROP_EXE: BeatDrop_OldOS_x86.exe
+      run: *build_with_crash_lines
 
-    - name: Install x64 dependencies and build Release_x64
+    - name: Install Release_x64 dependencies
       if: matrix.config == 'release' || matrix.config == 'full-package'
       shell: bash
       run: |
@@ -127,16 +159,17 @@ jobs:
         find "$triplet_root" -path '*/debug/*' -prune -o -name 'projectM_eval.lib' -type f -exec cp {} lib/ \;
         find "$triplet_root" -path '*/debug/*' -prune -o -name 'projectM_ns-eel2.lib' -type f -exec cp {} lib/ \;
         find "$triplet_root" -name 'ns-eel.h' -type f -exec cp {} ns-eel2-shim/ \;
-        cmd.exe //D //C 'msbuild BeatDrop.sln /p:Configuration=Release_x64 /p:Platform=x64 /m'
 
-    - name: Package Release_x64
+    - name: Build and package Release_x64
       if: matrix.config == 'release' || matrix.config == 'full-package'
-      shell: bash
-      run: |
-        mkdir -p package
-        cp BeatDrop/BeatDrop_x64.exe package/
+      shell: powershell
+      env:
+        BEATDROP_CONFIG: Release_x64
+        BEATDROP_PLATFORM: x64
+        BEATDROP_EXE: BeatDrop_x64.exe
+      run: *build_with_crash_lines
 
-    - name: Install x64 dependencies and build Release_OldOS_x64
+    - name: Install Release_OldOS_x64 dependencies
       if: matrix.config == 'release-oldos' || matrix.config == 'full-package'
       shell: bash
       run: |
@@ -146,14 +179,15 @@ jobs:
         find "$triplet_root" -path '*/debug/*' -prune -o -name 'projectM_eval.lib' -type f -exec cp {} lib/ \;
         find "$triplet_root" -path '*/debug/*' -prune -o -name 'projectM_ns-eel2.lib' -type f -exec cp {} lib/ \;
         find "$triplet_root" -name 'ns-eel.h' -type f -exec cp {} ns-eel2-shim/ \;
-        cmd.exe //D //C 'msbuild BeatDrop.sln /p:Configuration=Release_OldOS_x64 /p:Platform=x64 /m'
 
-    - name: Package Release_OldOS_x64
+    - name: Build and package Release_OldOS_x64
       if: matrix.config == 'release-oldos' || matrix.config == 'full-package'
-      shell: bash
-      run: |
-        mkdir -p package
-        cp BeatDrop/BeatDrop_OldOS_x64.exe package/
+      shell: powershell
+      env:
+        BEATDROP_CONFIG: Release_OldOS_x64
+        BEATDROP_PLATFORM: x64
+        BEATDROP_EXE: BeatDrop_OldOS_x64.exe
+      run: *build_with_crash_lines
 
     - name: Post-Build Packaging
       shell: bash

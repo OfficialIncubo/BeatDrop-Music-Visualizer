@@ -1,3 +1,151 @@
+#ifdef BEATDROP_BUILD_CRASH_LINE_MAP
+#define NOMINMAX
+#include <windows.h>
+#include <dbghelp.h>
+#include <algorithm>
+#include <cstdint>
+#include <cstdio>
+#include <filesystem>
+#include <fstream>
+#include <map>
+#include <string>
+#include <vector>
+
+#pragma comment(lib, "dbghelp.lib")
+
+struct Line { DWORD rva; DWORD line; std::wstring filename; };
+struct Region { DWORD begin, end; };
+struct PackedLine { DWORD rva; WORD line; BYTE filename, length; };
+struct Footer { char magic[8]; DWORD lineCount, filenameBytes; };
+static_assert(sizeof(PackedLine) == 8 && sizeof(Footer) == 16);
+
+struct Image
+{
+    DWORD64 base{};
+    std::wstring sourceRoot;
+    std::vector<Line> lines;
+    std::vector<Region> functions;
+};
+
+BOOL CALLBACK ReadLine(PSRCCODEINFOW record, void* context)
+{
+    auto& image = *static_cast<Image*>(context);
+    if (record->Address < image.base || record->Address - image.base > MAXDWORD) return TRUE;
+    std::wstring filename;
+    if (_wcsnicmp(record->FileName, image.sourceRoot.c_str(), image.sourceRoot.size()) == 0 &&
+        record->LineNumber && record->LineNumber <= MAXWORD)
+        filename = std::filesystem::path(record->FileName).filename().wstring();
+    image.lines.push_back({static_cast<DWORD>(record->Address - image.base), record->LineNumber, std::move(filename)});
+    return TRUE;
+}
+
+BOOL CALLBACK ReadFunction(PSYMBOL_INFOW record, ULONG size, void* context)
+{
+    auto& image = *static_cast<Image*>(context);
+    if (!(record->Flags & SYMFLAG_FUNCTION) && record->Tag != 5) return TRUE;
+    size = std::max(size, record->Size);
+    if (size && record->Address >= image.base && record->Address - image.base <= MAXDWORD - size)
+    {
+        const auto start = static_cast<DWORD>(record->Address - image.base);
+        image.functions.push_back({start, start + size});
+    }
+    return TRUE;
+}
+
+int wmain(int argc, wchar_t** argv)
+{
+    if (argc != 5)
+    {
+        fwprintf(stderr, L"Usage: embed-crash-lines <exe> <symbol directory> <source root> <output exe>\n");
+        return 1;
+    }
+    Image image{};
+    image.sourceRoot = std::filesystem::absolute(argv[3]).wstring() + L"\\";
+    HANDLE process = GetCurrentProcess();
+    SymSetOptions(SYMOPT_LOAD_LINES | SYMOPT_EXACT_SYMBOLS | SYMOPT_DEFERRED_LOADS |
+        SYMOPT_FAIL_CRITICAL_ERRORS | SYMOPT_NO_PROMPTS);
+    if (!SymInitializeW(process, argv[2], FALSE)) return 2;
+    image.base = SymLoadModuleExW(process, nullptr, argv[1], nullptr, 0x10000000, 0, nullptr, 0);
+    const bool hasLines = image.base &&
+        SymEnumLinesW(process, image.base, nullptr, nullptr, ReadLine, &image);
+    const DWORD lineError = hasLines ? 0 : GetLastError();
+    const bool hasFunctions = image.base &&
+        SymEnumSymbolsW(process, image.base, nullptr, ReadFunction, &image);
+    const DWORD functionError = hasFunctions ? 0 : GetLastError();
+    SymCleanup(process);
+    if (!hasLines || !hasFunctions || image.lines.empty() || image.functions.empty())
+    {
+        fprintf(stderr, "Symbol enumeration failed: base 0x%llX, lines %zu (%lu), functions %zu (%lu).\n",
+            image.base, image.lines.size(), lineError, image.functions.size(), functionError);
+        return 3;
+    }
+
+    std::sort(image.lines.begin(), image.lines.end(), [](const Line& a, const Line& b)
+    {
+        if (a.rva != b.rva) return a.rva < b.rva;
+        if (a.filename.empty() != b.filename.empty()) return !a.filename.empty();
+        return a.filename < b.filename || (a.filename == b.filename && a.line < b.line);
+    });
+    image.lines.erase(std::unique(image.lines.begin(), image.lines.end(),
+        [](const Line& a, const Line& b) { return a.rva == b.rva; }), image.lines.end());
+    std::sort(image.functions.begin(), image.functions.end(), [](const Region& a, const Region& b)
+    {
+        return a.begin < b.begin || (a.begin == b.begin && a.end > b.end);
+    });
+
+    std::vector<PackedLine> lines;
+    std::map<std::wstring, BYTE> fileIndices;
+    std::string filenames;
+    size_t function = 0;
+    DWORD functionEnd = 0;
+    for (size_t i = 0; i < image.lines.size(); ++i)
+    {
+        const auto& line = image.lines[i];
+        if (line.filename.empty()) continue;
+        while (function < image.functions.size() && image.functions[function].begin <= line.rva)
+        {
+            functionEnd = std::max(functionEnd, image.functions[function].end);
+            ++function;
+        }
+        // Only report a line within its instruction range. For unknown function
+        // boundaries, keep the exact address and leave neighboring bytes unmapped.
+        const DWORD end = functionEnd > line.rva ? functionEnd : line.rva + 1;
+        const DWORD next = i + 1 < image.lines.size() ? image.lines[i + 1].rva : end;
+        const auto length = static_cast<BYTE>(std::min<DWORD>(255, std::min(end, next) - line.rva));
+        if (!length) continue;
+
+        auto file = fileIndices.find(line.filename);
+        if (file == fileIndices.end())
+        {
+            if (fileIndices.size() >= 256) return 4;
+            char utf8[MAX_PATH * 4]{};
+            const int count = WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, line.filename.c_str(),
+                -1, utf8, sizeof(utf8), nullptr, nullptr);
+            if (!count) return 5;
+            filenames.append(utf8, count);
+            file = fileIndices.emplace(line.filename, static_cast<BYTE>(fileIndices.size())).first;
+        }
+        lines.push_back({line.rva, static_cast<WORD>(line.line), file->second, length});
+    }
+    if (lines.empty()) return 6;
+
+    // The overlay is appended after linking. Section RVAs and the PDB identity stay intact.
+    std::filesystem::copy_file(argv[1], argv[4], std::filesystem::copy_options::overwrite_existing);
+    std::ofstream output(std::filesystem::path(argv[4]), std::ios::binary | std::ios::app);
+    const auto offset = std::filesystem::file_size(argv[4]);
+    for (size_t i = offset % alignof(PackedLine); i && i < alignof(PackedLine); ++i) output.put('\0');
+    const Footer footer{{'B','D','L','I','N','E','S','1'},
+        static_cast<DWORD>(lines.size()), static_cast<DWORD>(filenames.size())};
+    output.write(reinterpret_cast<const char*>(lines.data()), lines.size() * sizeof(PackedLine));
+    output.write(filenames.data(), filenames.size());
+    output.write(reinterpret_cast<const char*>(&footer), sizeof(footer));
+    output.close();
+    if (!output) return 7;
+    printf("Embedded %zu instruction ranges from %zu source files (%zu bytes).\n",
+        lines.size(), fileIndices.size(), lines.size() * sizeof(PackedLine) + filenames.size() + sizeof(Footer));
+}
+#else
+
 //
 // =================================================================
 //
@@ -122,6 +270,13 @@
 #include <sstream>
 #include <locale>
 #include <codecvt>
+#include <commdlg.h>
+#include <delayimp.h>
+#include <strsafe.h>
+#include <winver.h>
+
+#pragma comment(lib, "comdlg32.lib")
+#pragma comment(lib, "version.lib")
 
 #include "plugin.h"
 #include "resource.h"
@@ -138,6 +293,506 @@ namespace fs = std::filesystem;
 //#include <core/sdk/IPlaybackRemote.h>
 
 #include "..\audio\common.h"
+
+#ifndef COMPILE_AS_DLL
+namespace
+{
+    enum CrashAction { SaveCrashLog = 1001, CopyCrashLog, RestartBeatDrop };
+    enum CrashReporterState : LONG { ReporterIdle, ReportingCrash, ReporterStopping };
+    constexpr DWORD kDelayModuleNotFound = VcppException(ERROR_SEVERITY_ERROR, ERROR_MOD_NOT_FOUND);
+    constexpr DWORD kDelayProcedureNotFound = VcppException(ERROR_SEVERITY_ERROR, ERROR_PROC_NOT_FOUND);
+
+    struct CrashSourceLine
+    {
+        DWORD rva;
+        WORD line;
+        BYTE filename;
+        BYTE length;
+    };
+
+    struct CrashSourceFooter
+    {
+        char magic[8];
+        DWORD lineCount;
+        DWORD filenameBytes;
+    };
+    static_assert(sizeof(CrashSourceLine) == 8 && sizeof(CrashSourceFooter) == 16);
+
+    struct CrashDetails
+    {
+        DWORD code{};
+        DWORD thread{};
+        ULONG_PTR instruction{};
+        ULONG_PTR accessType{};
+        ULONG_PTR accessedAddress{};
+        ULONG_PTR delayLoadInfo{};
+        bool hasAccessInfo{};
+    };
+
+    struct CrashReporter
+    {
+        HANDLE request{};
+        HANDLE dialogReady{};
+        HANDLE thread{};
+        DWORD threadId{};
+        LPTOP_LEVEL_EXCEPTION_FILTER previousFilter{};
+        volatile LONG state{ReporterIdle};
+        CrashDetails fault{};
+        HMODULE executableModule{};
+        wchar_t executable[MAX_PATH]{};
+        wchar_t version[48] = L"Unavailable";
+        wchar_t report[2048]{};
+        const void* imageView{};
+        const CrashSourceLine* lines{};
+        size_t lineCount{};
+        const char* filenames[256]{};
+    } crashReporter;
+
+    void ReadCrashBuildInfo()
+    {
+        crashReporter.executableModule = GetModuleHandleW(nullptr);
+        if (!crashReporter.executable[0]) return;
+
+        alignas(DWORD) BYTE versionData[4096]{};
+        const DWORD versionSize = GetFileVersionInfoSizeW(crashReporter.executable, nullptr);
+        if (versionSize && versionSize <= sizeof(versionData) &&
+            GetFileVersionInfoW(crashReporter.executable, 0, versionSize, versionData))
+        {
+            void* value{};
+            UINT length{};
+            if (VerQueryValueW(versionData, L"\\", &value, &length) && length >= sizeof(VS_FIXEDFILEINFO))
+            {
+                const auto& version = *static_cast<const VS_FIXEDFILEINFO*>(value);
+                StringCchPrintfW(crashReporter.version, ARRAYSIZE(crashReporter.version), L"%u.%u.%u.%u",
+                    static_cast<unsigned>(HIWORD(version.dwProductVersionMS)),
+                    static_cast<unsigned>(LOWORD(version.dwProductVersionMS)),
+                    static_cast<unsigned>(HIWORD(version.dwProductVersionLS)),
+                    static_cast<unsigned>(LOWORD(version.dwProductVersionLS)));
+            }
+        }
+
+        HANDLE image = CreateFileW(crashReporter.executable, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_DELETE,
+            nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+        if (image == INVALID_HANDLE_VALUE) return;
+        LARGE_INTEGER size{};
+        HANDLE mapping{};
+        if (GetFileSizeEx(image, &size) && size.QuadPart >= sizeof(CrashSourceFooter) &&
+            static_cast<ULONGLONG>(size.QuadPart) <= SIZE_MAX)
+            mapping = CreateFileMappingW(image, nullptr, PAGE_READONLY, 0, 0, nullptr);
+        CloseHandle(image);
+        if (!mapping) return;
+        const auto* bytes = static_cast<const BYTE*>(MapViewOfFile(mapping, FILE_MAP_READ, 0, 0, 0));
+        CloseHandle(mapping);
+        if (!bytes) return;
+
+        const size_t payloadEnd = static_cast<size_t>(size.QuadPart) - sizeof(CrashSourceFooter);
+        CrashSourceFooter footer{};
+        CopyMemory(&footer, bytes + payloadEnd, sizeof(footer));
+        if (memcmp(footer.magic, "BDLINES1", sizeof(footer.magic)) == 0 &&
+            footer.filenameBytes && footer.filenameBytes <= payloadEnd && footer.lineCount &&
+            footer.lineCount <= (payloadEnd - footer.filenameBytes) / sizeof(CrashSourceLine))
+        {
+            const auto* names = reinterpret_cast<const char*>(bytes + payloadEnd - footer.filenameBytes);
+            const char* end = names + footer.filenameBytes;
+            size_t fileCount = 0;
+            while (names < end && fileCount < ARRAYSIZE(crashReporter.filenames))
+            {
+                const auto* terminator = static_cast<const char*>(memchr(names, '\0', end - names));
+                if (!terminator || terminator == names) break;
+                crashReporter.filenames[fileCount++] = names;
+                names = terminator + 1;
+            }
+            const size_t start = payloadEnd - footer.filenameBytes -
+                static_cast<size_t>(footer.lineCount) * sizeof(CrashSourceLine);
+            if (names == end && fileCount && start % alignof(CrashSourceLine) == 0)
+            {
+                const auto* lines = reinterpret_cast<const CrashSourceLine*>(bytes + start);
+                size_t valid = 0;
+                for (; valid < footer.lineCount; ++valid)
+                    if (!lines[valid].line || !lines[valid].length || lines[valid].filename >= fileCount ||
+                        (valid && lines[valid].rva <= lines[valid - 1].rva)) break;
+                if (valid == footer.lineCount)
+                {
+                    crashReporter.imageView = bytes;
+                    crashReporter.lines = lines;
+                    crashReporter.lineCount = valid;
+                    return;
+                }
+            }
+        }
+        UnmapViewOfFile(bytes);
+    }
+
+    bool FindCrashSourceLine(HMODULE module, ULONG_PTR rva, wchar_t* text, size_t capacity)
+    {
+        if (module != crashReporter.executableModule || !crashReporter.lines || rva > MAXDWORD) return false;
+        size_t first = 0, last = crashReporter.lineCount;
+        while (first < last)
+        {
+            const size_t middle = first + (last - first) / 2;
+            if (crashReporter.lines[middle].rva <= rva) first = middle + 1;
+            else last = middle;
+        }
+        if (!first) return false;
+        const auto& entry = crashReporter.lines[first - 1];
+        if (rva - entry.rva >= entry.length) return false;
+        wchar_t name[MAX_PATH]{};
+        if (!MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, crashReporter.filenames[entry.filename],
+            -1, name, ARRAYSIZE(name))) return false;
+        return SUCCEEDED(StringCchPrintfW(text, capacity, L"%s:%u", name, static_cast<unsigned>(entry.line)));
+    }
+
+    const wchar_t* CrashExceptionName(DWORD code)
+    {
+        switch (code)
+        {
+        case EXCEPTION_ACCESS_VIOLATION: return L"Access violation";
+        case EXCEPTION_STACK_OVERFLOW: return L"Stack overflow";
+        case EXCEPTION_ILLEGAL_INSTRUCTION: return L"Illegal instruction";
+        case EXCEPTION_IN_PAGE_ERROR: return L"In-page error";
+        case EXCEPTION_INT_DIVIDE_BY_ZERO: return L"Integer division by zero";
+        case EXCEPTION_FLT_DIVIDE_BY_ZERO: return L"Floating-point division by zero";
+        case kDelayModuleNotFound: return L"Required DLL or dependency could not load";
+        case kDelayProcedureNotFound: return L"Required DLL export could not be found";
+        case 0xE06D7363: return L"Unhandled Microsoft C++ exception";
+        default: return L"Unhandled exception";
+        }
+    }
+
+    void FormatDelayLoadDetail(ULONG_PTR address, wchar_t* text, size_t capacity)
+    {
+        DelayLoadInfo details{};
+        const HANDLE process = GetCurrentProcess();
+        if (!address || !ReadProcessMemory(process, reinterpret_cast<const void*>(address),
+            &details, sizeof(details), nullptr) || details.cb != sizeof(details) || !details.szDll)
+            return;
+
+        wchar_t name[128]{};
+        for (size_t i = 0; i < ARRAYSIZE(name) - 1; ++i)
+        {
+            char character{};
+            if (!ReadProcessMemory(process, details.szDll + i, &character, sizeof(character), nullptr))
+                return;
+            if (!character)
+            {
+                if (i) StringCchPrintfW(text, capacity, L"Requested DLL: %s\r\nLoader error: %lu\r\n",
+                    name, details.dwLastError);
+                return;
+            }
+            if (character < 32 || character > 126) return;
+            name[i] = static_cast<unsigned char>(character);
+        }
+    }
+
+    void FormatCrashReport()
+    {
+        const auto& fault = crashReporter.fault;
+        wchar_t location[MAX_PATH + 48] = L"Module offset unavailable";
+        wchar_t source[MAX_PATH + 32] = L"Unavailable for this address";
+        HMODULE module{};
+        wchar_t modulePath[MAX_PATH]{};
+        if (GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
+            GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+            reinterpret_cast<LPCWSTR>(fault.instruction), &module))
+        {
+            const auto length = GetModuleFileNameW(module, modulePath, ARRAYSIZE(modulePath));
+            const wchar_t* name = length && length < ARRAYSIZE(modulePath) ? modulePath : L"Unknown module";
+            if (const auto* separator = wcsrchr(name, L'\\')) name = separator + 1;
+            const auto rva = fault.instruction - reinterpret_cast<ULONG_PTR>(module);
+            StringCchPrintfW(location, ARRAYSIZE(location), L"%s + 0x%llX", name,
+                static_cast<unsigned long long>(rva));
+            FindCrashSourceLine(module, rva, source, ARRAYSIZE(source));
+        }
+
+        wchar_t access[160]{};
+        if (fault.hasAccessInfo)
+        {
+            const auto* operation = fault.accessType == 0 ? L"Read" : fault.accessType == 1 ?
+                L"Write" : fault.accessType == 8 ? L"Execute" : L"Unknown access";
+            StringCchPrintfW(access, ARRAYSIZE(access), L"Memory access: %s at 0x%p\r\n",
+                operation, reinterpret_cast<void*>(fault.accessedAddress));
+        }
+        wchar_t dependency[200]{};
+        FormatDelayLoadDetail(fault.delayLoadInfo, dependency, ARRAYSIZE(dependency));
+        SYSTEMTIME utc{};
+        GetSystemTime(&utc);
+        StringCchPrintfW(crashReporter.report, ARRAYSIZE(crashReporter.report),
+            L"Exception: %s (0x%08lX)\r\n"
+            L"Location: %s\r\n"
+            L"Instruction address: 0x%p\r\n"
+            L"%s%s"
+            L"Process ID: %lu\r\n"
+            L"Thread ID: %lu\r\n"
+            L"Timestamp (UTC): %04u-%02u-%02u %02u:%02u:%02u\r\n"
+            L"BeatDrop build: %s (%hs %hs)\r\n"
+            L"Source line: %s",
+            CrashExceptionName(fault.code), fault.code, location, reinterpret_cast<void*>(fault.instruction),
+            access, dependency, GetCurrentProcessId(), fault.thread, static_cast<unsigned>(utc.wYear),
+            static_cast<unsigned>(utc.wMonth), static_cast<unsigned>(utc.wDay),
+            static_cast<unsigned>(utc.wHour), static_cast<unsigned>(utc.wMinute),
+            static_cast<unsigned>(utc.wSecond), crashReporter.version, __DATE__, __TIME__, source);
+    }
+
+    void WriteCrashLog(HWND dialog)
+    {
+        wchar_t path[MAX_PATH] = L"BeatDrop-crash.txt";
+        OPENFILENAMEW picker{};
+        picker.lStructSize = sizeof(picker);
+        picker.hwndOwner = dialog;
+        picker.lpstrFilter = L"Text logs (*.txt)\0*.txt\0All files (*.*)\0*.*\0";
+        picker.lpstrFile = path;
+        picker.nMaxFile = ARRAYSIZE(path);
+        picker.lpstrDefExt = L"txt";
+        picker.Flags = OFN_EXPLORER | OFN_OVERWRITEPROMPT | OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR;
+        if (!GetSaveFileNameW(&picker))
+        {
+            if (CommDlgExtendedError())
+                MessageBoxW(dialog, L"The file picker could not open.", L"Save log", MB_OK | MB_ICONERROR);
+            return;
+        }
+
+        char utf8[3 * ARRAYSIZE(crashReporter.report)]{};
+        const int length = WideCharToMultiByte(CP_UTF8, 0, crashReporter.report, -1,
+            utf8, ARRAYSIZE(utf8), nullptr, nullptr);
+        if (length)
+        {
+            const HANDLE file = CreateFileW(path, GENERIC_WRITE, 0, nullptr,
+                CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+            if (file != INVALID_HANDLE_VALUE)
+            {
+                DWORD written{};
+                const DWORD bytes = static_cast<DWORD>(length - 1);
+                const bool saved = WriteFile(file, utf8, bytes, &written, nullptr) && written == bytes;
+                CloseHandle(file);
+                if (saved) return;
+            }
+        }
+        MessageBoxW(dialog, L"The crash log could not be saved.", L"Save log", MB_OK | MB_ICONERROR);
+    }
+
+    bool CopyCrashReport(HWND dialog)
+    {
+        const size_t bytes = (wcslen(crashReporter.report) + 1) * sizeof(wchar_t);
+        const HGLOBAL text = GlobalAlloc(GMEM_MOVEABLE, bytes);
+        if (!text) return false;
+        bool copied = false;
+        if (void* data = GlobalLock(text))
+        {
+            CopyMemory(data, crashReporter.report, bytes);
+            GlobalUnlock(text);
+            if (OpenClipboard(dialog))
+            {
+                copied = EmptyClipboard() && SetClipboardData(CF_UNICODETEXT, text) != nullptr;
+                CloseClipboard();
+            }
+        }
+        if (!copied) GlobalFree(text);
+        return copied;
+    }
+
+    HWND CrashControl(HWND dialog, HWND after, LPCWSTR type, LPCWSTR text, int id,
+        DWORD style, DWORD extendedStyle, RECT bounds)
+    {
+        const HWND control = CreateWindowExW(extendedStyle, type, text, WS_CHILD | WS_VISIBLE | style,
+            bounds.left, bounds.top, bounds.right - bounds.left, bounds.bottom - bounds.top,
+            dialog, reinterpret_cast<HMENU>(static_cast<INT_PTR>(id)), nullptr, nullptr);
+        if (control)
+        {
+            SendMessageW(control, WM_SETFONT, SendMessageW(dialog, WM_GETFONT, 0, 0), FALSE);
+            SetWindowPos(control, after, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+        }
+        return control;
+    }
+
+    RECT FitCrashDialog(HWND dialog)
+    {
+        RECT client{};
+        GetClientRect(dialog, &client);
+        MONITORINFO monitor{sizeof(monitor)};
+        if (!GetMonitorInfoW(MonitorFromWindow(dialog, MONITOR_DEFAULTTONEAREST), &monitor))
+            return client;
+        RECT current{};
+        if (!GetWindowRect(dialog, &current)) return client;
+
+        const auto& work = monitor.rcWork;
+        const LONG width = (std::min)(current.right - current.left, work.right - work.left);
+        const LONG height = (std::min)(current.bottom - current.top, work.bottom - work.top);
+        SetWindowPos(dialog, nullptr, work.left + (work.right - work.left - width) / 2,
+            work.top + (work.bottom - work.top - height) / 2, width, height,
+            SWP_NOZORDER | SWP_NOACTIVATE);
+        GetClientRect(dialog, &client);
+        return client;
+    }
+
+    INT_PTR CALLBACK CrashDialogProc(HWND dialog, UINT message, WPARAM wParam, LPARAM)
+    {
+        switch (message)
+        {
+        case WM_INITDIALOG:
+        {
+            const HICON icon = LoadIconW(GetModuleHandleW(nullptr), MAKEINTRESOURCEW(IDI_PLUGIN_ICON));
+            if (icon)
+            {
+                SendMessageW(dialog, WM_SETICON, ICON_SMALL, reinterpret_cast<LPARAM>(icon));
+                SendMessageW(dialog, WM_SETICON, ICON_BIG, reinterpret_cast<LPARAM>(icon));
+            }
+            const RECT client = FitCrashDialog(dialog);
+            RECT units{10, 8, 8, 19};
+            MapDialogRect(dialog, &units);
+            RECT summary{0, 0, 0, 24};
+            MapDialogRect(dialog, &summary);
+            const LONG marginX = units.left, marginY = units.top;
+            const LONG gap = units.right;
+            const LONG right = client.right - marginX;
+            const LONG buttonsBottom = client.bottom - marginY;
+            const LONG buttonsTop = buttonsBottom - units.bottom;
+            const LONG buttonWidth = (right - marginX - 3 * gap) / 4;
+            const LONG logTop = marginY + summary.bottom;
+            HWND last = CrashControl(dialog, HWND_TOP, L"STATIC",
+                L"BeatDrop Music Visualizer has caused an unexpected crash. Check the log below for details",
+                -1, 0, 0, {marginX, marginY, right, logTop});
+            last = CrashControl(dialog, last, L"EDIT", crashReporter.report, 1000,
+                WS_TABSTOP | WS_VSCROLL | ES_MULTILINE | ES_READONLY | ES_AUTOVSCROLL,
+                WS_EX_CLIENTEDGE, {marginX, logTop, right, buttonsTop - marginY});
+            const struct { int id; LPCWSTR label; DWORD style; } actions[] = {
+                {SaveCrashLog, L"&Save log", BS_PUSHBUTTON},
+                {CopyCrashLog, L"&Copy log", BS_PUSHBUTTON},
+                {RestartBeatDrop, L"&Restart", BS_PUSHBUTTON},
+                {IDCANCEL, L"E&xit", BS_DEFPUSHBUTTON},
+            };
+            LONG x = marginX;
+            for (const auto& action : actions)
+            {
+                last = CrashControl(dialog, last, L"BUTTON", action.label, action.id,
+                    WS_TABSTOP | action.style, 0, {x, buttonsTop, x + buttonWidth, buttonsBottom});
+                x += buttonWidth + gap;
+            }
+            SetFocus(GetDlgItem(dialog, IDCANCEL));
+            SetEvent(crashReporter.dialogReady);
+            return FALSE;
+        }
+        case WM_COMMAND:
+            switch (LOWORD(wParam))
+            {
+            case SaveCrashLog: WriteCrashLog(dialog); return TRUE;
+            case CopyCrashLog:
+                if (!CopyCrashReport(dialog))
+                    MessageBoxW(dialog, L"The clipboard is unavailable.", L"Copy log", MB_OK | MB_ICONERROR);
+                return TRUE;
+            case RestartBeatDrop:
+            {
+                STARTUPINFOW startup{};
+                startup.cb = sizeof(startup);
+                PROCESS_INFORMATION process{};
+                if (crashReporter.executable[0] && CreateProcessW(crashReporter.executable, nullptr,
+                    nullptr, nullptr, FALSE, 0, nullptr, nullptr, &startup, &process))
+                {
+                    CloseHandle(process.hThread);
+                    CloseHandle(process.hProcess);
+                    EndDialog(dialog, RestartBeatDrop);
+                }
+                else MessageBoxW(dialog, L"BeatDrop could not restart.", L"Restart", MB_OK | MB_ICONERROR);
+                return TRUE;
+            }
+            case IDCANCEL: EndDialog(dialog, IDCANCEL); return TRUE;
+            }
+            break;
+        case WM_CLOSE: EndDialog(dialog, IDCANCEL); return TRUE;
+        }
+        return FALSE;
+    }
+
+    DWORD WINAPI CrashReporterThread(void*)
+    {
+        if (WaitForSingleObject(crashReporter.request, INFINITE) != WAIT_OBJECT_0 ||
+            InterlockedCompareExchange(&crashReporter.state, ReporterIdle, ReporterIdle) != ReportingCrash)
+            return 0;
+        FormatCrashReport();
+
+        // Build the native dialog in memory so the executable needs no extra resources.
+        struct alignas(DWORD) CrashTemplate
+        {
+            DLGTEMPLATE header;
+            WORD menu;
+            WORD windowClass;
+            wchar_t title[ARRAYSIZE(L"BeatDrop Crash Report")];
+            WORD fontSize;
+            wchar_t font[ARRAYSIZE(L"Segoe UI")];
+        };
+        const CrashTemplate layout{
+            {WS_POPUP | WS_CAPTION | WS_SYSMENU | DS_MODALFRAME | DS_CENTER | DS_SETFONT,
+                WS_EX_TOPMOST, 0, 0, 0, 342, 154},
+            0, 0, L"BeatDrop Crash Report", 9, L"Segoe UI"
+        };
+        if (DialogBoxIndirectParamW(GetModuleHandleW(nullptr), &layout.header, nullptr,
+            CrashDialogProc, 0) == -1)
+        {
+            SetEvent(crashReporter.dialogReady);
+            MessageBoxW(nullptr, crashReporter.report, L"BeatDrop Crash Report",
+                MB_OK | MB_ICONERROR | MB_TOPMOST);
+        }
+        TerminateProcess(GetCurrentProcess(), crashReporter.fault.code);
+        return 0;
+    }
+
+    LONG WINAPI ReportUnhandledCrash(EXCEPTION_POINTERS* exception)
+    {
+        if (!exception || !exception->ExceptionRecord || GetCurrentThreadId() == crashReporter.threadId ||
+            InterlockedCompareExchange(&crashReporter.state, ReportingCrash, ReporterIdle) != ReporterIdle)
+            return EXCEPTION_CONTINUE_SEARCH;
+
+        const auto& record = *exception->ExceptionRecord;
+        auto& fault = crashReporter.fault;
+        fault.code = record.ExceptionCode;
+        fault.thread = GetCurrentThreadId();
+        fault.instruction = reinterpret_cast<ULONG_PTR>(record.ExceptionAddress);
+        if ((fault.code == kDelayModuleNotFound || fault.code == kDelayProcedureNotFound) &&
+            record.NumberParameters >= 1)
+            fault.delayLoadInfo = record.ExceptionInformation[0];
+        fault.hasAccessInfo = (fault.code == EXCEPTION_ACCESS_VIOLATION ||
+            fault.code == EXCEPTION_IN_PAGE_ERROR) && record.NumberParameters >= 2;
+        if (fault.hasAccessInfo)
+        {
+            fault.accessType = record.ExceptionInformation[0];
+            fault.accessedAddress = record.ExceptionInformation[1];
+        }
+        if (SetEvent(crashReporter.request) &&
+            WaitForSingleObject(crashReporter.dialogReady, 8000) == WAIT_OBJECT_0)
+            WaitForSingleObject(crashReporter.thread, INFINITE);
+        return EXCEPTION_CONTINUE_SEARCH;
+    }
+
+    void StartCrashReporter()
+    {
+        const auto pathLength = GetModuleFileNameW(nullptr, crashReporter.executable,
+            ARRAYSIZE(crashReporter.executable));
+        if (pathLength >= ARRAYSIZE(crashReporter.executable)) crashReporter.executable[0] = 0;
+        ReadCrashBuildInfo();
+        crashReporter.request = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+        crashReporter.dialogReady = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+        if (crashReporter.request && crashReporter.dialogReady)
+            crashReporter.thread = CreateThread(nullptr, 0, CrashReporterThread, nullptr, 0, &crashReporter.threadId);
+        if (crashReporter.thread) crashReporter.previousFilter = SetUnhandledExceptionFilter(ReportUnhandledCrash);
+    }
+
+    void StopCrashReporter()
+    {
+        if (crashReporter.thread)
+        {
+            SetUnhandledExceptionFilter(crashReporter.previousFilter);
+            if (InterlockedCompareExchange(&crashReporter.state, ReporterStopping, ReporterIdle) != ReporterIdle)
+                return;
+            SetEvent(crashReporter.request);
+            WaitForSingleObject(crashReporter.thread, INFINITE);
+            CloseHandle(crashReporter.thread);
+        }
+        if (crashReporter.dialogReady) CloseHandle(crashReporter.dialogReady);
+        if (crashReporter.request) CloseHandle(crashReporter.request);
+        if (crashReporter.imageView) UnmapViewOfFile(crashReporter.imageView);
+    }
+
+}
+#endif
 
 #define DLL_EXPORT __declspec(dllexport)
 //#define COMPILE_AS_DLL
@@ -684,7 +1339,6 @@ LRESULT CALLBACK StaticWndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lPara
         }
 
         case WM_KEYDOWN: {
-
 			/*
 			if (wParam == VK_RETURN) {
 				printf("Return\n");
@@ -1705,11 +2359,10 @@ int StartThreads(HINSTANCE instance) {
         if (uploadResult >= 0)
             return uploadResult;
         api_orig_hinstance = hInstance;
-		// SPOUT
-		if (g_plugin.CheckForDirectX9c())
-			return StartThreads(hInstance);
-		else
-			return false;
+        StartCrashReporter();
+        const int result = g_plugin.CheckForDirectX9c() ? StartThreads(hInstance) : 0;
+        StopCrashReporter();
+        return result;
     }
 #endif
 
@@ -1836,3 +2489,5 @@ struct _DEBUG_STATE {
 
 _DEBUG_STATE ds;
 #endif
+
+#endif // BEATDROP_BUILD_CRASH_LINE_MAP

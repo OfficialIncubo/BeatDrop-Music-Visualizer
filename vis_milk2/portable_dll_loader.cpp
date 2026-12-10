@@ -1,13 +1,45 @@
 #include "portable_dll_loader.h"
 
 #include <delayimp.h>
+#include <mutex>
 #include <string>
 #include <winver.h>
+#include <libavcodec/version_major.h>
+#include <libavformat/version_major.h>
+#include <libavutil/version.h>
+#include <libswresample/version_major.h>
+#include <libswscale/version_major.h>
 
 #pragma comment(lib, "version.lib")
 
 namespace
 {
+    #define BD_STRINGIFY_NAME(value) #value
+    #define BD_STRINGIFY(value) BD_STRINGIFY_NAME(value)
+    constexpr char kAvutil[] = "avutil-" BD_STRINGIFY(LIBAVUTIL_VERSION_MAJOR) ".dll";
+    constexpr char kSwresample[] = "swresample-" BD_STRINGIFY(LIBSWRESAMPLE_VERSION_MAJOR) ".dll";
+    constexpr char kAvcodec[] = "avcodec-" BD_STRINGIFY(LIBAVCODEC_VERSION_MAJOR) ".dll";
+    constexpr char kAvformat[] = "avformat-" BD_STRINGIFY(LIBAVFORMAT_VERSION_MAJOR) ".dll";
+    constexpr char kSwscale[] = "swscale-" BD_STRINGIFY(LIBSWSCALE_VERSION_MAJOR) ".dll";
+    #undef BD_STRINGIFY
+    #undef BD_STRINGIFY_NAME
+
+#ifndef _DEBUG
+    HRESULT ResolveFFmpegImports(const char* name)
+    {
+        __try
+        {
+            return __HrLoadAllImportsForDll(name);
+        }
+        __except (GetExceptionCode() == VcppException(ERROR_SEVERITY_ERROR, ERROR_MOD_NOT_FOUND) ||
+            GetExceptionCode() == VcppException(ERROR_SEVERITY_ERROR, ERROR_PROC_NOT_FOUND) ?
+            EXCEPTION_EXECUTE_HANDLER : EXCEPTION_CONTINUE_SEARCH)
+        {
+            return HRESULT_FROM_WIN32(LOWORD(GetExceptionCode()));
+        }
+    }
+#endif
+
 #ifdef _WIN64
     constexpr wchar_t kArchitectureFolder[] = L"x64";
 #else
@@ -221,6 +253,43 @@ extern "C" const PfnDliHook __pfnDliNotifyHook2 = DelayLoadHook;
 
 namespace BeatDropPortableDll
 {
+    bool PreloadFFmpeg(std::wstring& error)
+    {
+        static std::mutex mutex;
+        static bool ready = false;
+        const std::lock_guard<std::mutex> lock(mutex);
+        if (ready) return true;
+
+        const auto reportFailure = [&error](const char* name, bool incompatible)
+        {
+            wchar_t filename[MAX_PATH]{};
+            MultiByteToWideChar(CP_ACP, 0, name, -1, filename, ARRAYSIZE(filename));
+            error = incompatible ? L"Incompatible FFmpeg DLL: " : L"Could not load FFmpeg DLL: ";
+            error += filename;
+            error += L". Restore the bundled BeatDrop DLLs.";
+            return false;
+        };
+        // Load dependencies before their importers. Retry on later attempts if the
+        // user restores a missing DLL while BeatDrop is still running.
+        for (const char* name : {kAvutil, kSwresample, kAvcodec, kAvformat, kSwscale})
+        {
+            wchar_t filename[MAX_PATH]{};
+            MultiByteToWideChar(CP_ACP, 0, name, -1, filename, ARRAYSIZE(filename));
+            if (!GetModuleHandleW(filename) && !BeatDropPortableDll::LoadLibrary(filename))
+                return reportFailure(name, GetLastError() == ERROR_BAD_EXE_FORMAT);
+        }
+#ifndef _DEBUG
+        for (const char* name : {kAvutil, kAvcodec, kAvformat, kSwscale})
+        {
+            const HRESULT loaded = ResolveFFmpegImports(name);
+            if (FAILED(loaded))
+                return reportFailure(name, HRESULT_CODE(loaded) == ERROR_PROC_NOT_FOUND);
+        }
+#endif
+        ready = true;
+        return true;
+    }
+
     HMODULE LoadGraphicsLibrary(const wchar_t* name)
     {
         if (!name) return nullptr;

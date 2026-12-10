@@ -39,7 +39,8 @@ public:
     static bool IsSupportedFile(const wchar_t* path);
     static bool IsSpoutPath(const wchar_t* path);
     static MediaTexture* Create(LPDIRECT3DDEVICE9EX device, const wchar_t* path, unsigned int colorKey,
-        bool allowSpout, bool isVideoSprite = false, bool* outOfMemory = nullptr);
+        bool allowSpout, bool isVideoSprite = false, bool* outOfMemory = nullptr,
+        std::wstring* error = nullptr);
 
     ~MediaTexture();
 

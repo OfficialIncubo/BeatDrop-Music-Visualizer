@@ -354,6 +354,38 @@ msbuild BeatDrop.sln /m /p:Configuration=Release_OldOS_x64 /p:Platform=x64
 
 ⚠️  Please note that disabling vcpkg manifest mode will give you some errors or missing libraries, so you need to manually install libraries with the command line.
 
+### Source lines in crash reports
+
+The crash dialog reports the module, address, offset, and BeatDrop version. Both GitHub build workflows also embed a compact table of instruction ranges, filenames, and line numbers for BeatDrop's own code. The PDB and build tool stay in the runner's temporary directory, outside the uploaded package.
+
+To embed the same table in a local build, run this example from the repository root in an x64 Developer PowerShell after installing the dependencies above. Package or sign the resulting executable after embedding.
+
+```powershell
+$symbols = Join-Path $env:LOCALAPPDATA 'BeatDrop\PrivateSymbols'
+New-Item -ItemType Directory -Force $symbols | Out-Null
+$previousLinkFlags = $env:_LINK_
+try {
+    $env:_LINK_ = '/DEBUG:FULL /PDB:"' + (Join-Path $symbols 'BeatDrop_x64.pdb') +
+        '" /PDBALTPATH:BeatDrop_x64.pdb /INCREMENTAL:NO /OPT:REF /OPT:ICF'
+    msbuild BeatDrop.sln /t:Rebuild /m /p:Configuration=Release_x64 /p:Platform=x64 /p:PostBuildEventUseInBuild=false
+    if ($LASTEXITCODE -ne 0) { throw 'BeatDrop build failed' }
+} finally {
+    $env:_LINK_ = $previousLinkFlags
+}
+
+$tool = Join-Path $symbols 'embed-crash-lines.exe'
+$toolObject = Join-Path $symbols 'embed-crash-lines.obj'
+cl /nologo /std:c++17 /EHsc /O2 /DBEATDROP_BUILD_CRASH_LINE_MAP vis_milk2\Milkdrop2PcmVisualizer.cpp "/Fe:$tool" "/Fo:$toolObject"
+if ($LASTEXITCODE -ne 0) { throw 'Line table tool build failed' }
+
+$linkedExe = (Resolve-Path 'vis_milk2\Release_x64\BeatDrop_x64.exe').Path
+$archiveExe = Join-Path $symbols 'BeatDrop_x64.exe'
+& $tool $linkedExe $symbols (Get-Location).Path $archiveExe
+if ($LASTEXITCODE -ne 0) { throw 'Line table generation failed' }
+```
+
+The ordinary build still reports the module and offset if the table is absent. External DLLs report their own module and offset.
+
 ## First method: Using [vcpkg](https://vcpkg.io)
 
 1. Vcpkg options from the project configuration are enabled by default. If you want to disable them for building as local files, look at the second method.
