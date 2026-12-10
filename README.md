@@ -45,7 +45,7 @@ Highlights:
 - Toggleable Speaker and Microphone Audio Source Modes
 - Synchronized LRC lyrics with a built-in timestamp editor, local cache and smooth line transitions
 - User-defined custom HLSL transitions
-- [BeatDrop-loopback](https://matthewvaneerde.wordpress.com/2008/12/16/sample-wasapi-loopback-capture-record-what-you-hear/), our enhanced loopback-capture implementation, supports Hi-Res sample rates above 92 kHz, intelligently follows default audio-device changes, recovers safely from endpoint or format changes (including DAWs), and prevents stale or stuttering audio reactions.
+- [BeatDrop-loopback](https://matthewvaneerde.wordpress.com/2008/12/16/sample-wasapi-loopback-capture-record-what-you-hear/) captures speaker and microphone audio with low latency, supports Hi-Res audio, and automatically recovers from glitches or device changes.
 - Interact presets with Mouse and Keyboard (CTRL + Arrow Keys)
 - GIF, Video and [Spout](https://spout.zeal.co) Input support for sprites and textures
 - Extended preset, texture, transition and noise generation randomization limit using [Mersenne Twister Pseudo-Random Number Generator](https://www.math.sci.hiroshima-u.ac.jp/m-mat/MT/emt.html)

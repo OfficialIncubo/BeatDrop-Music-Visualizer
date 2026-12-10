@@ -35,7 +35,7 @@ struct ShortPeriodRetryInfo {
 
 ShortPeriodRetryInfo ReadShortPeriodRetryInfo(bool microphone);
 
-struct SpeakerShortPeriodDetails {
+struct ShortPeriodDetails {
     const wchar_t* reason = nullptr;
     HRESULT error = S_OK;
     UINT32 minimumFrames = 0;
@@ -43,4 +43,4 @@ struct SpeakerShortPeriodDetails {
     DWORD sampleRate = 0;
 };
 
-bool ReadUnavailableSpeakerShortPeriod(SpeakerShortPeriodDetails& details);
+bool ReadUnavailableShortPeriod(bool microphone, ShortPeriodDetails& details);

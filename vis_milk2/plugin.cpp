@@ -6064,8 +6064,8 @@ void CPlugin::MyRenderUI(
                 const bool microphone = GetCaptureMicFlag();
                 const auto retry = ReadShortPeriodRetryInfo(microphone);
                 const auto now = GetTickCount64();
-                SpeakerShortPeriodDetails period;
-                if (!microphone && ReadUnavailableSpeakerShortPeriod(period)) {
+                ShortPeriodDetails period;
+                if (ReadUnavailableShortPeriod(microphone, period)) {
                     if (period.sampleRate && period.minimumFrames && period.defaultFrames) {
                         swprintf_s(buf, L"Driver periods: min %.2f ms | default %.2f ms",
                             period.minimumFrames * 1000.0 / period.sampleRate,

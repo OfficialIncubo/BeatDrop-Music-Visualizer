@@ -66,6 +66,11 @@ namespace
 {
     enum class CaptureMode { Inactive, Timer, Event, Minimum };
     enum class ShortPeriodStatus { Available, Unavailable, RetryLimit };
+    struct SpeakerPeriodTrial {
+        UINT32 requestedFrames = 0;
+        UINT32 nextFrames = 0;
+        bool stepped = false;
+    };
     constexpr DWORD initialModeRetryMs = 30000;
     constexpr DWORD maximumModeRetryMs = 120000;
     constexpr unsigned maxShortPeriodRetries = 3;
@@ -75,18 +80,18 @@ namespace
     std::atomic<ShortPeriodStatus> shortPeriodStatus[2]{ShortPeriodStatus::Available, ShortPeriodStatus::Available};
     std::atomic<unsigned> shortPeriodAttempts[2]{};
     std::atomic<ULONGLONG> shortPeriodDeadline[2]{};
-    std::mutex speakerShortPeriodMutex;
-    SpeakerShortPeriodDetails speakerShortPeriodDetails;
+    std::mutex shortPeriodDetailsMutex;
+    ShortPeriodDetails unavailableShortPeriodDetails[2];
 
-    void MarkSpeakerShortPeriodUnavailable(SpeakerShortPeriodDetails details, HRESULT error)
+    void MarkShortPeriodUnavailable(bool microphone, ShortPeriodDetails details, HRESULT error)
     {
-        std::lock_guard<std::mutex> lock(speakerShortPeriodMutex);
+        std::lock_guard<std::mutex> lock(shortPeriodDetailsMutex);
         if (!details.reason) {
             details.reason = L"WASAPI rejected the short-period stream";
             details.error = error;
         }
-        speakerShortPeriodDetails = details;
-        shortPeriodStatus[false].store(ShortPeriodStatus::Unavailable);
+        unavailableShortPeriodDetails[microphone] = details;
+        shortPeriodStatus[microphone].store(ShortPeriodStatus::Unavailable);
     }
 
     bool IsShortPeriodUnsupported(HRESULT hr)
@@ -173,7 +178,7 @@ namespace
     }
 
     HRESULT GetShortCapturePeriod(IAudioClient3* client, const WAVEFORMATEX* format,
-        bool microphone, UINT32& periodFrames, SpeakerShortPeriodDetails& details)
+        bool microphone, SpeakerPeriodTrial& speakerTrial, UINT32& periodFrames, ShortPeriodDetails& details)
     {
         details.sampleRate = format->nSamplesPerSec;
         UINT32 fundamentalFrames = 0, maximumFrames = 0;
@@ -199,25 +204,24 @@ namespace
         }
         periodFrames = details.minimumFrames;
         if (!microphone) {
-            if (!fundamentalFrames) {
+            if (!fundamentalFrames || details.minimumFrames % fundamentalFrames ||
+                details.minimumFrames > maximumFrames) {
                 details.reason = L"Driver returned an invalid period increment";
                 return AUDCLNT_E_INVALID_DEVICE_PERIOD;
             }
-            // Aim around 4 ms to leave scheduling headroom for shared playback.
-            const UINT32 targetFrames = (format->nSamplesPerSec + 249) / 250;
-            const UINT32 targetPeriod = ((targetFrames + fundamentalFrames - 1) /
-                fundamentalFrames) * fundamentalFrames;
-            periodFrames = (std::max)(details.minimumFrames, targetPeriod);
-            if (periodFrames >= details.defaultFrames) {
-                details.reason = L"Rounded 4 ms target is no shorter than default";
-                return AUDCLNT_E_INVALID_DEVICE_PERIOD;
+            const auto upperLimit = (std::min)(maximumFrames, details.defaultFrames - 1);
+            const UINT32 requested = speakerTrial.requestedFrames;
+            if (requested >= details.minimumFrames && requested <= upperLimit && requested % fundamentalFrames == 0) {
+                periodFrames = requested;
             }
+            const UINT64 next = static_cast<UINT64>(periodFrames) + fundamentalFrames;
+            speakerTrial.nextFrames = next <= upperLimit ? static_cast<UINT32>(next) : 0;
         }
         return S_OK;
     }
 
     HRESULT QueryShortCapturePeriod(IAudioClient* client, const WAVEFORMATEX* format, bool microphone,
-        UINT32& periodFrames, SpeakerShortPeriodDetails& details)
+        UINT32& periodFrames, ShortPeriodDetails& details)
     {
         IAudioClient3* lowLatency = nullptr;
         const HRESULT hr = client->QueryInterface(__uuidof(IAudioClient3), reinterpret_cast<void**>(&lowLatency));
@@ -227,7 +231,8 @@ namespace
             return hr;
         }
         ReleaseOnExit releaseLowLatency(lowLatency);
-        return GetShortCapturePeriod(lowLatency, format, microphone, periodFrames, details);
+        SpeakerPeriodTrial speakerTrial;
+        return GetShortCapturePeriod(lowLatency, format, microphone, speakerTrial, periodFrames, details);
     }
 
     // A shared render stream can request a shorter endpoint period while
@@ -317,11 +322,11 @@ ShortPeriodRetryInfo ReadShortPeriodRetryInfo(bool microphone)
         shortPeriodDeadline[microphone].load(), label};
 }
 
-bool ReadUnavailableSpeakerShortPeriod(SpeakerShortPeriodDetails& details)
+bool ReadUnavailableShortPeriod(bool microphone, ShortPeriodDetails& details)
 {
-    if (shortPeriodStatus[false].load() != ShortPeriodStatus::Unavailable) return false;
-    std::lock_guard<std::mutex> lock(speakerShortPeriodMutex);
-    details = speakerShortPeriodDetails;
+    if (shortPeriodStatus[microphone].load() != ShortPeriodStatus::Unavailable) return false;
+    std::lock_guard<std::mutex> lock(shortPeriodDetailsMutex);
+    details = unavailableShortPeriodDetails[microphone];
     return details.reason != nullptr;
 }
 
@@ -334,7 +339,8 @@ static HRESULT LoopbackCapture(
     CaptureMode mode,
     bool isFallback,
     DWORD retryAfterMs,
-    SpeakerShortPeriodDetails& periodDetails,
+    SpeakerPeriodTrial& speakerTrial,
+    ShortPeriodDetails& periodDetails,
     bool& started,
     HANDLE hStartedEvent,
     HANDLE hStopEvent,
@@ -377,6 +383,7 @@ DWORD WINAPI LoopbackCaptureThreadFunction(LPVOID pContext) {
     DWORD eventRetryMs = initialModeRetryMs;
     DWORD shortPeriodRetryMs = initialModeRetryMs;
     unsigned shortPeriodRetries = 0;
+    SpeakerPeriodTrial speakerTrial;
     bool reacquireDevice = false;
     bool hasStarted = false;
     bool microphone = GetCaptureMicFlag();
@@ -415,6 +422,7 @@ DWORD WINAPI LoopbackCaptureThreadFunction(LPVOID pContext) {
             LOG(L"Audio device recovery succeeded; restarting capture");
             reacquireDevice = false;
             recoveryMinimumMs = 0;
+            speakerTrial = {};
             if (microphone != nextMicrophone) {
                 microphone = nextMicrophone;
                 preferred = mode = PreferredMode(microphone, keepLegacyFormat);
@@ -427,7 +435,8 @@ DWORD WINAPI LoopbackCaptureThreadFunction(LPVOID pContext) {
         }
 
         bool started = false;
-        SpeakerShortPeriodDetails periodDetails;
+        speakerTrial.nextFrames = 0;
+        ShortPeriodDetails periodDetails;
         const auto attemptBegan = GetTickCount64();
         DWORD retryAfterMs = 0;
         if (mode == CaptureMode::Timer && preferred != CaptureMode::Timer)
@@ -444,6 +453,7 @@ DWORD WINAPI LoopbackCaptureThreadFunction(LPVOID pContext) {
             mode,
             mode != preferred,
             retryAfterMs,
+            speakerTrial,
             periodDetails,
             started,
             pArgs->hStartedEvent,
@@ -474,11 +484,20 @@ DWORD WINAPI LoopbackCaptureThreadFunction(LPVOID pContext) {
         if (mode != CaptureMode::Timer && FAILED(pArgs->hr) &&
             !IsRecoverableAudioClientError(pArgs->hr)) {
             if (mode == CaptureMode::Minimum) {
+                if (!microphone) {
+                    speakerTrial.requestedFrames = speakerTrial.nextFrames;
+                    // Bound stream reopens during a glitch. Any further step
+                    // waits for the normal stable Event-driven retry.
+                    if (speakerTrial.nextFrames && !speakerTrial.stepped) {
+                        speakerTrial.stepped = true;
+                        LOG(L"Retrying speaker capture at the next period: %u frames", speakerTrial.nextFrames);
+                        ResetAudioBuf();
+                        continue;
+                    }
+                    speakerTrial.stepped = false;
+                }
                 if (!started && IsShortPeriodUnsupported(pArgs->hr)) {
-                    if (microphone)
-                        shortPeriodStatus[true].store(ShortPeriodStatus::Unavailable);
-                    else
-                        MarkSpeakerShortPeriodUnavailable(periodDetails, pArgs->hr);
+                    MarkShortPeriodUnavailable(microphone, periodDetails, pArgs->hr);
                 } else if (shortPeriodRetries >= maxShortPeriodRetries)
                     shortPeriodStatus[microphone].store(ShortPeriodStatus::RetryLimit);
             } else if (started && GetTickCount64() - attemptBegan >= initialModeRetryMs) {
@@ -524,7 +543,8 @@ static HRESULT LoopbackCapture(
     CaptureMode mode,
     bool isFallback,
     DWORD retryAfterMs,
-    SpeakerShortPeriodDetails& periodDetails,
+    SpeakerPeriodTrial& speakerTrial,
+    ShortPeriodDetails& periodDetails,
     bool& started,
     HANDLE hStartedEvent,
     HANDLE hStopEvent,
@@ -627,10 +647,6 @@ static HRESULT LoopbackCapture(
     if (eventDriven) streamFlags |= AUDCLNT_STREAMFLAGS_EVENTCALLBACK;
     unsigned periodUs = 0;
     if (mode == CaptureMode::Minimum) {
-        // Keep the default-period path when the existing integer downsampler
-        // would otherwise discard remainders in very small packets.
-        if (microphone && pwfx->nSamplesPerSec / TARGET_SAMPLE_RATE > 1)
-            return AUDCLNT_E_UNSUPPORTED_FORMAT;
         IAudioClient3* lowLatency = nullptr;
         hr = pAudioClient->QueryInterface(__uuidof(IAudioClient3), reinterpret_cast<void**>(&lowLatency));
         if (FAILED(hr)) {
@@ -640,7 +656,7 @@ static HRESULT LoopbackCapture(
         }
         ReleaseOnExit releaseLowLatency(lowLatency);
         UINT32 periodFrames = 0;
-        hr = GetShortCapturePeriod(lowLatency, pwfx, microphone, periodFrames, periodDetails);
+        hr = GetShortCapturePeriod(lowLatency, pwfx, microphone, speakerTrial, periodFrames, periodDetails);
         if (FAILED(hr)) return hr;
         if (microphone) {
             hr = lowLatency->InitializeSharedAudioStream(streamFlags, periodFrames, pwfx, nullptr);
@@ -838,11 +854,11 @@ static HRESULT LoopbackCapture(
             (!requireStableEvents || (lastGoodPacket && afterDrain - lastGoodPacket < 500))) {
             if (!requireStableEvents || microphone) return retryFasterCapture;
             UINT32 periodFrames = 0;
-            SpeakerShortPeriodDetails details;
+            ShortPeriodDetails details;
             const HRESULT probe = QueryShortCapturePeriod(pAudioClient, pwfx, false, periodFrames, details);
             if (!IsShortPeriodUnsupported(probe)) return retryFasterCapture;
             // Keep the running stream open when the endpoint has no shorter period.
-            MarkSpeakerShortPeriodUnavailable(details, probe);
+            MarkShortPeriodUnavailable(false, details, probe);
             retryAt = 0;
         }
 
