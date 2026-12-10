@@ -13,7 +13,7 @@ public:
 
     HRESULT Initialize();
     HRESULT CheckForDeviceChanges(IMMDevice** ppNewDevice);
-    HRESULT ResetToDefaultDevice(IMMDevice** ppNewDevice);
+    HRESULT ResetToDefaultDevice(IMMDevice** ppNewDevice, EDataFlow flow);
 
 //private:
     IMMDeviceEnumerator* m_pEnumerator;

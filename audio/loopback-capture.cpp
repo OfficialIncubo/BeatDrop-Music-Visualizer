@@ -2,11 +2,14 @@
 
 #include "common.h"
 #include "audiodevicehandler.h"
+#include <algorithm>
+#include <atomic>
 #include <vector>
 #include <propsys.h>
 
 #pragma comment(lib, "ole32.lib")
 #pragma comment(lib, "propsys.lib")
+#pragma comment(lib, "avrt.lib")
 
 extern bool GetCaptureMicFlag();
 
@@ -59,12 +62,280 @@ Cleanup:
     return hr;
 }
 
-static AudioDeviceHandler* g_pAudioDeviceHandler = NULL;
+namespace
+{
+    enum class CaptureMode { Inactive, Timer, Event, Minimum };
+    enum class ShortPeriodStatus { Available, Unavailable, RetryLimit };
+    constexpr DWORD initialModeRetryMs = 30000;
+    constexpr DWORD maximumModeRetryMs = 120000;
+    constexpr unsigned maxShortPeriodRetries = 3;
+    // Internal result asking the worker to reopen in the next faster mode.
+    constexpr HRESULT retryFasterCapture = S_FALSE;
+    std::atomic<CaptureMode> activeCaptureMode[2]{CaptureMode::Inactive, CaptureMode::Inactive};
+    std::atomic<ShortPeriodStatus> shortPeriodStatus[2]{ShortPeriodStatus::Available, ShortPeriodStatus::Available};
+    std::atomic<unsigned> shortPeriodAttempts[2]{};
+    std::atomic<ULONGLONG> shortPeriodDeadline[2]{};
+    std::mutex speakerShortPeriodMutex;
+    SpeakerShortPeriodDetails speakerShortPeriodDetails;
 
-HRESULT LoopbackCapture(
+    void MarkSpeakerShortPeriodUnavailable(SpeakerShortPeriodDetails details, HRESULT error)
+    {
+        std::lock_guard<std::mutex> lock(speakerShortPeriodMutex);
+        if (!details.reason) {
+            details.reason = L"WASAPI rejected the short-period stream";
+            details.error = error;
+        }
+        speakerShortPeriodDetails = details;
+        shortPeriodStatus[false].store(ShortPeriodStatus::Unavailable);
+    }
+
+    bool IsShortPeriodUnsupported(HRESULT hr)
+    {
+        return hr == AUDCLNT_E_UNSUPPORTED_FORMAT || hr == AUDCLNT_E_INVALID_DEVICE_PERIOD ||
+            hr == E_NOINTERFACE;
+    }
+
+    constexpr ULONGLONG latencyRefreshMs = 250;
+    constexpr ULONGLONG latencyExpiresMs = 1000;
+    constexpr unsigned latencyValueBits = 24;
+    constexpr UINT64 latencyValueMask = (1ULL << latencyValueBits) - 1;
+
+    // Each reading packs the tick in the high bits and the measurement in the low bits.
+    std::atomic<UINT64> captureLatencies[2]{};
+
+    class CaptureLatencyMeter {
+    public:
+        explicit CaptureLatencyMeter(bool microphone) : state(captureLatencies[microphone]) {
+            LARGE_INTEGER frequency{};
+            if (QueryPerformanceFrequency(&frequency) && frequency.QuadPart > 0) {
+                qpcTo100ns = 10000000.0 / frequency.QuadPart;
+            }
+        }
+
+        ~CaptureLatencyMeter() {
+            state.store(0);
+        }
+
+        void Observe(UINT64 packetTime100ns, DWORD flags) {
+            if (!packetTime100ns || !qpcTo100ns ||
+                (flags & (AUDCLNT_BUFFERFLAGS_TIMESTAMP_ERROR | AUDCLNT_BUFFERFLAGS_DATA_DISCONTINUITY))) {
+                return;
+            }
+
+            LARGE_INTEGER counter;
+            if (!QueryPerformanceCounter(&counter)) return;
+            // WASAPI timestamps the first frame in units of 100 ns.
+            const double microseconds = (counter.QuadPart * qpcTo100ns - packetTime100ns) / 10.0;
+            if (microseconds < 0 || microseconds >= latencyValueMask - 1) return;
+
+            const ULONGLONG now = GetTickCount64();
+            if (now - publishedAt >= latencyExpiresMs) {
+                publishedAt = 0;
+                sumMicroseconds = 0;
+                count = 0;
+            }
+            sumMicroseconds += microseconds;
+            ++count;
+            if (publishedAt && now - publishedAt < latencyRefreshMs) return;
+
+            const auto average = static_cast<unsigned>(sumMicroseconds / count + 0.5);
+            state.store((now << latencyValueBits) | average);
+            publishedAt = now;
+            sumMicroseconds = 0;
+            count = 0;
+        }
+
+    private:
+        std::atomic<UINT64>& state;
+        double qpcTo100ns = 0;
+        double sumMicroseconds = 0;
+        unsigned count = 0;
+        ULONGLONG publishedAt = 0;
+    };
+
+    bool SupportsLoopbackEvents()
+    {
+        using GetVersion = LONG (WINAPI*)(OSVERSIONINFOW*);
+        const auto ntdll = GetModuleHandleW(L"ntdll.dll");
+        const auto getVersion = ntdll ?
+            reinterpret_cast<GetVersion>(GetProcAddress(ntdll, "RtlGetVersion")) : nullptr;
+        OSVERSIONINFOW version{};
+        version.dwOSVersionInfoSize = sizeof(version);
+        return getVersion && getVersion(&version) == 0 &&
+            (version.dwMajorVersion > 10 || (version.dwMajorVersion == 10 && version.dwBuildNumber >= 15063));
+    }
+
+    CaptureMode PreferredMode(bool microphone, bool keepLegacyFormat)
+    {
+        if (keepLegacyFormat) return CaptureMode::Timer;
+        if (microphone) return CaptureMode::Minimum;
+        return SupportsLoopbackEvents() ? CaptureMode::Minimum : CaptureMode::Timer;
+    }
+
+    HRESULT GetShortCapturePeriod(IAudioClient3* client, const WAVEFORMATEX* format,
+        bool microphone, UINT32& periodFrames, SpeakerShortPeriodDetails& details)
+    {
+        details.sampleRate = format->nSamplesPerSec;
+        UINT32 fundamentalFrames = 0, maximumFrames = 0;
+        const HRESULT hr = client->GetSharedModeEnginePeriod(format, &details.defaultFrames, &fundamentalFrames,
+            &details.minimumFrames, &maximumFrames);
+        if (FAILED(hr)) {
+            details.minimumFrames = details.defaultFrames = 0;
+            details.reason = L"WASAPI could not query the periods";
+            details.error = hr;
+            return hr;
+        }
+        if (!details.sampleRate || details.sampleRate / TARGET_SAMPLE_RATE > 1) {
+            details.reason = L"Capture sample rate is unsupported in Short period";
+            return AUDCLNT_E_UNSUPPORTED_FORMAT;
+        }
+        if (!details.minimumFrames || !details.defaultFrames) {
+            details.reason = L"Driver returned an invalid period";
+            return AUDCLNT_E_INVALID_DEVICE_PERIOD;
+        }
+        if (details.minimumFrames >= details.defaultFrames) {
+            details.reason = L"Driver minimum is no shorter than default";
+            return AUDCLNT_E_INVALID_DEVICE_PERIOD;
+        }
+        periodFrames = details.minimumFrames;
+        if (!microphone) {
+            if (!fundamentalFrames) {
+                details.reason = L"Driver returned an invalid period increment";
+                return AUDCLNT_E_INVALID_DEVICE_PERIOD;
+            }
+            // Aim around 4 ms to leave scheduling headroom for shared playback.
+            const UINT32 targetFrames = (format->nSamplesPerSec + 249) / 250;
+            const UINT32 targetPeriod = ((targetFrames + fundamentalFrames - 1) /
+                fundamentalFrames) * fundamentalFrames;
+            periodFrames = (std::max)(details.minimumFrames, targetPeriod);
+            if (periodFrames >= details.defaultFrames) {
+                details.reason = L"Rounded 4 ms target is no shorter than default";
+                return AUDCLNT_E_INVALID_DEVICE_PERIOD;
+            }
+        }
+        return S_OK;
+    }
+
+    HRESULT QueryShortCapturePeriod(IAudioClient* client, const WAVEFORMATEX* format, bool microphone,
+        UINT32& periodFrames, SpeakerShortPeriodDetails& details)
+    {
+        IAudioClient3* lowLatency = nullptr;
+        const HRESULT hr = client->QueryInterface(__uuidof(IAudioClient3), reinterpret_cast<void**>(&lowLatency));
+        if (FAILED(hr)) {
+            details.reason = L"WASAPI could not open IAudioClient3";
+            details.error = hr;
+            return hr;
+        }
+        ReleaseOnExit releaseLowLatency(lowLatency);
+        return GetShortCapturePeriod(lowLatency, format, microphone, periodFrames, details);
+    }
+
+    // A shared render stream can request a shorter endpoint period while
+    // standard loopback continues to capture the mix. It writes only silence.
+    class SilentRenderStream {
+    public:
+        ~SilentRenderStream() {
+            if (running) client->Stop();
+            if (render) render->Release();
+            if (client) client->Release();
+            if (event) CloseHandle(event);
+        }
+
+        HRESULT Start(IMMDevice* device, const WAVEFORMATEX* format, UINT32 periodFrames) {
+            IAudioClient* base = nullptr;
+            HRESULT hr = device->Activate(__uuidof(IAudioClient), CLSCTX_ALL, nullptr,
+                reinterpret_cast<void**>(&base));
+            if (FAILED(hr)) return hr;
+            ReleaseOnExit releaseBase(base);
+            hr = base->QueryInterface(__uuidof(IAudioClient3), reinterpret_cast<void**>(&client));
+            if (FAILED(hr)) return hr;
+            hr = client->InitializeSharedAudioStream(AUDCLNT_STREAMFLAGS_EVENTCALLBACK,
+                periodFrames, format, nullptr);
+            if (FAILED(hr)) return hr;
+            hr = client->GetBufferSize(&bufferFrames);
+            if (FAILED(hr)) return hr;
+            event = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+            if (!event) return HRESULT_FROM_WIN32(GetLastError());
+            hr = client->SetEventHandle(event);
+            if (FAILED(hr)) return hr;
+            hr = client->GetService(__uuidof(IAudioRenderClient), reinterpret_cast<void**>(&render));
+            if (FAILED(hr)) return hr;
+            hr = Fill();
+            if (FAILED(hr)) return hr;
+            hr = client->Start();
+            running = SUCCEEDED(hr);
+            return hr;
+        }
+
+        HRESULT Fill() const {
+            UINT32 padding = 0;
+            HRESULT hr = client->GetCurrentPadding(&padding);
+            if (FAILED(hr) || padding >= bufferFrames) return hr;
+            const UINT32 frames = bufferFrames - padding;
+            BYTE* data = nullptr;
+            hr = render->GetBuffer(frames, &data);
+            if (FAILED(hr)) return hr;
+            return render->ReleaseBuffer(frames, AUDCLNT_BUFFERFLAGS_SILENT);
+        }
+
+        HANDLE WakeEvent() const { return event; }
+
+    private:
+        IAudioClient3* client = nullptr;
+        IAudioRenderClient* render = nullptr;
+        HANDLE event = nullptr;
+        UINT32 bufferFrames = 0;
+        bool running = false;
+    };
+}
+
+bool ReadAudioCaptureLatency(bool microphone, double& milliseconds)
+{
+    const UINT64 reading = captureLatencies[microphone].load();
+    if (!reading || GetTickCount64() - (reading >> latencyValueBits) >= latencyExpiresMs)
+        return false;
+    milliseconds = (reading & latencyValueMask) / 1000.0;
+    return true;
+}
+
+const wchar_t* ReadAudioCaptureMode(bool microphone)
+{
+    switch (activeCaptureMode[microphone].load()) {
+    case CaptureMode::Minimum: return L"Short period";
+    case CaptureMode::Event: return L"Event-driven";
+    case CaptureMode::Timer: return L"Timer-driven";
+    default: return nullptr;
+    }
+}
+
+ShortPeriodRetryInfo ReadShortPeriodRetryInfo(bool microphone)
+{
+    const auto status = shortPeriodStatus[microphone].load();
+    const auto* label = status == ShortPeriodStatus::Unavailable ? L"unavailable" :
+        status == ShortPeriodStatus::RetryLimit ? L"retries exhausted" : nullptr;
+    return {shortPeriodAttempts[microphone].load(), maxShortPeriodRetries,
+        shortPeriodDeadline[microphone].load(), label};
+}
+
+bool ReadUnavailableSpeakerShortPeriod(SpeakerShortPeriodDetails& details)
+{
+    if (shortPeriodStatus[false].load() != ShortPeriodStatus::Unavailable) return false;
+    std::lock_guard<std::mutex> lock(speakerShortPeriodMutex);
+    details = speakerShortPeriodDetails;
+    return details.reason != nullptr;
+}
+
+static HRESULT LoopbackCapture(
     IMMDevice *pMMDevice,
+    AudioDeviceHandler& handler,
     HMMIO hFile,
     bool bInt16,
+    bool microphone,
+    CaptureMode mode,
+    bool isFallback,
+    DWORD retryAfterMs,
+    SpeakerShortPeriodDetails& periodDetails,
+    bool& started,
     HANDLE hStartedEvent,
     HANDLE hStopEvent,
     PUINT32 pnFrames,
@@ -96,14 +367,30 @@ DWORD WINAPI LoopbackCaptureThreadFunction(LPVOID pContext) {
     }
     CoUninitializeOnExit cuoe;
 
-    DWORD retryDelayMs = 0;
+    AudioDeviceHandler handler;
+    const HRESULT deviceInit = handler.Initialize();
+    if (FAILED(deviceInit))
+        LOG(L"Audio device monitoring could not initialize: hr = 0x%08x", deviceInit);
+
+    DWORD retryDelayMs = 100;
+    DWORD recoveryMinimumMs = 0;
+    DWORD eventRetryMs = initialModeRetryMs;
+    DWORD shortPeriodRetryMs = initialModeRetryMs;
+    unsigned shortPeriodRetries = 0;
     bool reacquireDevice = false;
+    bool hasStarted = false;
+    bool microphone = GetCaptureMicFlag();
+    shortPeriodStatus[microphone].store(ShortPeriodStatus::Available);
+    shortPeriodAttempts[microphone].store(0);
+    const bool keepLegacyFormat = pArgs->hFile || pArgs->bInt16;
+    auto preferred = PreferredMode(microphone, keepLegacyFormat);
+    auto mode = preferred;
     while (true) {
         if (reacquireDevice) {
-            // A device period is the only pacing value needed here.  It comes
-            // from the last working audio client, rather than a guessed retry
-            // delay, and lets a DAW finish reconfiguring the endpoint.
-            if (WaitForSingleObject(pArgs->hStopEvent, retryDelayMs) == WAIT_OBJECT_0) {
+            // Give reconfiguring drivers a period and pace retries for a
+            // missing or inaccessible endpoint independently of its period.
+            if (WaitForSingleObject(pArgs->hStopEvent,
+                (std::max)(retryDelayMs, recoveryMinimumMs)) == WAIT_OBJECT_0) {
                 pArgs->hr = S_OK;
                 break;
             }
@@ -115,36 +402,106 @@ DWORD WINAPI LoopbackCaptureThreadFunction(LPVOID pContext) {
                 pArgs->pMMDevice = NULL;
             }
 
-            const HRESULT recoveryHr = g_pAudioDeviceHandler
-                ? g_pAudioDeviceHandler->ResetToDefaultDevice(&pArgs->pMMDevice)
-                : E_UNEXPECTED;
+            const bool nextMicrophone = GetCaptureMicFlag();
+            const HRESULT recoveryHr = handler.ResetToDefaultDevice(
+                &pArgs->pMMDevice, nextMicrophone ? eCapture : eRender);
             if (FAILED(recoveryHr)) {
                 pArgs->hr = recoveryHr;
+                recoveryMinimumMs = 1000;
                 continue;
             }
 
             ResetAudioBuf();
             LOG(L"Audio device recovery succeeded; restarting capture");
             reacquireDevice = false;
+            recoveryMinimumMs = 0;
+            if (microphone != nextMicrophone) {
+                microphone = nextMicrophone;
+                preferred = mode = PreferredMode(microphone, keepLegacyFormat);
+                eventRetryMs = initialModeRetryMs;
+                shortPeriodRetryMs = initialModeRetryMs;
+                shortPeriodRetries = 0;
+                shortPeriodStatus[microphone].store(ShortPeriodStatus::Available);
+                shortPeriodAttempts[microphone].store(0);
+            }
         }
 
+        bool started = false;
+        SpeakerShortPeriodDetails periodDetails;
+        const auto attemptBegan = GetTickCount64();
+        DWORD retryAfterMs = 0;
+        if (mode == CaptureMode::Timer && preferred != CaptureMode::Timer)
+            retryAfterMs = eventRetryMs;
+        else if (mode == CaptureMode::Event && preferred == CaptureMode::Minimum &&
+            shortPeriodStatus[microphone].load() == ShortPeriodStatus::Available)
+            retryAfterMs = shortPeriodRetryMs;
         pArgs->hr = LoopbackCapture(
             pArgs->pMMDevice,
+            handler,
             pArgs->hFile,
             pArgs->bInt16,
+            microphone,
+            mode,
+            mode != preferred,
+            retryAfterMs,
+            periodDetails,
+            started,
             pArgs->hStartedEvent,
             pArgs->hStopEvent,
             &pArgs->nFrames,
             &retryDelayMs
         );
+        activeCaptureMode[microphone].store(CaptureMode::Inactive);
+        shortPeriodDeadline[microphone].store(0);
+        hasStarted |= started;
 
-        if (!IsRecoverableAudioClientError(pArgs->hr)) {
-            break; // Exit loop for any other error or normal completion
+        if (pArgs->hr == retryFasterCapture) {
+            if (mode == CaptureMode::Timer) {
+                LOG(L"%s", L"Retrying event-driven audio capture");
+                mode = CaptureMode::Event;
+                eventRetryMs = (std::min)(eventRetryMs * 2, maximumModeRetryMs);
+            } else {
+                LOG(L"Retrying short-period %ls capture", microphone ? L"microphone" : L"speaker");
+                mode = CaptureMode::Minimum;
+                eventRetryMs = initialModeRetryMs;
+                ++shortPeriodRetries;
+                shortPeriodAttempts[microphone].store(shortPeriodRetries);
+                shortPeriodRetryMs = (std::min)(shortPeriodRetryMs * 2, maximumModeRetryMs);
+            }
+            continue;
         }
 
-        if (!g_pAudioDeviceHandler) {
-            ERR(L"Recoverable audio-client error but no device handler is available: hr = 0x%08x", pArgs->hr);
-            break; // Can't recover without device handler
+        if (mode != CaptureMode::Timer && FAILED(pArgs->hr) &&
+            !IsRecoverableAudioClientError(pArgs->hr)) {
+            if (mode == CaptureMode::Minimum) {
+                if (!started && IsShortPeriodUnsupported(pArgs->hr)) {
+                    if (microphone)
+                        shortPeriodStatus[true].store(ShortPeriodStatus::Unavailable);
+                    else
+                        MarkSpeakerShortPeriodUnavailable(periodDetails, pArgs->hr);
+                } else if (shortPeriodRetries >= maxShortPeriodRetries)
+                    shortPeriodStatus[microphone].store(ShortPeriodStatus::RetryLimit);
+            } else if (started && GetTickCount64() - attemptBegan >= initialModeRetryMs) {
+                eventRetryMs = initialModeRetryMs;
+            }
+            LOG(L"Audio capture is switching to the safer mode: hr = 0x%08x", pArgs->hr);
+            mode = mode == CaptureMode::Minimum ? CaptureMode::Event : CaptureMode::Timer;
+            ResetAudioBuf();
+            continue;
+        }
+
+        if (SUCCEEDED(pArgs->hr)) break;
+
+        if (!handler.m_pEnumerator) {
+            ERR(L"Audio device recovery is unavailable: hr = 0x%08x", pArgs->hr);
+            break;
+        }
+
+        if (!IsRecoverableAudioClientError(pArgs->hr)) {
+            // Once the app is running, a denied microphone or failed device
+            // must leave the capture worker able to switch back to speakers.
+            if (!hasStarted || pArgs->hFile) break;
+            recoveryMinimumMs = 1000;
         }
 
         LOG(L"Audio client needs recovery: hr = 0x%08x", pArgs->hr);
@@ -158,29 +515,31 @@ DWORD WINAPI LoopbackCaptureThreadFunction(LPVOID pContext) {
     return 0;
 }
 
-HRESULT LoopbackCapture(
+static HRESULT LoopbackCapture(
     IMMDevice *pMMDevice,
+    AudioDeviceHandler& handler,
     HMMIO hFile,
     bool bInt16,
+    bool microphone,
+    CaptureMode mode,
+    bool isFallback,
+    DWORD retryAfterMs,
+    SpeakerShortPeriodDetails& periodDetails,
+    bool& started,
     HANDLE hStartedEvent,
     HANDLE hStopEvent,
     PUINT32 pnFrames,
     PDWORD pRetryDelayMs
 ) {
     HRESULT hr;
-    if (pRetryDelayMs) {
-        *pRetryDelayMs = 0;
-    }
+    if (WaitForSingleObject(hStopEvent, 0) == WAIT_OBJECT_0) return S_OK;
 
-    // Initialize device handler if not already done
-    if (!g_pAudioDeviceHandler) {
-        g_pAudioDeviceHandler = new AudioDeviceHandler();
-        hr = g_pAudioDeviceHandler->Initialize();
-        if (FAILED(hr)) {
-            ERR(L"Failed to initialize audio device handler: hr = 0x%08x", hr);
-            // Continue without device change detection
-        }
-    }
+    const bool eventDriven = mode != CaptureMode::Timer;
+    HANDLE hWakeUp = eventDriven ? CreateEventW(nullptr, FALSE, FALSE, nullptr) :
+        CreateWaitableTimerW(nullptr, FALSE, nullptr);
+    if (!hWakeUp) return HRESULT_FROM_WIN32(GetLastError());
+    CloseHandleOnExit closeWakeUp(hWakeUp);
+    SilentRenderStream silentRender;
 
     // activate an IAudioClient
     IAudioClient *pAudioClient;
@@ -204,7 +563,7 @@ HRESULT LoopbackCapture(
     }
     if (pRetryDelayMs) {
         // REFERENCE_TIME is expressed in 100-nanosecond units.
-        *pRetryDelayMs = static_cast<DWORD>(hnsDefaultDevicePeriod / 10000);
+        *pRetryDelayMs = (std::max)(1UL, static_cast<DWORD>(hnsDefaultDevicePeriod / 10000));
     }
 
     // get the default device format
@@ -262,38 +621,43 @@ HRESULT LoopbackCapture(
         }
     }
 
-    // create a periodic waitable timer
-    HANDLE hWakeUp = CreateWaitableTimer(NULL, FALSE, NULL);
-    if (NULL == hWakeUp) {
-        DWORD dwErr = GetLastError();
-        ERR(L"CreateWaitableTimer failed: last error = %u", dwErr);
-        return HRESULT_FROM_WIN32(dwErr);
-    }
-    CloseHandleOnExit closeWakeUp(hWakeUp);
-
-    UINT32 nBlockAlign = pwfx->nBlockAlign;
     *pnFrames = 0;
     
-    // call IAudioClient::Initialize
-    // note that AUDCLNT_STREAMFLAGS_LOOPBACK and AUDCLNT_STREAMFLAGS_EVENTCALLBACK
-    // do not work together...
-    // the "data ready" event never gets set
-    // so we're going to do a timer-driven loop
-    DWORD streamFlags;
-    if (GetCaptureMicFlag()) {
-        // For microphone - regular capture
-        streamFlags = 0;
+    DWORD streamFlags = microphone ? 0 : AUDCLNT_STREAMFLAGS_LOOPBACK;
+    if (eventDriven) streamFlags |= AUDCLNT_STREAMFLAGS_EVENTCALLBACK;
+    unsigned periodUs = 0;
+    if (mode == CaptureMode::Minimum) {
+        // Keep the default-period path when the existing integer downsampler
+        // would otherwise discard remainders in very small packets.
+        if (microphone && pwfx->nSamplesPerSec / TARGET_SAMPLE_RATE > 1)
+            return AUDCLNT_E_UNSUPPORTED_FORMAT;
+        IAudioClient3* lowLatency = nullptr;
+        hr = pAudioClient->QueryInterface(__uuidof(IAudioClient3), reinterpret_cast<void**>(&lowLatency));
+        if (FAILED(hr)) {
+            periodDetails.reason = L"WASAPI could not open IAudioClient3";
+            periodDetails.error = hr;
+            return hr;
+        }
+        ReleaseOnExit releaseLowLatency(lowLatency);
+        UINT32 periodFrames = 0;
+        hr = GetShortCapturePeriod(lowLatency, pwfx, microphone, periodFrames, periodDetails);
+        if (FAILED(hr)) return hr;
+        if (microphone) {
+            hr = lowLatency->InitializeSharedAudioStream(streamFlags, periodFrames, pwfx, nullptr);
+        } else {
+            hr = silentRender.Start(pMMDevice, pwfx, periodFrames);
+            if (FAILED(hr)) {
+                LOG(L"Shared speaker period request failed: hr = 0x%08x", hr);
+                return E_FAIL;
+            }
+            hr = pAudioClient->Initialize(AUDCLNT_SHAREMODE_SHARED, streamFlags, 0, 0, pwfx, nullptr);
+        }
+        if (SUCCEEDED(hr))
+            periodUs = static_cast<unsigned>(static_cast<UINT64>(periodFrames) * 1000000 / pwfx->nSamplesPerSec);
     }
     else {
-        // For speaker - loopback capture  
-        streamFlags = AUDCLNT_STREAMFLAGS_LOOPBACK;
+        hr = pAudioClient->Initialize(AUDCLNT_SHAREMODE_SHARED, streamFlags, 0, 0, pwfx, nullptr);
     }
-
-    hr = pAudioClient->Initialize(
-        AUDCLNT_SHAREMODE_SHARED,
-        streamFlags,
-        0, 0, pwfx, 0
-    );
     if (FAILED(hr)) {
         ERR(L"IAudioClient::Initialize failed: hr = 0x%08x", hr);
         return hr;
@@ -310,33 +674,19 @@ HRESULT LoopbackCapture(
         return hr;
     }
     ReleaseOnExit releaseAudioCaptureClient(pAudioCaptureClient);
-    /*
-    // register with MMCSS
     DWORD nTaskIndex = 0;
-    HANDLE hTask = AvSetMmThreadCharacteristics(L"Audio", &nTaskIndex);
-    if (NULL == hTask) {
-        DWORD dwErr = GetLastError();
-        ERR(L"AvSetMmThreadCharacteristics failed: last error = %u", dwErr);
-        return HRESULT_FROM_WIN32(dwErr);
-    }
+    HANDLE hTask = eventDriven ? AvSetMmThreadCharacteristicsW(L"Audio", &nTaskIndex) : nullptr;
     AvRevertMmThreadCharacteristicsOnExit unregisterMmcss(hTask);
-    */
-    // set the waitable timer
-    LARGE_INTEGER liFirstFire;
-    liFirstFire.QuadPart = -hnsDefaultDevicePeriod / 2; // negative means relative time
-    LONG lTimeBetweenFires = (LONG)hnsDefaultDevicePeriod / 2 / (10 * 1000); // convert to milliseconds
-    BOOL bOK = SetWaitableTimer(
-        hWakeUp,
-        &liFirstFire,
-        lTimeBetweenFires,
-        NULL, NULL, FALSE
-    );
-    if (!bOK) {
-        DWORD dwErr = GetLastError();
-        ERR(L"SetWaitableTimer failed: last error = %u", dwErr);
-        return HRESULT_FROM_WIN32(dwErr);
+    if (eventDriven) {
+        hr = pAudioClient->SetEventHandle(hWakeUp);
+        if (FAILED(hr)) return hr;
+    } else {
+        LARGE_INTEGER firstFire{};
+        firstFire.QuadPart = -(std::max)(1LL, hnsDefaultDevicePeriod / 2);
+        const auto periodMs = (std::max)(1L, static_cast<LONG>(hnsDefaultDevicePeriod / 20000));
+        if (!SetWaitableTimer(hWakeUp, &firstFire, periodMs, nullptr, nullptr, FALSE))
+            return HRESULT_FROM_WIN32(GetLastError());
     }
-    CancelWaitableTimerOnExit cancelWakeUp(hWakeUp);
     
     // call IAudioClient::Start
     hr = pAudioClient->Start();
@@ -346,177 +696,182 @@ HRESULT LoopbackCapture(
     }
     AudioClientStopOnExit stopAudioClient(pAudioClient);
 
+    started = true;
+    activeCaptureMode[microphone].store(mode);
+    LOG(L"Audio capture started: microphone=%u, mode=%u, period us=%u, fallback=%u",
+        static_cast<unsigned>(microphone), static_cast<unsigned>(mode), periodUs, static_cast<unsigned>(isFallback));
     SetEvent(hStartedEvent);
+    CaptureLatencyMeter latency(microphone);
     
-    // loopback capture loop
-    HANDLE waitArray[2] = { hStopEvent, hWakeUp };
-    DWORD dwWaitResult;
+    HANDLE waitArray[] = { hStopEvent, hWakeUp, silentRender.WakeEvent() };
+    const DWORD waitCount = waitArray[2] ? 3 : 2;
+    bool firstPacket = true;
+    bool receivedPackets = false;
+    unsigned missedWakeups = 0;
+    unsigned discontinuities = 0;
+    ULONGLONG discontinuityWindow = 0;
+    ULONGLONG nextDeviceCheck = 0;
+    ULONGLONG captureDeadline = GetTickCount64() + 500;
+    ULONGLONG retryAt = retryAfterMs ? GetTickCount64() + retryAfterMs : 0;
+    const bool requireStableEvents = mode == CaptureMode::Event && retryAfterMs;
+    ULONGLONG lastGoodPacket = 0;
+    std::vector<BYTE> silenceForFile;
 
-    bool bDone = false;
-    bool bFirstPacket = true;
-
-    bool bErrorInAudioData = false;
-
-    for (UINT32 nPasses = 0; !bDone; nPasses++) {
-
-        if (g_pAudioDeviceHandler && (nPasses % 100 == 0)) {
-            IMMDevice* pNewDevice = NULL;
-            HRESULT deviceCheckHr;
-
-            if (GetCaptureMicFlag()) {
-                // For microphone - get default input device
-                deviceCheckHr = g_pAudioDeviceHandler->m_pEnumerator->GetDefaultAudioEndpoint(eCapture, eConsole, &pNewDevice);
+    for (;;) {
+        const ULONGLONG now = GetTickCount64();
+        if (requireStableEvents)
+            shortPeriodDeadline[microphone].store(retryAt, std::memory_order_relaxed);
+        if (now >= nextDeviceCheck) {
+            nextDeviceCheck = now + 500;
+            if (microphone != GetCaptureMicFlag()) {
+                hr = AUDCLNT_E_DEVICE_INVALIDATED;
+                break;
             }
-            else {
-                // For speaker - check for device changes
-                deviceCheckHr = g_pAudioDeviceHandler->CheckForDeviceChanges(&pNewDevice);
+
+            IMMDevice* newDevice = nullptr;
+            if (handler.m_pEnumerator) {
+                if (microphone)
+                    handler.m_pEnumerator->GetDefaultAudioEndpoint(eCapture, eConsole, &newDevice);
+                else
+                    handler.CheckForDeviceChanges(&newDevice);
             }
-
-            if (SUCCEEDED(deviceCheckHr)) {
-                // Compare device IDs to see if device changed
-                LPWSTR szCurrentId = NULL;
-                LPWSTR szNewId = NULL;
-                BOOL bDeviceChanged = FALSE;
-
-                if (SUCCEEDED(pMMDevice->GetId(&szCurrentId))) {
-                    if (SUCCEEDED(pNewDevice->GetId(&szNewId))) {
-                        if (wcscmp(szCurrentId, szNewId) != 0) {
-                            LOG(L"Audio device changed: %ls -> %ls", szCurrentId, szNewId);
-                            bDeviceChanged = TRUE;
-                        }
-                        CoTaskMemFree(szNewId);
-                    }
-                    CoTaskMemFree(szCurrentId);
-                }
-
-                if (bDeviceChanged) {
-                    LOG(L"Audio device change detected, stopping capture");
-                    bDone = true;
-                    hr = AUDCLNT_E_DEVICE_INVALIDATED; // Signal device change
-                    if (pNewDevice) {
-                        pNewDevice->Release();
-                    }
-                    continue;
-                }
-                if (pNewDevice) {
-                    pNewDevice->Release();
+            if (newDevice) {
+                ReleaseOnExit releaseDevice(newDevice);
+                LPWSTR currentId = nullptr, newId = nullptr;
+                const HRESULT currentIdResult = pMMDevice->GetId(&currentId);
+                const HRESULT newIdResult = newDevice->GetId(&newId);
+                const bool changed = SUCCEEDED(currentIdResult) && SUCCEEDED(newIdResult) &&
+                    wcscmp(currentId, newId) != 0;
+                CoTaskMemFree(currentId);
+                CoTaskMemFree(newId);
+                if (changed) {
+                    LOG(L"%s", L"Default audio endpoint changed; reopening capture");
+                    hr = AUDCLNT_E_DEVICE_INVALIDATED;
+                    break;
                 }
             }
         }
 
-        // drain data while it is available
-        UINT32 nNextPacketSize;
-        for (
-            hr = pAudioCaptureClient->GetNextPacketSize(&nNextPacketSize);
-            SUCCEEDED(hr) && nNextPacketSize > 0;
-            hr = pAudioCaptureClient->GetNextPacketSize(&nNextPacketSize)
-        ) {
-            // get the captured data
-            BYTE *pData;
-            UINT32 nNumFramesToRead;
-            DWORD dwFlags;
-
-            hr = pAudioCaptureClient->GetBuffer(
-                &pData,
-                &nNumFramesToRead,
-                &dwFlags,
-                NULL,
-                NULL
-                );
-
-            bErrorInAudioData = false;
-
+        for (;;) {
+            UINT32 packetFrames = 0;
+            hr = pAudioCaptureClient->GetNextPacketSize(&packetFrames);
             if (FAILED(hr)) {
-                bErrorInAudioData = true;
-                ERR(L"IAudioCaptureClient::GetBuffer failed on pass %u after %u frames: hr = 0x%08x", nPasses, *pnFrames, hr);
+                ERR(L"IAudioCaptureClient::GetNextPacketSize failed: hr = 0x%08x", hr);
                 return hr;
             }
+            if (!packetFrames) break;
 
-            const bool bSilentBuffer = (dwFlags & AUDCLNT_BUFFERFLAGS_SILENT) != 0;
-            DWORD dwFlagsWithoutSilent = dwFlags & ~AUDCLNT_BUFFERFLAGS_SILENT;
-
-            if (bFirstPacket && AUDCLNT_BUFFERFLAGS_DATA_DISCONTINUITY == dwFlagsWithoutSilent) {
-                //bErrorInAudioData = true;
-                LOG(L"%s", L"Probably spurious glitch reported on first packet");
-            } else if (0 != dwFlagsWithoutSilent) {
-                bErrorInAudioData = true;
-                LOG(L"IAudioCaptureClient::GetBuffer set flags to 0x%08x on pass %u after %u frames", dwFlags, nPasses, *pnFrames);
-                //return E_UNEXPECTED;
+            BYTE* data = nullptr;
+            UINT32 frames = 0;
+            DWORD flags = 0;
+            UINT64 packetTime100ns = 0;
+            hr = pAudioCaptureClient->GetBuffer(&data, &frames, &flags, nullptr, &packetTime100ns);
+            if (FAILED(hr)) {
+                ERR(L"IAudioCaptureClient::GetBuffer failed: hr = 0x%08x", hr);
+                return hr;
             }
+            if (!frames) break; // AUDCLNT_S_BUFFER_EMPTY
+            latency.Observe(packetTime100ns, flags);
 
-            if (0 == nNumFramesToRead) {
-                bErrorInAudioData = true;
-                ERR(L"IAudioCaptureClient::GetBuffer said to read 0 frames on pass %u after %u frames", nPasses, *pnFrames);
-                //return E_UNEXPECTED;
-            }
-
-            if (bErrorInAudioData) {
-                // Glitch in audio detected so we reset audio buffer and avoid writing to the output .wav file
+            receivedPackets = true;
+            const bool discontinuity = !firstPacket && (flags & AUDCLNT_BUFFERFLAGS_DATA_DISCONTINUITY);
+            firstPacket = false;
+            if (discontinuity) {
                 ResetAudioBuf();
-            }
-            else
-            {
-                // Ensure we have valid audio data even when WASAPI marks the buffer as silent
-                std::vector<BYTE> silentBuffer;
-                const BYTE* pDataForVisualizer = pData;
-                if (bSilentBuffer) {
-                    silentBuffer.assign(static_cast<size_t>(nNumFramesToRead) * nBlockAlign, 0);
-                    pDataForVisualizer = silentBuffer.data();
+                if (requireStableEvents) retryAt = now + retryAfterMs;
+                if (eventDriven) {
+                    if (!discontinuities || now - discontinuityWindow >= 2000) {
+                        discontinuityWindow = now;
+                        discontinuities = 0;
+                    }
+                    ++discontinuities;
                 }
+            }
 
-                // Saving audio data for visualizer
-                SetAudioBuf(pDataForVisualizer, nNumFramesToRead, pwfx, bInt16);
-                
-                if (NULL != hFile) {
-                    // Writing the buffer captured to the output .wav file
-                    LONG lBytesToWrite = nNumFramesToRead * nBlockAlign;
-#pragma prefast(suppress: __WARNING_INCORRECT_ANNOTATION, "IAudioCaptureClient::GetBuffer SAL annotation implies a 1-byte buffer")
-                    LONG lBytesWritten = mmioWrite(hFile, reinterpret_cast<PCHAR>(pData), lBytesToWrite);
-                    if (lBytesToWrite != lBytesWritten) {
-                        ERR(L"mmioWrite wrote %u bytes on pass %u after %u frames: expected %u bytes", lBytesWritten, nPasses, *pnFrames, lBytesToWrite);
-                        return E_UNEXPECTED;
+            HRESULT writeResult = S_OK;
+            if (!discontinuity) {
+                if (requireStableEvents && !microphone && (!lastGoodPacket || now - lastGoodPacket >= 500))
+                    retryAt = now + retryAfterMs;
+                lastGoodPacket = now;
+                const bool silent = (flags & AUDCLNT_BUFFERFLAGS_SILENT) != 0;
+                SetAudioBuf(silent ? nullptr : data, frames, pwfx, bInt16);
+                if (hFile) {
+                    const LONG bytes = frames * pwfx->nBlockAlign;
+                    if (silent) silenceForFile.resize(bytes, 0);
+                    if (mmioWrite(hFile, reinterpret_cast<char*>(silent ? silenceForFile.data() : data),
+                        bytes) != bytes) {
+                        writeResult = E_FAIL;
                     }
                 }
-                *pnFrames += nNumFramesToRead;
+                *pnFrames += frames;
             }
 
-            hr = pAudioCaptureClient->ReleaseBuffer(nNumFramesToRead);
+            hr = pAudioCaptureClient->ReleaseBuffer(frames);
             if (FAILED(hr)) {
-                ERR(L"IAudioCaptureClient::ReleaseBuffer failed on pass %u after %u frames: hr = 0x%08x", nPasses, *pnFrames, hr);
+                ERR(L"IAudioCaptureClient::ReleaseBuffer failed: hr = 0x%08x", hr);
                 return hr;
             }
-
-            bFirstPacket = false;
+            if (FAILED(writeResult)) return writeResult;
+            if (discontinuities >= 3) {
+                LOG(L"%s", L"Repeated audio packet discontinuities");
+                return E_FAIL;
+            }
         }
 
-        if (FAILED(hr)) {
-            ERR(L"IAudioCaptureClient::GetNextPacketSize failed on pass %u after %u frames: hr = 0x%08x", nPasses, *pnFrames, hr);
-            return hr;
+        // Idle loopback is allowed to deliver neither packets nor events. For
+        // an active stream, recover if two polls in a row had to replace events.
+        const auto afterDrain = GetTickCount64();
+        if (eventDriven && afterDrain >= captureDeadline) {
+            if (microphone || receivedPackets) {
+                if (requireStableEvents) retryAt = afterDrain + retryAfterMs;
+                if (++missedWakeups >= 2) {
+                    LOG(L"%s", L"Audio capture stopped receiving events");
+                    return HRESULT_FROM_WIN32(ERROR_TIMEOUT);
+                }
+            } else {
+                missedWakeups = 0;
+            }
+            receivedPackets = false;
+            captureDeadline = afterDrain + 500;
+        }
+        if (retryAt && afterDrain >= retryAt &&
+            (!requireStableEvents || (lastGoodPacket && afterDrain - lastGoodPacket < 500))) {
+            if (!requireStableEvents || microphone) return retryFasterCapture;
+            UINT32 periodFrames = 0;
+            SpeakerShortPeriodDetails details;
+            const HRESULT probe = QueryShortCapturePeriod(pAudioClient, pwfx, false, periodFrames, details);
+            if (!IsShortPeriodUnsupported(probe)) return retryFasterCapture;
+            // Keep the running stream open when the endpoint has no shorter period.
+            MarkSpeakerShortPeriodUnavailable(details, probe);
+            retryAt = 0;
         }
 
-        dwWaitResult = WaitForMultipleObjects(
-            ARRAYSIZE(waitArray), waitArray,
-            FALSE, INFINITE
-        );
-
-        if (WAIT_OBJECT_0 == dwWaitResult) {
-            LOG(L"Received stop event after %u passes and %u frames", nPasses, *pnFrames);
-            bDone = true;
-            continue; // exits loop
+        const DWORD waitResult = WaitForMultipleObjects(waitCount, waitArray, FALSE,
+            eventDriven ? static_cast<DWORD>(captureDeadline - afterDrain) : INFINITE);
+        if (waitResult == WAIT_OBJECT_0) {
+            hr = S_OK;
+            break;
         }
-
-        if (WAIT_OBJECT_0 + 1 != dwWaitResult) {
-            ERR(L"Unexpected WaitForMultipleObjects return value %u on pass %u after %u frames", dwWaitResult, nPasses, *pnFrames);
-            return E_UNEXPECTED;
+        if (waitResult == WAIT_OBJECT_0 + 1) {
+            captureDeadline = GetTickCount64() + 500;
+            missedWakeups = 0;
+            receivedPackets = false;
+        } else if (waitResult != WAIT_TIMEOUT && waitResult != WAIT_OBJECT_0 + 2) {
+            return waitResult == WAIT_FAILED ? HRESULT_FROM_WIN32(GetLastError()) : E_UNEXPECTED;
         }
-    } // capture loop
+        if (waitCount == 3 && (waitResult == WAIT_OBJECT_0 + 2 ||
+            WaitForSingleObject(waitArray[2], 0) == WAIT_OBJECT_0)) {
+            hr = silentRender.Fill();
+            if (FAILED(hr)) {
+                LOG(L"Shared speaker stream failed: hr = 0x%08x", hr);
+                return E_FAIL;
+            }
+        }
+    }
 
     if (NULL != hFile) {
-        hr = FinishWaveFile(hFile, &ckData, &ckRIFF);
-        if (FAILED(hr)) {
-            // FinishWaveFile does it's own logging
-            return hr;
-        }
+        const HRESULT finishResult = FinishWaveFile(hFile, &ckData, &ckRIFF);
+        if (FAILED(finishResult)) return finishResult;
     }
 
     return hr;

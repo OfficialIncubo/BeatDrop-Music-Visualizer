@@ -1,5 +1,9 @@
 // loopback-capture.h
 
+#pragma once
+
+struct IMMDevice;
+
 // call CreateThread on this function
 // feed it the address of a LoopbackCaptureThreadFunctionArguments
 // it will capture via loopback from the IMMDevice
@@ -18,3 +22,25 @@ struct LoopbackCaptureThreadFunctionArguments {
 };
 
 DWORD WINAPI LoopbackCaptureThreadFunction(LPVOID pContext);
+
+bool ReadAudioCaptureLatency(bool microphone, double& milliseconds);
+
+const wchar_t* ReadAudioCaptureMode(bool microphone);
+struct ShortPeriodRetryInfo {
+    unsigned attempts;
+    unsigned limit;
+    ULONGLONG nextRetryTick;
+    const wchar_t* status;
+};
+
+ShortPeriodRetryInfo ReadShortPeriodRetryInfo(bool microphone);
+
+struct SpeakerShortPeriodDetails {
+    const wchar_t* reason = nullptr;
+    HRESULT error = S_OK;
+    UINT32 minimumFrames = 0;
+    UINT32 defaultFrames = 0;
+    DWORD sampleRate = 0;
+};
+
+bool ReadUnavailableSpeakerShortPeriod(SpeakerShortPeriodDetails& details);

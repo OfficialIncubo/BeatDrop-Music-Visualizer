@@ -34,6 +34,7 @@ OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 // SPOUT
 #include "..\spoutDX9\SpoutDX9.h" // SpoutDX9 support class
 #include <io.h> // for file existence check
+#include <atomic>
 // =========================================================
 
 #include "pluginshell.h"
@@ -548,7 +549,7 @@ public:
         int         m_nTrebEnd = 20000;
         float       m_nFFTShaderScaling = .175;
         float       m_nFFTShaderNoiseFloor = .03;
-        bool        m_bCaptureMic = false; // false = default output (speaker), true = default input (microphone)
+        std::atomic<bool> m_bCaptureMic{false}; // false = default output, true = default input
         bool        m_IsAMD = false;
 
     	// Applies a hardcut mode selected outside the keyboard handler (for example,

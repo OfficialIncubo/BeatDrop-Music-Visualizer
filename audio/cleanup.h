@@ -18,7 +18,7 @@ class AvRevertMmThreadCharacteristicsOnExit {
 public:
     AvRevertMmThreadCharacteristicsOnExit(HANDLE hTask) : m_hTask(hTask) {}
     ~AvRevertMmThreadCharacteristicsOnExit() {
-        if (!AvRevertMmThreadCharacteristics(m_hTask)) {
+        if (m_hTask && !AvRevertMmThreadCharacteristics(m_hTask)) {
             ERR(L"AvRevertMmThreadCharacteristics failed: last error is %d", GetLastError());
         }
     }

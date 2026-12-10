@@ -45,7 +45,7 @@ HRESULT AudioDeviceHandler::Initialize() {
 }
 
 HRESULT AudioDeviceHandler::CheckForDeviceChanges(IMMDevice** ppNewDevice) {
-    if (!m_pEnumerator || !ppNewDevice) {
+    if (!m_pEnumerator || !m_pCurrentDevice || !ppNewDevice) {
         return E_INVALIDARG;
     }
 
@@ -128,14 +128,13 @@ HRESULT AudioDeviceHandler::CheckForDeviceChanges(IMMDevice** ppNewDevice) {
     return S_OK;
 }
 
-HRESULT AudioDeviceHandler::ResetToDefaultDevice(IMMDevice** ppNewDevice) {
+HRESULT AudioDeviceHandler::ResetToDefaultDevice(IMMDevice** ppNewDevice, EDataFlow flow) {
     if (!m_pEnumerator || !ppNewDevice) {
         return E_INVALIDARG;
     }
 
     *ppNewDevice = NULL;
     IMMDevice* pNewDevice = NULL;
-    const EDataFlow flow = GetCaptureMicFlag() ? eCapture : eRender;
     HRESULT hr = m_pEnumerator->GetDefaultAudioEndpoint(flow, eConsole, &pNewDevice);
     if (FAILED(hr)) {
         ERR(L"Failed to get replacement default audio endpoint: hr = 0x%08x", hr);
