@@ -527,7 +527,7 @@ public:
         bool RenderPresetScene(IDirect3DDevice9* device, int redraw, float delta, bool deferHighlights, bool& highlightsExpanded);
         void ScalePresetWaveform();
         void UpdateCustomTransition();
-        void RenderCustomTransition(IDirect3DDevice9* device);
+        void RenderCustomTransition(IDirect3DDevice9* device, bool incomingDirect);
         void ResetCustomTransitionDevice();
         D3DXVECTOR4 NextTransitionRandom();
         void RebaseCustomTransitionClock(float offset)

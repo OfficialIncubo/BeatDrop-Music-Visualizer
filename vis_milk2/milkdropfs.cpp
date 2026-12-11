@@ -1004,25 +1004,40 @@ void CPlugin::RunPerFrameEquations(int code)
 
 namespace
 {
-HRESULT CopyTransitionTarget(IDirect3DDevice9* device, IDirect3DSurface9* source,
-                             const D3DSURFACE_DESC& desc, IDirect3DTexture9*& destination)
+HRESULT GetTransitionTarget(IDirect3DDevice9* device, const D3DSURFACE_DESC& desc,
+                            IDirect3DTexture9*& texture, IDirect3DSurface9** surface)
 {
     D3DSURFACE_DESC existing = {};
-    if (destination && (FAILED(destination->GetLevelDesc(0, &existing)) ||
+    if (texture && (FAILED(texture->GetLevelDesc(0, &existing)) ||
         existing.Width != desc.Width || existing.Height != desc.Height || existing.Format != desc.Format))
     {
-        SafeRelease(destination);
+        SafeRelease(texture);
     }
-    if (!destination)
+    if (!texture)
     {
         const HRESULT result = device->CreateTexture(desc.Width, desc.Height, 1, D3DUSAGE_RENDERTARGET,
-            desc.Format, D3DPOOL_DEFAULT, &destination, nullptr);
+            desc.Format, D3DPOOL_DEFAULT, &texture, nullptr);
         if (FAILED(result))
             return result;
     }
+    return texture->GetSurfaceLevel(0, surface);
+}
 
+bool BindDirectTransitionTarget(IDirect3DDevice9* device, IDirect3DSurface9* display,
+                                IDirect3DTexture9*& texture)
+{
+    D3DSURFACE_DESC desc{};
     BeatDropText::ComPtr<IDirect3DSurface9> surface;
-    const HRESULT result = destination->GetSurfaceLevel(0, &surface.p);
+    return SUCCEEDED(display->GetDesc(&desc)) && desc.MultiSampleType == D3DMULTISAMPLE_NONE &&
+        SUCCEEDED(GetTransitionTarget(device, desc, texture, &surface.p)) &&
+        SUCCEEDED(device->SetRenderTarget(0, surface.p));
+}
+
+HRESULT CopyTransitionTarget(IDirect3DDevice9* device, IDirect3DSurface9* source,
+                             const D3DSURFACE_DESC& desc, IDirect3DTexture9*& destination)
+{
+    BeatDropText::ComPtr<IDirect3DSurface9> surface;
+    const HRESULT result = GetTransitionTarget(device, desc, destination, &surface.p);
     return FAILED(result) ? result : device->StretchRect(source, nullptr, surface.p, nullptr, D3DTEXF_NONE);
 }
 }
@@ -1113,6 +1128,11 @@ bool CPlugin::RenderOutgoingPreset(IDirect3DDevice9* device, int redraw, float d
         return false;
 
     auto* outgoing = m_pOldState;
+    // Composite directly into the texture when it can match the display
+    // target. HDR legacy composites and MSAA still use the copy path.
+    const bool direct = (!m_hdr.Active() || outgoing->m_nCompPSVersion > 0) &&
+        BindDirectTransitionTarget(device, target.p, m_transitionOld.p);
+
     const bool wasBlending = outgoing->m_bBlending;
     outgoing->m_bBlending = false;
     MYVERTEX* warpMesh = m_transitionWarpMesh.data();
@@ -1157,6 +1177,12 @@ bool CPlugin::RenderOutgoingPreset(IDirect3DDevice9* device, int redraw, float d
     swapPreset();
     outgoing->m_bBlending = wasBlending;
 
+    if (direct)
+    {
+        const HRESULT restored = device->SetRenderTarget(0, target.p);
+        return rendered && SUCCEEDED(restored);
+    }
+
     BeatDropText::ComPtr<IDirect3DSurface9> composed;
     D3DSURFACE_DESC desc = {};
     const bool captured = rendered && SUCCEEDED(device->GetRenderTarget(0, &composed.p)) &&
@@ -1189,20 +1215,27 @@ void CPlugin::UpdateCustomTransition()
         EndCustomTransition();
 }
 
-void CPlugin::RenderCustomTransition(IDirect3DDevice9* device)
+void CPlugin::RenderCustomTransition(IDirect3DDevice9* device, bool incomingDirect)
 {
+    BeatDropText::ComPtr<IDirect3DSurface9> current;
     const auto fail = [&]() {
-        ReportCustomTransitionError(m_activeTransition->filename, "Could not draw the custom transition on this render target. Showing the current preset.");
+        // With direct rendering the display hasn't received the incoming
+        // frame yet. Present it unblended if the transition pass fails.
+        bool showingCurrent = !incomingDirect;
+        if (incomingDirect && current.p) {
+            BeatDropText::ComPtr<IDirect3DSurface9> incoming;
+            showingCurrent = SUCCEEDED(m_transitionNew.p->GetSurfaceLevel(0, &incoming.p)) &&
+                SUCCEEDED(device->StretchRect(incoming.p, nullptr, current.p, nullptr, D3DTEXF_NONE));
+        }
+        ReportCustomTransitionError(m_activeTransition->filename, showingCurrent ?
+            "Could not draw the custom transition on this render target. Showing the current preset." :
+            "Could not draw the custom transition or restore the current preset frame.");
         EndCustomTransition();
     };
 
-    BeatDropText::ComPtr<IDirect3DSurface9> current;
     D3DSURFACE_DESC desc = {};
-    // HDR can switch the display target between UNORM and FP16 during a blend.
-    // The incoming copy follows that target, while the shader can still sample
-    // the outgoing texture in its original format.
     if (FAILED(device->GetRenderTarget(0, &current.p)) || FAILED(current.p->GetDesc(&desc)) ||
-        FAILED(CopyTransitionTarget(device, current.p, desc, m_transitionNew.p)))
+        (!incomingDirect && FAILED(CopyTransitionTarget(device, current.p, desc, m_transitionNew.p))))
     {
         fail();
         return;
@@ -1806,14 +1839,24 @@ bool CPlugin::RenderFrame(int bRedraw)
 
     if (!bRedraw)
         ScalePresetWaveform();
+    // The HDR legacy compositor owns the display target. Only redirect
+    // HDR scenes that can finish with the shader compositor alone.
+    BeatDropText::ComPtr<IDirect3DSurface9> transitionDisplay;
+    const bool incomingDirect = m_activeTransition &&
+        (!m_hdr.Active() || (!m_pState->m_bBlending && m_pState->m_nCompPSVersion > 0)) &&
+        SUCCEEDED(lpDevice->GetRenderTarget(0, &transitionDisplay.p)) &&
+        BindDirectTransitionTarget(lpDevice, transitionDisplay.p, m_transitionNew.p);
     bool highlightsExpanded = false;
-    if (!RenderPresetScene(lpDevice, bRedraw, fDeltaT, deferHighlights, highlightsExpanded))
+    const bool rendered = RenderPresetScene(lpDevice, bRedraw, fDeltaT, deferHighlights, highlightsExpanded);
+    if (incomingDirect && FAILED(lpDevice->SetRenderTarget(0, transitionDisplay.p)))
+        return false;
+    if (!rendered)
         return false;
 
     // Visible overlays cover the whole blend. Fresh feedback is shared
     // with the outgoing preset only while the custom blend is active.
     if (m_activeTransition)
-        RenderCustomTransition(lpDevice);
+        RenderCustomTransition(lpDevice, incomingDirect);
 
     if (webcamTop)
         m_webcam.Draw(lpDevice, GetWidth(), GetHeight(), false, m_fWebcamTopOpacity);
