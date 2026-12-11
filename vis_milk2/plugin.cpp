@@ -6060,53 +6060,6 @@ void CPlugin::MyRenderUI(
         }
         if (m_bShowDebugInfo) //If show debug info is enabled, it entirely shows it, else it's hidden.
         {
-            if (m_bShowDebugInfo == 1) {
-                const bool microphone = GetCaptureMicFlag();
-                const auto retry = ReadShortPeriodRetryInfo(microphone);
-                const auto now = GetTickCount64();
-                ShortPeriodDetails period;
-                if (ReadUnavailableShortPeriod(microphone, period)) {
-                    if (period.sampleRate && period.minimumFrames && period.defaultFrames) {
-                        swprintf_s(buf, L"Driver periods: min %.2f ms | default %.2f ms",
-                            period.minimumFrames * 1000.0 / period.sampleRate,
-                            period.defaultFrames * 1000.0 / period.sampleRate);
-                    } else if (period.minimumFrames || period.defaultFrames) {
-                        swprintf_s(buf, L"Driver periods: min %u frames | default %u frames",
-                            period.minimumFrames, period.defaultFrames);
-                    } else {
-                        swprintf_s(buf, L"Driver periods: unavailable");
-                    }
-                    MyTextOut_Shadow(buf, MTO_LOWER_RIGHT);
-                    if (FAILED(period.error))
-                        swprintf_s(buf, L"%ls (0x%08lX)", period.reason, static_cast<unsigned long>(period.error));
-                    else
-                        swprintf_s(buf, L"%ls", period.reason);
-                    MyTextOut_Shadow(buf, MTO_LOWER_RIGHT);
-                }
-                if (retry.status) {
-                    swprintf_s(buf, L"Short period: %u/%u retries | %ls", retry.attempts, retry.limit, retry.status);
-                } else if (retry.nextRetryTick > now) {
-                    const auto seconds = static_cast<unsigned>((retry.nextRetryTick - now + 999) / 1000);
-                    swprintf_s(buf, L"Short period: %u/%u retries | next in %u s", retry.attempts, retry.limit, seconds);
-                } else {
-                    swprintf_s(buf, L"Short period: %u/%u retries | %ls", retry.attempts, retry.limit,
-                        retry.nextRetryTick ? L"waiting for stable audio" : L"no retry scheduled");
-                }
-                // The lower-right stack is drawn from bottom to top.
-                MyTextOut_Shadow(buf, MTO_LOWER_RIGHT);
-
-                const auto* source = microphone ? L"Microphone" : L"Speaker";
-                double latencyMs = 0.0;
-                if (ReadAudioCaptureLatency(microphone, latencyMs))
-                    swprintf_s(buf, L"%ls latency: %.2f ms", source, latencyMs);
-                else
-                    swprintf_s(buf, L"%ls latency: no live reading", source);
-                if (const auto* mode = ReadAudioCaptureMode(microphone)) {
-                    const size_t length = wcslen(buf);
-                    swprintf_s(buf + length, ARRAYSIZE(buf) - length, L" | %ls", mode);
-                }
-                MyTextOut_Shadow(buf, MTO_LOWER_RIGHT);
-            }
             swprintf(buf, L"%s %d", L"Time (s):", (int)(GetTime()));
             MyTextOut_Shadow(buf, MTO_LOWER_RIGHT);
         }
@@ -6160,6 +6113,55 @@ void CPlugin::MyRenderUI(
         char* bufA = displayNarrow.data();
 
         SelectFont(SIMPLE_FONT);
+
+        if (m_bShowDebugInfo) {
+            wchar_t captureText[512]{};
+            const bool microphone = GetCaptureMicFlag();
+            const auto retry = ReadShortPeriodRetryInfo(microphone);
+            const auto now = GetTickCount64();
+            const auto* source = microphone ? L"Microphone" : L"Speaker";
+            double latencyMs = 0.0;
+            if (ReadAudioCaptureLatency(microphone, latencyMs))
+                swprintf_s(captureText, L"%ls latency: %.2f ms", source, latencyMs);
+            else
+                swprintf_s(captureText, L"%ls latency: no live reading", source);
+            if (const auto* mode = ReadAudioCaptureMode(microphone)) {
+                const size_t length = wcslen(captureText);
+                swprintf_s(captureText + length, ARRAYSIZE(captureText) - length, L" | %ls", mode);
+            }
+            MyTextOut_Shadow(captureText, MTO_UPPER_LEFT);
+
+            if (retry.status) {
+                swprintf_s(captureText, L"Short period: %u/%u retries | %ls", retry.attempts, retry.limit, retry.status);
+            } else if (retry.nextRetryTick > now) {
+                const auto seconds = static_cast<unsigned>((retry.nextRetryTick - now + 999) / 1000);
+                swprintf_s(captureText, L"Short period: %u/%u retries | next in %u s", retry.attempts, retry.limit, seconds);
+            } else {
+                swprintf_s(captureText, L"Short period: %u/%u retries | %ls", retry.attempts, retry.limit,
+                    retry.nextRetryTick ? L"waiting for stable audio" : L"no retry scheduled");
+            }
+            MyTextOut_Shadow(captureText, MTO_UPPER_LEFT);
+
+            ShortPeriodDetails period;
+            if (ReadUnavailableShortPeriod(microphone, period)) {
+                if (FAILED(period.error))
+                    swprintf_s(captureText, L"%ls (0x%08lX)", period.reason, static_cast<unsigned long>(period.error));
+                else
+                    swprintf_s(captureText, L"%ls", period.reason);
+                MyTextOut_Shadow(captureText, MTO_UPPER_LEFT);
+                if (period.sampleRate && period.minimumFrames && period.defaultFrames) {
+                    swprintf_s(captureText, L"Driver periods: min %.2f ms | default %.2f ms",
+                        period.minimumFrames * 1000.0 / period.sampleRate,
+                        period.defaultFrames * 1000.0 / period.sampleRate);
+                } else if (period.minimumFrames || period.defaultFrames) {
+                    swprintf_s(captureText, L"Driver periods: min %u frames | default %u frames",
+                        period.minimumFrames, period.defaultFrames);
+                } else {
+                    swprintf_s(captureText, L"Driver periods: unavailable");
+                }
+                MyTextOut_Shadow(captureText, MTO_UPPER_LEFT);
+            }
+        }
 
 		// stuff for loading presets, menus, etc:
 

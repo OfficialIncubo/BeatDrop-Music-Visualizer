@@ -463,6 +463,33 @@ xcopy $(SolutionDir)resources\Milkdrop2\* $(SolutionDir)..\musikcube\bin\debug\p
     <Library Include="..\lib\projectM_eval.lib" />
     <Library Include="..\lib\projectM_ns-eel2.lib" />
   </ItemGroup>
+  <PropertyGroup Condition="'$(BeatDropEmbedCrashLines)' == 'true'">
+    <BeatDropCrashSymbolDir Condition="'$(BeatDropCrashSymbolDir)' == ''">$(LOCALAPPDATA)\BeatDrop\PrivateSymbols\$(Platform)\$(Configuration)</BeatDropCrashSymbolDir>
+    <LinkIncremental>false</LinkIncremental>
+    <_BeatDropCrashSourceRoot>$([System.IO.Path]::GetFullPath('$(MSBuildProjectDirectory)\..'))</_BeatDropCrashSourceRoot>
+    <_BeatDropCrashToolArch Condition="'$(Platform)' == 'Win32'">x86</_BeatDropCrashToolArch>
+    <_BeatDropCrashToolArch Condition="'$(Platform)' == 'x64'">x64</_BeatDropCrashToolArch>
+  </PropertyGroup>
+  <ItemDefinitionGroup Condition="'$(BeatDropEmbedCrashLines)' == 'true'">
+    <Link>
+      <GenerateDebugInformation>DebugFull</GenerateDebugInformation>
+      <ProgramDatabaseFile>$(BeatDropCrashSymbolDir)\$(TargetName).pdb</ProgramDatabaseFile>
+      <AdditionalOptions>/PDBALTPATH:$(TargetName).pdb %(AdditionalOptions)</AdditionalOptions>
+    </Link>
+  </ItemDefinitionGroup>
+  <Target Name="PrepareBeatDropCrashSymbols" BeforeTargets="Link"
+          Condition="'$(BeatDropEmbedCrashLines)' == 'true'">
+    <MakeDir Directories="$(BeatDropCrashSymbolDir)" />
+  </Target>
+  <Target Name="EmbedBeatDropCrashLines" AfterTargets="Link" BeforeTargets="PostBuildEvent"
+          Condition="'$(BeatDropEmbedCrashLines)' == 'true'"
+          Inputs="$(TargetPath);$(BeatDropCrashSymbolDir)\$(TargetName).pdb;$(MSBuildProjectDirectory)\Milkdrop2PcmVisualizer.cpp;$(MSBuildProjectFullPath)"
+          Outputs="$(BeatDropCrashSymbolDir)\$(TargetName).embedded.stamp">
+    <Exec Command="set &quot;INCLUDE=$(IncludePath)&quot;&#xD;&#xA;set &quot;LIB=$(LibraryPath)&quot;&#xD;&#xA;&quot;$(VCToolsInstallDir)bin\Hostx64\$(_BeatDropCrashToolArch)\cl.exe&quot; /nologo /std:c++17 /EHsc /O2 /DBEATDROP_BUILD_CRASH_LINE_MAP &quot;$(MSBuildProjectDirectory)\Milkdrop2PcmVisualizer.cpp&quot; &quot;/Fe:$(BeatDropCrashSymbolDir)\embed-crash-lines.exe&quot; &quot;/Fo:$(BeatDropCrashSymbolDir)\embed-crash-lines.obj&quot;" />
+    <Exec Command="&quot;$(BeatDropCrashSymbolDir)\embed-crash-lines.exe&quot; &quot;$(TargetPath)&quot; &quot;$(BeatDropCrashSymbolDir)&quot; &quot;$(_BeatDropCrashSourceRoot)&quot; &quot;$(BeatDropCrashSymbolDir)\$(TargetName).embedded.exe&quot;" />
+    <Copy SourceFiles="$(BeatDropCrashSymbolDir)\$(TargetName).embedded.exe" DestinationFiles="$(TargetPath)" />
+    <Touch Files="$(BeatDropCrashSymbolDir)\$(TargetName).embedded.stamp" AlwaysCreate="true" />
+  </Target>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">
   </ImportGroup>
