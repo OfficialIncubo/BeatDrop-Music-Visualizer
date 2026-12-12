@@ -38,6 +38,7 @@ Highlights:
 - 32-bit and 64-bit architecture support
 - 100% portable: no DirectX runtime installation needed. Required DirectX and FFmpeg DLLs stay in `BeatDrop Resources\dlls`, not beside the executable.
 - [Spout](https://spout.zeal.co) integration
+- [Discord RPC](https://docs.discord.com/developers/topics/rpc) support
 - Webcam support
 - HDR support
 - [projectM-eval](https://github.com/projectM-visualizer/projectm-eval) library integration
@@ -193,6 +194,14 @@ A separate easy-to-use custom transition editor program will come later, but pro
 Now it can get the song information from any media players using SMTC, sending it to visualizer. You can also show/hide this on the bottom-left corner by pressing F8.
 
 ![BeatDropRealTimeSongInfoDemo](https://github.com/user-attachments/assets/6cc5cb3d-f82e-4526-b686-94670e3483b8)
+
+## Discord Rich Presence
+
+![BeatDrop Rich Presence card in Discord](.github/assets/discord-rich-presence.png)
+
+Press **Ctrl+Q** to share BeatDrop activity through the running [Discord](https://discord.com) desktop app on Windows 10 or later. Pressing it again could disable it. Enable activity sharing in [Discord](https://discord.com) to let others see the card.
+
+The card shows the current preset, its lock and rating, the number of presets loaded this session, the build version, and elapsed time since sharing began. The standard Windows build also shows the current artist and song from SMTC when available. The artwork, preset line, and **BeatDrop Website** button open the official site.
 
 ## SYNCHRONIZED LYRICS
 

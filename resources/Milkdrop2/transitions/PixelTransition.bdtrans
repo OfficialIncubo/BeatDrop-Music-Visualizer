@@ -1,24 +1,20 @@
 name: Pixelate Transition
-author: aiecick, ported by Incubo_
-description: Pixelates both presets toward the midpoint, then reveals the incoming preset at full resolution.
-license: CC-BY-NC-SA-4.0
+author: Incubo_
+description: Grows a centered mosaic to one tile, crossfades at the midpoint, then restores full detail on the incoming preset.
 code:
 shader_body
 {
-    const float maximumBlockExponent = 12.0;
-    const float2 blockOffset = float2(0.5, 0.5);
-    const float2 pixelateCenter = float2(0.5, 0.5);
+    float progress = saturate(progressLinear);
+    float amount = 1.0 - abs(2.0 * progress - 1.0);
+    float edge = max(texsize.x, texsize.y);
 
-    float progress = progressLinear;
-    float pixelation = 1.0 - abs(2.0 * progress - 1.0);
-    float blockSize = floor(exp2(maximumBlockExponent * pixelation));
+    // Keep the frame on one center sample long enough for the color fade.
+    float pxSize = floor(exp2(log2(edge * 3.0) * amount));
+    float2 tileUV = pxSize / texsize.xy;
+    float2 sampleUV = saturate(0.5 + floor((uv - 0.5) / tileUV + 0.5) * tileUV);
+    if (pxSize == 1.0) sampleUV = uv;
+    if (pxSize >= edge) sampleUV = float2(0.5, 0.5);
 
-    float2 centerPixels = pixelateCenter * texsize.xy;
-    float2 block = floor((fragCoord - centerPixels) / blockSize) + blockOffset;
-    float2 pixelatedUV = (block * blockSize + centerPixels) * texsize.zw;
-    float2 sampleUV = blockSize > 1.0 ? pixelatedUV : uv;
-
-    // Crossfade while the blocks are largest.
-    float fade = saturate((progress - 0.45) * 16.0);
-    ret = lerp(tex2D(mainOld, sampleUV).rgb, tex2D(mainNew, sampleUV).rgb, fade);
+    float fade = smoothstep(0.45, 0.55, progress);
+    ret = lerp(tex2d(mainOld, sampleUV).rgb, tex2d(mainNew, sampleUV).rgb, fade);
 }

@@ -2047,6 +2047,7 @@ void CancelThread(int max_wait_time_ms)
 
 void CPlugin::CleanUpMyNonDx9Stuff()
 {
+    m_discordPresence.Shutdown();
     m_webcam.Stop();
     // This gets called only once, when your plugin exits.
     // Be sure to clean up any objects here that were
@@ -4823,7 +4824,7 @@ bool CPlugin::FinishPreparingCustomTransition()
                 catch (const std::system_error&)
                 {
                     entry.failed = true;
-                    ReportCustomTransitionError(entry.filename, "Could not start the shader compiler.");
+                    ReportCustomTransitionError(entry.filename, "Could not initiate the shader compiler.");
                 }
             }
 
@@ -5819,6 +5820,14 @@ void CPlugin::MyRenderFn(int redraw)
         if (m_nLoadingPreset > 0)
         {
             LoadPresetTick();
+        }
+        if (m_discordPresence.Enabled() && m_pState)
+        {
+            const auto rating = m_pState->m_fRating;
+            m_discordPresence.Update(m_pState->m_szDesc, m_bPresetLockedByUser,
+                songtitlegetter.currentArtist, songtitlegetter.currentTitle,
+                m_nPresetsLoadedTotal > 0 && rating >= 0.0f && rating <= 5.0f ? static_cast<int>(rating) : -1,
+                m_nPresetsLoadedTotal);
         }
     }
 
@@ -7543,6 +7552,13 @@ LRESULT CPlugin::MyWindowProc(HWND hWnd, unsigned uMsg, WPARAM wParam, LPARAM lP
          break;
 
     case WM_KEYDOWN:    // virtual-key codes
+        if (wParam == 'Q' && bCtrlHeldDown && !bShiftHeldDown && !(GetKeyState(VK_MENU) & 0x8000))
+        {
+            if (m_UI_mode == UI_REGULAR && !m_waitstring.bActive && !(lParam & (static_cast<LPARAM>(1) << 30)))
+                ToggleDiscordPresence();
+            return 0;
+        }
+
         if (wParam == 'G' && m_UI_mode == UI_REGULAR && !m_waitstring.bActive &&
             bCtrlHeldDown && !bShiftHeldDown && !(GetKeyState(VK_MENU) & 0x8000))
         {
@@ -13065,13 +13081,31 @@ void CPlugin::GenCompPShaderText(char *szShaderText, float brightness, float ve_
 }
 
 
+void CPlugin::ToggleDiscordPresence(bool showNotification)
+{
+    const bool enabled = !m_discordPresence.Enabled();
+    const bool changed = m_discordPresence.SetEnabled(enabled);
+    if (!showNotification) return;
+    if (changed)
+    {
+        std::wstring status = enabled ? L"Discord Rich Presence enabled." : L"Discord Rich Presence disabled.";
+        AddNotif(status.data());
+    }
+    else
+    {
+        wchar_t error[] = L"Could not enable Discord Rich Presence.";
+        AddErrorNotif(error);
+    }
+}
+
 void CPlugin::GetSongTitle(wchar_t *szSongTitle, int nSize)
 {
     szSongTitle[0] = 0;
 
     #if SUPPORT_SMTC
-    if (m_bEnableSongTitlePoll || m_bEnableSongTitlePollExplicit ||
-        m_nSongTimeDisplayMode != 0 || m_bEnableLyrics)
+    const bool usesSongMetadata = m_bEnableSongTitlePoll || m_bEnableSongTitlePollExplicit ||
+        m_nSongTimeDisplayMode != 0 || m_bEnableLyrics;
+    if (usesSongMetadata || m_discordPresence.Enabled())
     {
         // Static variables maintain state between calls
         static std::wstring cachedTitle;
@@ -13134,7 +13168,7 @@ void CPlugin::GetSongTitle(wchar_t *szSongTitle, int nSize)
         }
 
         // Copy to output buffer if we have content
-        if (!cachedTitle.empty() && nSize > 0)
+        if (usesSongMetadata && !cachedTitle.empty() && nSize > 0)
         {
             lstrcpynW(szSongTitle, cachedTitle.c_str(), nSize - 1);
             szSongTitle[nSize - 1] = L'\0';

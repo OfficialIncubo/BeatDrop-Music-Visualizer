@@ -317,6 +317,7 @@ enum TrayMenuCommand
     TRAY_MENU_WEBCAM_SELECT = 2830,
     TRAY_MENU_HDR = 2840,
     TRAY_MENU_HDR_CALIBRATION = 2841,
+    TRAY_MENU_DISCORD_PRESENCE = 2842,
     TRAY_MENU_WEBCAM_DEVICE_BASE = 10000
 };
 
@@ -346,6 +347,7 @@ struct ContextMenuRequest
     bool visualWindowMenu;
     BeatDropWebcam::Mode webcamMode;
     bool hdrActive;
+    bool discordPresenceEnabled;
     std::wstring selectedCamera;
     unsigned long long cameraSelection;
     CPlugin::TransitionMode transitionMode;
@@ -670,6 +672,8 @@ static void ShowTrayContextMenu(const ContextMenuRequest& request)
     AppendMenuW(menu, MF_STRING, TRAY_MENU_HDR_CALIBRATION, L"HDR calibration...");
 	AppendMenuW(menu, MF_STRING | (g_plugin.bSpoutOut ? MF_CHECKED : MF_UNCHECKED),
 		TRAY_MENU_SPOUT, L"Spout output");
+    AppendMenuW(menu, MF_STRING | (request.discordPresenceEnabled ? MF_CHECKED : MF_UNCHECKED),
+        TRAY_MENU_DISCORD_PRESENCE, L"Discord Rich Presence");
 
 	for (int value = 0; value <= 25; ++value)
 	{
@@ -833,7 +837,8 @@ static void BeginContextMenu(HWND hwnd, bool visualWindowMenu)
 		return;
 
 	ContextMenuRequest* request = new ContextMenuRequest{ hwnd, visualWindowMenu,
-        g_plugin.m_webcam.GetMode(), g_plugin.m_hdr.Active(), g_plugin.m_webcam.SelectedDevice(),
+        g_plugin.m_webcam.GetMode(), g_plugin.m_hdr.Active(), g_plugin.DiscordPresenceEnabled(),
+        g_plugin.m_webcam.SelectedDevice(),
         g_plugin.m_webcam.CameraSelection(), g_plugin.m_transitionMode, g_plugin.m_nTransitionBlendPattern, {} };
 
     // Refresh on the renderer thread and pass only display data to the menu thread.
@@ -932,6 +937,8 @@ static void ExecuteTrayMenuCommand(HWND hwnd, UINT command, LPARAM value)
 		g_plugin.OpenLyricsEditor(rendererWindow);
 	else if (command == TRAY_MENU_SPOUT)
 		ToggleTraySpout();
+	else if (command == TRAY_MENU_DISCORD_PRESENCE)
+		g_plugin.ToggleDiscordPresence(false);
 	else if (command >= TRAY_MENU_AUDIO_SENSITIVITY_BASE && command < TRAY_MENU_AUDIO_SENSITIVITY_BASE + 26)
 	{
 		g_plugin.m_nAudioSensitivity = static_cast<float>(command - TRAY_MENU_AUDIO_SENSITIVITY_BASE);

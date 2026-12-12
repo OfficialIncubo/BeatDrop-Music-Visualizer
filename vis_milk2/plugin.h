@@ -43,6 +43,7 @@ OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "support.h"
 #include "texmgr.h"
 #include "state.h"
+#include "discord_presence.h"
 #include "lyrics_editor.h"
 #include "lyrics_manager.h"
 #include "lyrics_renderer.h"
@@ -728,6 +729,8 @@ public:
 		void CycleSongTimeDisplay();
 		bool GetSongTimeText(wchar_t *szSongTime, int nSize);
         void UpdateLyrics();
+        bool DiscordPresenceEnabled() const { return m_discordPresence.Enabled(); }
+        void ToggleDiscordPresence(bool showNotification = true);
         void ToggleLyrics(bool showNotification = true);
         void OpenLyricsEditor(HWND owner);
 
@@ -737,6 +740,7 @@ public:
         wchar_t		m_szSongTitle    [512];
         wchar_t		m_szSongTitlePrev[512];
         std::wstring m_lastLyricsLine;
+        DiscordPresence m_discordPresence;
         BeatDropLyricsManager m_lyricsManager;
         BeatDropLyricsEditor m_lyricsEditor;
         BeatDropLyricsRenderer m_lyricsRenderer;

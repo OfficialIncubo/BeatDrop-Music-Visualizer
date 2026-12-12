@@ -389,6 +389,7 @@ xcopy $(SolutionDir)resources\Milkdrop2\* $(SolutionDir)..\musikcube\bin\debug\p
     <ClCompile Include="plugin.cpp" />
     <ClCompile Include="pluginshell.cpp" />
     <ClCompile Include="songtitlegetter.cpp" />
+    <ClCompile Include="discord_presence.cpp" />
     <ClCompile Include="lyrics_editor.cpp" />
     <ClCompile Include="lyrics_manager.cpp" />
     <ClCompile Include="lyrics_renderer.cpp" />
@@ -436,6 +437,7 @@ xcopy $(SolutionDir)resources\Milkdrop2\* $(SolutionDir)..\musikcube\bin\debug\p
     <ClInclude Include="resource.h" />
     <ClInclude Include="shell_defines.h" />
     <ClInclude Include="songtitlegetter.h" />
+    <ClInclude Include="discord_presence.h" />
     <ClInclude Include="lyrics_lrc.h" />
     <ClInclude Include="lyrics_manager.h" />
     <ClInclude Include="lyrics_editor.h" />

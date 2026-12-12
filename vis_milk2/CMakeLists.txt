@@ -28,6 +28,7 @@ if(ENABLE_PROJECTM_NSEEL)
             portable_dll_loader.cpp
             webcam.cpp
             plugin.cpp
+            discord_presence.cpp
             pluginshell.cpp
             state.cpp
             support.cpp
