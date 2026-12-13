@@ -1,0 +1,532 @@
+MILKDROP_PRESET_VERSION=201
+PSVERSION=3
+PSVERSION_WARP=3
+PSVERSION_COMP=3
+[preset00]
+fRating=5.000000
+fGammaAdj=1.000000
+fDecay=1.000000
+fVideoEchoZoom=1.000000
+fVideoEchoAlpha=0.000000
+nVideoEchoOrientation=0
+nWaveMode=0
+bAdditiveWaves=0
+bWaveDots=0
+bWaveThick=0
+bModWaveAlphaByVolume=0
+bMaximizeWaveColor=0
+bTexWrap=0
+bDarkenCenter=0
+bRedBlueStereo=0
+bBrighten=0
+bDarken=0
+bSolarize=0
+bInvert=0
+fWaveAlpha=0.000000
+fWaveScale=1.000000
+fWaveSmoothing=0.500000
+fWaveParam=0.000000
+fModWaveAlphaStart=0.750000
+fModWaveAlphaEnd=0.950000
+fWarpAnimSpeed=1.000000
+fWarpScale=1.000000
+fZoomExponent=1.000000
+fShader=0.000000
+zoom=1.000000
+rot=0.000000
+cx=0.500000
+cy=0.500000
+dx=0.000000
+dy=0.000000
+warp=0.000000
+sx=1.000000
+sy=1.000000
+wave_r=1.000000
+wave_g=1.000000
+wave_b=1.000000
+wave_x=0.500000
+wave_y=0.500000
+ob_size=0.000000
+ob_r=0.000000
+ob_g=0.000000
+ob_b=0.000000
+ob_a=0.000000
+ib_size=0.000000
+ib_r=0.000000
+ib_g=0.000000
+ib_b=0.000000
+ib_a=0.000000
+nMotionVectorsX=0.000000
+nMotionVectorsY=0.000000
+mv_dx=0.000000
+mv_dy=0.000000
+mv_l=0.900000
+mv_r=1.000000
+mv_g=1.000000
+mv_b=1.000000
+mv_a=0.000000
+b1n=0.000000
+b2n=0.000000
+b3n=0.000000
+b1x=1.000000
+b2x=1.000000
+b3x=1.000000
+b1ed=0.250000
+wavecode_0_enabled=1
+wavecode_0_samples=512
+wavecode_0_sep=0
+wavecode_0_bSpectrum=0
+wavecode_0_bUseDots=0
+wavecode_0_bDrawThick=1
+wavecode_0_bAdditive=1
+wavecode_0_scaling=1.000000
+wavecode_0_smoothing=0.350000
+wavecode_0_r=1.000000
+wavecode_0_g=0.450000
+wavecode_0_b=0.120000
+wavecode_0_a=0.920000
+wave_0_init1=t1 = 0;
+wave_0_per_frame1=t1 = q1;
+wave_0_per_frame2=t2 = q3;
+wave_0_per_frame3=t3 = q9;
+wave_0_per_frame4=t4 = q14;
+wave_0_per_frame5=t5 = q15;
+wave_0_per_frame6=t6 = q16;
+wave_0_per_frame7=t7 = q18;
+wave_0_per_point1=side = above(sample, 0.5);
+wave_0_per_point2=sgn = if(side, -1.0, 1.0);
+wave_0_per_point3=u = if(side, (1.0 - sample) * 2.0, sample * 2.0);
+wave_0_per_point4=tt = u * $PI;
+wave_0_per_point5=st = sin(tt);
+wave_0_per_point6=hx = st * st * st;
+wave_0_per_point7=hy = (13.0 * cos(tt) - 5.0 * cos(2.0 * tt) - 2.0 * cos(3.0 * tt) - cos(4.0 * tt)) * 0.0625 + 0.22;
+wave_0_per_point8=notch = 0.022 * cos(u * 14.0 * $PI) * st;
+wave_0_per_point9=aud = (value1 * 0.65 + value2 * 0.35) * (0.014 + 0.036 * t1 + 0.016 * t2) * st;
+wave_0_per_point10=sc = 0.165 * t4;
+wave_0_per_point11=x = 0.5 + sgn * (hx * sc + notch * st + aud) * t5;
+wave_0_per_point12=y = 0.5 + (hy * sc + (value2 - value1) * 0.010 * st) * t6;
+wave_0_per_point13=hot = min(1.0, 0.35 + 0.45 * t7 + 0.35 * t1);
+wave_0_per_point14=r = min(1.0, (0.95 + 0.05 * hot) * (1.0 - 0.62 * t3) + 0.35 * t3);
+wave_0_per_point15=g = min(1.0, (0.34 + 0.46 * hot) * (1.0 - 0.30 * t3) + 0.42 * t3);
+wave_0_per_point16=b = min(1.0, (0.06 + 0.36 * hot * hot) * (1.0 - t3) + 0.48 * t3);
+wave_0_per_point17=a = min(1.0, 0.72 + 0.26 * max(t1, t7 * 0.5) - 0.18 * t3);
+wavecode_1_enabled=1
+wavecode_1_samples=512
+wavecode_1_sep=0
+wavecode_1_bSpectrum=0
+wavecode_1_bUseDots=0
+wavecode_1_bDrawThick=1
+wavecode_1_bAdditive=1
+wavecode_1_scaling=1.000000
+wavecode_1_smoothing=0.300000
+wavecode_1_r=1.000000
+wavecode_1_g=0.520000
+wavecode_1_b=0.140000
+wavecode_1_a=0.900000
+wave_1_init1=t1 = 0;
+wave_1_per_frame1=t1 = q1;
+wave_1_per_frame2=t2 = q4;
+wave_1_per_frame3=t3 = q9;
+wave_1_per_frame4=t4 = q14;
+wave_1_per_frame5=t5 = q15;
+wave_1_per_frame6=t6 = q16;
+wave_1_per_frame7=t7 = q18;
+wave_1_per_point1=side = above(sample, 0.5);
+wave_1_per_point2=sgn = if(side, -1.0, 1.0);
+wave_1_per_point3=u = if(side, (1.0 - sample) * 2.0, sample * 2.0);
+wave_1_per_point4=tt = u * $PI;
+wave_1_per_point5=st = sin(tt);
+wave_1_per_point6=hx = st * st * st;
+wave_1_per_point7=hy = (13.0 * cos(tt) - 5.0 * cos(2.0 * tt) - 2.0 * cos(3.0 * tt) - cos(4.0 * tt)) * 0.0625 + 0.22;
+wave_1_per_point8=rib = 0.016 * sin(u * 10.0 * $PI) * st;
+wave_1_per_point9=aud = value1 * (0.016 + 0.032 * t2 + 0.024 * t1) * st;
+wave_1_per_point10=sc = 0.118 * t4;
+wave_1_per_point11=x = 0.5 + sgn * (hx * sc + rib + aud) * t5;
+wave_1_per_point12=y = 0.5 + (hy * sc + rib * 0.4 + value2 * 0.012 * st) * t6;
+wave_1_per_point13=seam = min(1.0, 0.45 + 0.55 * t7 + 0.35 * t1);
+wave_1_per_point14=r = 1.0;
+wave_1_per_point15=g = min(1.0, (0.38 + 0.50 * seam) * (1.0 - 0.35 * t3));
+wave_1_per_point16=b = min(1.0, (0.08 + 0.55 * seam * seam) * (1.0 - 0.75 * t3));
+wave_1_per_point17=a = min(1.0, 0.70 + 0.28 * max(t1, t3 * 0.5));
+wavecode_2_enabled=1
+wavecode_2_samples=512
+wavecode_2_sep=0
+wavecode_2_bSpectrum=0
+wavecode_2_bUseDots=0
+wavecode_2_bDrawThick=1
+wavecode_2_bAdditive=1
+wavecode_2_scaling=1.000000
+wavecode_2_smoothing=0.400000
+wavecode_2_r=0.950000
+wavecode_2_g=0.360000
+wavecode_2_b=0.100000
+wavecode_2_a=0.800000
+wave_2_init1=t1 = 0;
+wave_2_per_frame1=t1 = q1;
+wave_2_per_frame2=t2 = q3;
+wave_2_per_frame3=t3 = q9;
+wave_2_per_frame4=t4 = q14;
+wave_2_per_frame5=t5 = q15;
+wave_2_per_frame6=t6 = q16;
+wave_2_per_frame7=t7 = q6;
+wave_2_per_point1=side = above(sample, 0.5);
+wave_2_per_point2=sgn = if(side, -1.0, 1.0);
+wave_2_per_point3=u = if(side, (1.0 - sample) * 2.0, sample * 2.0);
+wave_2_per_point4=arch = sin(u * $PI);
+wave_2_per_point5=piston = 0.012 * cos(u * 12.0 * $PI - t7 * 2.0) * arch;
+wave_2_per_point6=aud = (value1 - value2) * (0.015 + 0.025 * t1) * arch;
+wave_2_per_point7=px = (0.022 + 0.145 * sin(u * $PI * 0.88)) * t4 + piston + aud;
+wave_2_per_point8=py = (0.035 + 0.195 * arch - 0.120 * u * u) * t4 + 0.025 * t1 * arch;
+wave_2_per_point9=x = 0.5 + sgn * px * t5;
+wave_2_per_point10=y = 0.5 + py * t6;
+wave_2_per_point11=r = min(1.0, 0.92 * (1.0 - 0.55 * t3) + 0.35 * t3);
+wave_2_per_point12=g = min(1.0, (0.30 + 0.38 * t1) * (1.0 - 0.25 * t3) + 0.42 * t3);
+wave_2_per_point13=b = min(1.0, (0.05 + 0.25 * t1) * (1.0 - t3) + 0.48 * t3);
+wave_2_per_point14=a = min(1.0, 0.58 + 0.32 * t1 + 0.10 * min(t2, 1.0));
+wavecode_3_enabled=1
+wavecode_3_samples=512
+wavecode_3_sep=0
+wavecode_3_bSpectrum=0
+wavecode_3_bUseDots=0
+wavecode_3_bDrawThick=1
+wavecode_3_bAdditive=1
+wavecode_3_scaling=1.000000
+wavecode_3_smoothing=0.250000
+wavecode_3_r=1.000000
+wavecode_3_g=0.880000
+wavecode_3_b=0.580000
+wavecode_3_a=0.950000
+wave_3_init1=t1 = 0;
+wave_3_per_frame1=t1 = q1;
+wave_3_per_frame2=t2 = q5;
+wave_3_per_frame3=t3 = q9;
+wave_3_per_frame4=t4 = q14;
+wave_3_per_frame5=t5 = q15;
+wave_3_per_frame6=t6 = q16;
+wave_3_per_frame7=t7 = q18;
+wave_3_per_frame8=t8 = q6;
+wave_3_per_point1=side = above(sample, 0.5);
+wave_3_per_point2=sgn = if(side, -1.0, 1.0);
+wave_3_per_point3=u = if(side, (1.0 - sample) * 2.0, sample * 2.0);
+wave_3_per_point4=tt = u * $PI;
+wave_3_per_point5=st = sin(tt);
+wave_3_per_point6=coil = 0.015 * sin(u * 16.0 * $PI + t8 * 2.4) * st;
+wave_3_per_point7=aud = (value1 * 0.6 + value2 * 0.4) * (0.018 + 0.036 * t1) * st;
+wave_3_per_point8=rr = (0.048 * st + coil + aud) * t4;
+wave_3_per_point9=cx0 = (rr * sin(tt * 0.95));
+wave_3_per_point10=cy0 = (rr * cos(tt) * 0.90 + 0.012);
+wave_3_per_point11=x = 0.5 + sgn * cx0 * t5;
+wave_3_per_point12=y = 0.5 + cy0 * t6;
+wave_3_per_point13=wh = min(1.0, 0.30 + 0.65 * t1 + 0.35 * t7);
+wave_3_per_point14=r = 1.0;
+wave_3_per_point15=g = min(1.0, (0.55 + 0.43 * wh) * (1.0 - 0.45 * t3));
+wave_3_per_point16=b = min(1.0, (0.14 + 0.68 * wh * wh) * (1.0 - 0.85 * t3));
+wave_3_per_point17=a = min(1.0, (0.65 + 0.35 * wh) * (1.0 - 0.38 * t3));
+shapecode_0_enabled=1
+shapecode_0_sides=6
+shapecode_0_additive=0
+shapecode_0_thickOutline=1
+shapecode_0_textured=0
+shapecode_0_num_inst=36
+shapecode_0_x=0.500000
+shapecode_0_y=0.500000
+shapecode_0_rad=0.026000
+shapecode_0_ang=0.000000
+shapecode_0_tex_ang=0.000000
+shapecode_0_tex_zoom=1.000000
+shapecode_0_r=0.160000
+shapecode_0_g=0.190000
+shapecode_0_b=0.230000
+shapecode_0_a=0.880000
+shapecode_0_r2=0.280000
+shapecode_0_g2=0.330000
+shapecode_0_b2=0.390000
+shapecode_0_a2=0.720000
+shapecode_0_border_r=0.950000
+shapecode_0_border_g=0.380000
+shapecode_0_border_b=0.080000
+shapecode_0_border_a=0.650000
+shape_0_init1=t1 = 0;
+shape_0_per_frame1=idx = instance / num_inst;
+shape_0_per_frame2=theta = idx * 6.2831853 + q7 * 0.10;
+shape_0_per_frame3=flex = 0.052 * q1 + 0.022 * min(q3, 1.5);
+shape_0_per_frame4=orb = 0.255 + 0.032 * abs(sin(theta)) + flex;
+shape_0_per_frame5=x = 0.5 + orb * cos(theta) * q15;
+shape_0_per_frame6=y = 0.5 + orb * sin(theta) * q16;
+shape_0_per_frame7=ang = theta + 1.570796 + 0.22 * q1 * sin(instance * 2.3);
+shape_0_per_frame8=rad = 0.022 + 0.006 * q1;
+shape_0_per_frame9=cool_s = q9;
+shape_0_per_frame10=r = 0.13 + 0.14 * cool_s;
+shape_0_per_frame11=g = 0.15 + 0.18 * cool_s;
+shape_0_per_frame12=b = 0.19 + 0.22 * cool_s;
+shape_0_per_frame13=a = 0.88;
+shape_0_per_frame14=r2 = 0.24 + 0.11 * cool_s;
+shape_0_per_frame15=g2 = 0.29 + 0.13 * cool_s;
+shape_0_per_frame16=b2 = 0.36 + 0.12 * cool_s;
+shape_0_per_frame17=a2 = 0.78;
+shape_0_per_frame18=border_r = min(1.0, 0.88 + 0.12 * q1 - 0.35 * cool_s);
+shape_0_per_frame19=border_g = min(1.0, (0.34 + 0.30 * q1) * (1.0 - 0.45 * cool_s) + 0.20 * cool_s);
+shape_0_per_frame20=border_b = min(1.0, (0.06 + 0.16 * q1) * (1.0 - cool_s) + 0.24 * cool_s);
+shape_0_per_frame21=border_a = min(1.0, 0.38 + 0.52 * q1 + 0.15 * q18);
+shapecode_1_enabled=1
+shapecode_1_sides=5
+shapecode_1_additive=1
+shapecode_1_thickOutline=0
+shapecode_1_textured=0
+shapecode_1_num_inst=128
+shapecode_1_x=0.500000
+shapecode_1_y=0.500000
+shapecode_1_rad=0.006000
+shapecode_1_ang=0.000000
+shapecode_1_tex_ang=0.000000
+shapecode_1_tex_zoom=1.000000
+shapecode_1_r=1.000000
+shapecode_1_g=0.850000
+shapecode_1_b=0.350000
+shapecode_1_a=0.900000
+shapecode_1_r2=0.900000
+shapecode_1_g2=0.180000
+shapecode_1_b2=0.020000
+shapecode_1_a2=0.000000
+shapecode_1_border_r=1.000000
+shapecode_1_border_g=0.500000
+shapecode_1_border_b=0.100000
+shapecode_1_border_a=0.000000
+shape_1_init1=t1 = 0;
+shape_1_per_frame1=h1 = abs(sin(instance * 12.9898 + q13 * 7.13) * 43758.5453);
+shape_1_per_frame2=p1 = h1 - int(h1);
+shape_1_per_frame3=h2 = abs(sin(instance * 78.233 + q13 * 19.41) * 29143.1721);
+shape_1_per_frame4=p2 = h2 - int(h2);
+shape_1_per_frame5=h3 = abs(sin(instance * 39.425 + q13 * 11.77) * 18493.6317);
+shape_1_per_frame6=p3 = h3 - int(h3);
+shape_1_per_frame7=ang_s = p1 * 6.2831853;
+shape_1_per_frame8=spd = 0.45 + 0.85 * p2;
+shape_1_per_frame9=age = q12;
+shape_1_per_frame10=trav = age * spd * max(0.25, 1.0 - 0.35 * min(age, 1.2));
+shape_1_per_frame11=grav = 0.16 * age * age;
+shape_1_per_frame12=x = 0.5 + (0.025 + trav) * cos(ang_s) * q15;
+shape_1_per_frame13=y = 0.5 + ((0.025 + trav) * sin(ang_s) - grav) * q16;
+shape_1_per_frame14=life = min(1.0, age / (0.34 + 0.42 * p3));
+shape_1_per_frame15=cool = 1.0 - life;
+shape_1_per_frame16=r = min(1.0, 0.72 + 0.28 * cool);
+shape_1_per_frame17=g = min(1.0, max(0.0, 0.94 * cool * (0.45 + 0.55 * cool)));
+shape_1_per_frame18=b = min(1.0, max(0.0, 0.62 * max(0.0, 1.0 - life * 2.6)));
+shape_1_per_frame19=a = min(1.0, max(0.0, cool * cool * min(1.0, q2 * 1.45 + 0.12) * (1.0 - 0.55 * q9)));
+shape_1_per_frame20=r2 = min(1.0, 0.65 * cool);
+shape_1_per_frame21=g2 = min(1.0, 0.12 * cool);
+shape_1_per_frame22=b2 = 0.0;
+shape_1_per_frame23=a2 = 0.0;
+shape_1_per_frame24=rad = 0.0032 + 0.0046 * cool * p3;
+shapecode_2_enabled=1
+shapecode_2_sides=5
+shapecode_2_additive=1
+shapecode_2_thickOutline=0
+shapecode_2_textured=0
+shapecode_2_num_inst=48
+shapecode_2_x=0.500000
+shapecode_2_y=0.500000
+shapecode_2_rad=0.004500
+shapecode_2_ang=0.000000
+shapecode_2_tex_ang=0.000000
+shapecode_2_tex_zoom=1.000000
+shapecode_2_r=1.000000
+shapecode_2_g=0.450000
+shapecode_2_b=0.100000
+shapecode_2_a=0.750000
+shapecode_2_r2=0.700000
+shapecode_2_g2=0.100000
+shapecode_2_b2=0.020000
+shapecode_2_a2=0.000000
+shapecode_2_border_r=1.000000
+shapecode_2_border_g=0.400000
+shapecode_2_border_b=0.100000
+shapecode_2_border_a=0.000000
+shape_2_init1=t1 = 0;
+shape_2_per_frame1=h1 = abs(sin(instance * 23.14 + 1.7) * 19432.71);
+shape_2_per_frame2=p1 = h1 - int(h1);
+shape_2_per_frame3=h2 = abs(sin(instance * 54.81 + 4.3) * 31987.23);
+shape_2_per_frame4=p2 = h2 - int(h2);
+shape_2_per_frame5=raw_p = q6 * (0.22 + 0.25 * p2) + p1;
+shape_2_per_frame6=prog = raw_p - int(raw_p);
+shape_2_per_frame7=sway = 0.045 * sin(prog * 8.0 + instance * 1.9 + q6 * 0.7);
+shape_2_per_frame8=x = 0.5 + ((p1 - 0.5) * 0.42 + sway) * q15;
+shape_2_per_frame9=y = 0.08 + prog * 0.86;
+shape_2_per_frame10=ang = prog * 6.2831853 + instance;
+shape_2_per_frame11=fade = sin(prog * $PI);
+shape_2_per_frame12=emb = min(1.0, 0.25 + 0.75 * q5);
+shape_2_per_frame13=r = 1.0;
+shape_2_per_frame14=g = min(1.0, 0.32 + 0.48 * (1.0 - prog) * emb);
+shape_2_per_frame15=b = min(1.0, 0.05 + 0.25 * (1.0 - prog) * emb);
+shape_2_per_frame16=a = min(1.0, fade * emb * 0.85 * (1.0 - 0.50 * q9));
+shape_2_per_frame17=rad = 0.0028 + 0.0036 * p2 * (0.6 + 0.4 * q5);
+per_frame_init_1=/* Iron Heart - Forge | Netsky - Iron Heart (175 BPM, Gb minor)
+per_frame_init_2=q1:kick_env(K=10) q2:snare_env(K=7) q3:bass_roll(0.5s) q4:mid_s
+per_frame_init_3=q5:treb_s(hats) q6:flow_ph q7:rot_ph q8:bar8_ph
+per_frame_init_4=q9:cool_amt(bar8) q10:reignite q11:bcount q12:snare_age
+per_frame_init_5=q13:snare_seed q14:heart_sc q15:aspectx q16:aspecty */
+per_frame_init_6=tp = time;
+per_frame_init_7=tk = -1.0;
+per_frame_init_8=ts = -1.0;
+per_frame_init_9=k_env = 0.70;
+per_frame_init_10=s_env = 0.35;
+per_frame_init_11=bass_roll = 0.75;
+per_frame_init_12=mid_s = 0.70;
+per_frame_init_13=treb_s = 0.65;
+per_frame_init_14=flow_ph = 0.0;
+per_frame_init_15=rot_ph = 0.0;
+per_frame_init_16=bar8_ph = 0.06;
+per_frame_init_17=bcount = 0;
+per_frame_init_18=s_seed = 0.31;
+per_frame_init_19=reign = 0.0;
+per_frame_1=dt = min(max(time - tp, 0.001), 0.1);
+per_frame_2=tp = time;
+per_frame_3=k_trig = above(bass, bass_att * 1.15 + 0.04) * above(time - tk, 0.15) * above(bass, 0.62);
+per_frame_4=tk = if(k_trig, time, tk);
+per_frame_5=k_env = if(k_trig, 1.0, k_env * exp(-dt * 10.0));
+per_frame_6=k_age = max(0.0, time - tk);
+per_frame_7=mt_now = mid * 0.55 + treb * 0.45;
+per_frame_8=mt_att = mid_att * 0.55 + treb_att * 0.45;
+per_frame_9=s_trig = above(mt_now, mt_att * 1.16 + 0.04) * above(time - ts, 0.25) * above(mt_now, 0.55);
+per_frame_10=ts = if(s_trig, time, ts);
+per_frame_11=s_env = if(s_trig, 1.0, s_env * exp(-dt * 7.0));
+per_frame_12=s_age = max(0.0, time - ts);
+per_frame_13=s_seed = if(s_trig, s_seed + 1.47, s_seed);
+per_frame_14=bass_roll = bass_roll + (min(2.0, bass_att) - bass_roll) * min(1.0, dt * 2.0);
+per_frame_15=mid_s = mid_s + (min(2.0, mid_att) - mid_s) * min(1.0, dt * 4.5);
+per_frame_16=treb_in = min(2.2, treb * 0.65 + treb_att * 0.35);
+per_frame_17=treb_s = treb_s + (treb_in - treb_s) * min(1.0, dt * 8.0);
+per_frame_18=bcount = bcount + k_trig + s_trig * 0.5;
+per_frame_19=prev_bar = bar8_ph;
+per_frame_20=bar8_ph = bar8_ph + dt / 10.971429;
+per_frame_21=bar8_ph = bar8_ph - int(bar8_ph);
+per_frame_22=wrap_trig = below(bar8_ph, prev_bar);
+per_frame_23=reign = if(wrap_trig, 1.0, reign * exp(-dt * 3.5));
+per_frame_24=cool_in = min(1.0, max(0.0, (bar8_ph - 0.855) / 0.030));
+per_frame_25=cool_out = min(1.0, max(0.0, 1.0 - (bar8_ph - 0.980) / 0.020));
+per_frame_26=cool_amt = cool_in * if(above(bar8_ph, 0.980), cool_out, 1.0);
+per_frame_27=flow_ph = flow_ph + dt * (0.45 + 0.85 * min(bass_roll, 1.5));
+per_frame_28=rot_ph = rot_ph + dt * (0.25 + 0.45 * min(bass_roll, 1.5));
+per_frame_29=contract = exp(-k_age * 48.0) * sin(min(k_age * 52.0, $PI));
+per_frame_30=swell = k_env * (1.0 - exp(-k_age * 28.0));
+per_frame_31=heart_sc = 1.0 - 0.11 * contract + 0.19 * swell + 0.08 * min(bass_roll, 1.5);
+per_frame_32=core_h = min(1.5, 0.35 * min(bass_roll, 1.5) + 0.75 * k_env + 0.45 * reign) * (1.0 - 0.68 * cool_amt);
+per_frame_33=zoom = 1.0;
+per_frame_34=rot = 0.0;
+per_frame_35=dx = 0.0;
+per_frame_36=dy = 0.0;
+per_frame_37=q1 = k_env;
+per_frame_38=q2 = s_env;
+per_frame_39=q3 = bass_roll;
+per_frame_40=q4 = mid_s;
+per_frame_41=q5 = treb_s;
+per_frame_42=q6 = flow_ph;
+per_frame_43=q7 = rot_ph;
+per_frame_44=q8 = bar8_ph;
+per_frame_45=q9 = cool_amt;
+per_frame_46=q10 = reign;
+per_frame_47=q11 = bcount;
+per_frame_48=q12 = s_age;
+per_frame_49=q13 = s_seed;
+per_frame_50=q14 = heart_sc;
+per_frame_51=q15 = aspectx;
+per_frame_52=q16 = aspecty;
+per_frame_53=q17 = k_age;
+per_frame_54=q18 = core_h;
+warp_1=`shader_body
+warp_2=`{
+warp_3=`    float asp = texsize.x / max(texsize.y, 1.0);
+warp_4=`    float2 c = uv_orig - 0.5;
+warp_5=`    float2 p = float2(c.x * asp, c.y);
+warp_6=`
+warp_7=`    // Heat shimmer strongest just above the molten core (uv_orig.y = 0 is top, 1 is bottom)
+warp_8=`    float plume_x = exp(-p.x * p.x * 9.5);
+warp_9=`    float above_y = smoothstep(0.60, 0.34, uv_orig.y) * smoothstep(0.02, 0.22, uv_orig.y);
+warp_10=`    float near_core = exp(-dot(p, p) * 10.0);
+warp_11=`    float shim_mask = saturate(plume_x * above_y * 1.15 + near_core * 0.50);
+warp_12=`
+warp_13=`    // Noise-driven heat shimmer wobble + slow upward convection driven by rolling bass (q3)
+warp_14=`    float2 n1 = tex2D(sampler_noise_lq, uv_orig * float2(asp * 2.2, 2.2) + float2(q7 * 0.04, q6 * 0.14)).rg - 0.5;
+warp_15=`    float2 n2 = tex2D(sampler_noise_lq, uv_orig * float2(asp * 5.0, 5.0) + float2(-q7 * 0.05, q6 * 0.24)).rg - 0.5;
+warp_16=`    float heat_drive = (0.35 + 0.90 * saturate(q3 * 0.65) + 0.35 * q10) * (1.0 - 0.62 * q9);
+warp_17=`    float2 wobble = (n1 * 0.0085 + n2 * 0.0040) * heat_drive * (0.22 + 1.15 * shim_mask);
+warp_18=`
+warp_19=`    // Slow upward feedback (+uv.y samples from below, lifting heat haze & embers upward)
+warp_20=`    float up_flow = 0.0038 + 0.0068 * saturate(q3 * 0.65);
+warp_21=`    float2 radial_push = c * (0.0018 + 0.0042 * q1);
+warp_22=`    float2 wuv = uv_orig - radial_push + float2(0.0, up_flow) + wobble;
+warp_23=`
+warp_24=`    float3 prev = tex2D(sampler_fc_main, wuv).rgb;
+warp_25=`    float3 prev_s = tex2D(sampler_fc_main, wuv + wobble * 0.55).rgb;
+warp_26=`    prev = lerp(prev, prev_s, 0.30);
+warp_27=`
+warp_28=`    // Decay feedback cleanly so molten trails rise without blowing out
+warp_29=`    float dec = (0.875 + 0.045 * saturate(q3 * 0.6)) * (1.0 - 0.06 * q9);
+warp_30=`    float3 col = max(0.0, (prev - 0.003) * dec);
+warp_31=`
+warp_32=`    // Inject glowing molten furnace core & rising heat haze
+warp_33=`    float r2 = dot(p, p);
+warp_34=`    float core_glow = exp(-r2 * (18.0 - 5.0 * q1)) * (0.14 + 0.26 * q18);
+warp_35=`    float3 molten = lerp(float3(0.65, 0.08, 0.03), float3(1.00, 0.56, 0.16), saturate(q18 * 0.75));
+warp_36=`    molten = lerp(molten, float3(1.00, 0.94, 0.74), saturate((q18 - 0.75) * 1.4));
+warp_37=`    col += molten * core_glow;
+warp_38=`
+warp_39=`    ret = saturate(col);
+warp_40=`}
+comp_1=`shader_body
+comp_2=`{
+comp_3=`    float asp = texsize.x / max(texsize.y, 1.0);
+comp_4=`    float2 c = uv_orig - 0.5;
+comp_5=`    float2 p = float2(c.x * asp, c.y);
+comp_6=`    float2 suv = saturate(uv_orig);
+comp_7=`
+comp_8=`    float3 raw = tex2D(sampler_fc_main, suv).rgb;
+comp_9=`    float3 bl1 = GetBlur1(suv);
+comp_10=`    float3 bl2 = GetBlur2(suv);
+comp_11=`
+comp_12=`    // Thresholded glow bloom (GetBlur1 - blur1_min style) so only the hottest parts bloom
+comp_13=`    float b1_min = 0.17 - 0.04 * saturate(q18) + 0.06 * q9;
+comp_14=`    float3 bloom1 = max(0.0, bl1 - b1_min) * (1.35 + 0.35 * q1);
+comp_15=`    float3 bloom2 = max(0.0, bl2 - b1_min * 0.85) * 0.72;
+comp_16=`
+comp_17=`    // Map intensity through heat palette: black -> deep crimson -> molten orange -> yellow-white
+comp_18=`    float heat = saturate(dot(raw, float3(0.42, 0.44, 0.14)) * 1.10);
+comp_19=`    float3 c_blk = float3(0.015, 0.012, 0.015);
+comp_20=`    float3 c_crm = float3(0.460, 0.032, 0.030);
+comp_21=`    float3 c_org = float3(1.000, 0.416, 0.102);
+comp_22=`    float3 c_wht = float3(1.000, 0.960, 0.800);
+comp_23=`
+comp_24=`    float3 hcol = lerp(c_blk, c_crm, smoothstep(0.02, 0.30, heat));
+comp_25=`    hcol = lerp(hcol, c_org, smoothstep(0.28, 0.66, heat));
+comp_26=`    hcol = lerp(hcol, c_wht, smoothstep(0.64, 0.98, heat));
+comp_27=`
+comp_28=`    // Cooling metal edges & gunmetal plates shift toward blue-grey steel (#5A6B7A)
+comp_29=`    float3 steel_col = float3(0.353, 0.420, 0.478);
+comp_30=`    float cool_edge = saturate((raw.b - raw.r) * 7.5);
+comp_31=`    float plate_rim = saturate((1.0 - smoothstep(0.18, 0.48, heat)) * (0.20 + 0.55 * q9) * exp(-dot(p, p) * 2.2));
+comp_32=`    float3 base_col = lerp(hcol, steel_col * (0.45 + 0.55 * raw.b * 2.0), saturate(cool_edge + plate_rim * 0.45));
+comp_33=`
+comp_34=`    // Preserve hot additive filaments & add thresholded molten bloom
+comp_35=`    float3 col = lerp(base_col, raw, saturate(heat * 0.65));
+comp_36=`    float3 bloom_tint = lerp(c_org, c_wht, saturate(q1 * 0.55 + q18 * 0.35));
+comp_37=`    col += bloom1 * bloom_tint * (1.0 - 0.50 * q9) + bloom2 * c_crm * 1.15;
+comp_38=`
+comp_39=`    // Treble-reactive rising ember flecks through the heat haze above the core
+comp_40=`    float plume = exp(-p.x * p.x * 6.5) * smoothstep(0.70, 0.12, suv.y);
+comp_41=`    float n_emb = tex2D(sampler_noise_lq, suv * float2(asp * 8.5, 8.5) + float2(sin(q6 * 0.4) * 0.1, q6 * 0.32)).r;
+comp_42=`    float embers = smoothstep(0.84 - 0.16 * saturate(q5), 0.97, n_emb) * plume * (0.25 + 0.85 * saturate(q5)) * (1.0 - 0.55 * q9);
+comp_43=`    col += lerp(c_org, c_wht, n_emb) * embers * 0.85;
+comp_44=`
+comp_45=`    // Subtle anvil-texture grain from sampler_noise_lq
+comp_46=`    float n_anv1 = tex2D(sampler_noise_lq, suv * float2(asp * 3.5, 3.5)).r;
+comp_47=`    float n_anv2 = tex2D(sampler_noise_lq, suv * float2(asp * 11.0, 11.0) + 0.41).g;
+comp_48=`    float anvil = 0.90 + 0.12 * n_anv1 + 0.08 * n_anv2;
+comp_49=`    col *= anvil;
+comp_50=`
+comp_51=`    // Warm forge vignette
+comp_52=`    float r2 = dot(c, c);
+comp_53=`    float vig = saturate(1.05 - r2 * 1.65);
+comp_54=`    col *= vig;
+comp_55=`    col += float3(0.025, 0.008, 0.004) * exp(-r2 * 2.5) * (0.4 + 0.6 * q3) * (1.0 - 0.5 * q9);
+comp_56=`
+comp_57=`    ret = saturate(col);
+comp_58=`}
