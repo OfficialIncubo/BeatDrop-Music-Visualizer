@@ -1,0 +1,111 @@
+// Tidal Observatory - original BeatDrop clock preset
+// A marine enamel dial above a night ocean.
+MILKDROP_PRESET_VERSION=201
+PSVERSION=4
+PSVERSION_WARP=0
+PSVERSION_COMP=4
+[preset00]
+fRating=3.0
+fGammaAdj=1.0
+fDecay=0.88
+fVideoEchoAlpha=0
+bTexWrap=0
+bDarkenCenter=0
+fWaveAlpha=0
+nMotionVectorsX=0
+nMotionVectorsY=0
+mv_a=0
+ob_size=0
+ib_size=0
+b1n=0
+b1x=1
+b1ed=0
+zoom=1
+rot=0
+warp=0
+cx=0.5
+cy=0.5
+dx=0
+dy=0
+sx=1
+sy=1
+comp_1=`// Aspect-correct units, with the short edge one unit long.
+comp_2=`float2 clockMetric()
+comp_3=`{
+comp_4=`    return texsize.xy / max(min(texsize.x, texsize.y), 1.0);
+comp_5=`}
+comp_6=`
+comp_7=`float2 clockPoint(float2 st)
+comp_8=`{
+comp_9=`    return (st - 0.5) * clockMetric() * float2(1.0, -1.0);
+comp_10=`}
+comp_11=`
+comp_12=`float clockHandDistance(float2 p, float angle, float reach, float tail)
+comp_13=`{
+comp_14=`    float2 direction = float2(sin(angle), cos(angle));
+comp_15=`    float along = clamp(dot(p, direction), -tail, reach);
+comp_16=`    return length(p - direction * along);
+comp_17=`}
+comp_18=`
+comp_19=`float3 clockAngles()
+comp_20=`{
+comp_21=`    // Use fractional seconds for a sweeping second hand.
+comp_22=`    float now = sysTimeTotalSeconds;
+comp_23=`    return M_PI_2 * frac(now / float3(43200.0, 3600.0, 60.0));
+comp_24=`}
+comp_25=`
+comp_26=`float clockTick(float radial, float phase, float startRadius, float endRadius, float divisions, float width, float aa)
+comp_27=`{
+comp_28=`    float d = abs(frac(phase * divisions + 0.5) - 0.5);
+comp_29=`    return (1.0 - smoothstep(width, width + 0.07, d)) *
+comp_30=`           smoothstep(startRadius - aa, startRadius + aa, radial) *
+comp_31=`           (1.0 - smoothstep(endRadius - aa, endRadius + aa, radial));
+comp_32=`}
+comp_33=`
+comp_34=`shader_body
+comp_35=`{
+comp_36=`    float2 p = clockPoint(uv);
+comp_37=`    float aa = 1.25 / max(200.0, min(texsize.x, texsize.y));
+comp_38=`    float tide = p.y + 0.205 + (0.025 + 0.026 * smoothstep(0.65, 2.5, bass_att)) * sin(8.7 * p.x + time * 0.43)
+comp_39=`                  + 0.013 * sin(18.5 * p.x - time * 0.36);
+comp_40=`
+comp_41=`    float3 sky = lerp(float3(0.081, 0.162, 0.207), float3(0.013, 0.025, 0.066),
+comp_42=`                      smoothstep(-0.22, 0.45, p.y));
+comp_43=`    float3 sea = lerp(float3(0.010, 0.031, 0.066), float3(0.028, 0.122, 0.168),
+comp_44=`                      exp2(-7.6 * abs(tide)));
+comp_45=`    float rip = sin(138.0 * tide + 0.61 * sin(32.0 * p.x - time * 0.87) + time * 0.72);
+comp_46=`    float shimmer = pow(saturate(rip), 8.0) *
+comp_47=`        exp2(-8.0 * abs(tide) - 25.0 * abs(p.x + 0.050 * sin(61.0 * tide)));
+comp_48=`    sea += shimmer * float3(0.40, 0.70, 0.67) * (0.82 + 0.90 * smoothstep(0.65, 2.25, treb_att));
+comp_49=`    float3 col = lerp(sea, sky, smoothstep(-aa, aa, tide));
+comp_50=`    col += exp2(-190.0 * abs(tide)) * float3(0.13, 0.32, 0.34);
+comp_51=`
+comp_52=`    // An enamel marine dial, suspended above the horizon.
+comp_53=`    float2 z = p - float2(0.0, 0.095 + 0.012 * sin(time * 0.27));
+comp_54=`    float radius = length(z);
+comp_55=`    float dial = 1.0 - smoothstep(0.259 - aa, 0.259 + aa, radius);
+comp_56=`    float shell = exp2(-((radius - 0.253) * (radius - 0.253) * 13225.0));
+comp_57=`    float phase = atan2(z.x, z.y + 0.000001) * M_INV_PI_2;
+comp_58=`    float tick = clockTick(radius, phase, 0.221, 0.234, 60.0, 0.055, aa);
+comp_59=`    float hourTick = clockTick(radius, phase, 0.196, 0.238, 12.0, 0.050, aa);
+comp_60=`
+comp_61=`    col += exp2(-39.0 * abs(radius - 0.258)) * float3(0.065, 0.19, 0.27);
+comp_62=`    float3 enamel = lerp(float3(0.031, 0.081, 0.127), float3(0.021, 0.045, 0.091),
+comp_63=`                         saturate(0.5 + z.y * 1.9));
+comp_64=`    enamel += exp2(-65.0 * abs(radius - 0.185)) * float3(0.009, 0.026, 0.032);
+comp_65=`    enamel += tick * float3(0.20, 0.39, 0.41) + hourTick * float3(0.47, 0.68, 0.63);
+comp_66=`    col = lerp(col, enamel, dial * 0.94);
+comp_67=`    col += shell * float3(0.44, 0.67, 0.69) * (0.75 + 0.25 * sin(phase * M_PI_2 + 0.8));
+comp_68=`
+comp_69=`    float3 theta = clockAngles();
+comp_70=`    float hourDist = clockHandDistance(z, theta.x, 0.123, 0.025);
+comp_71=`    float minDist = clockHandDistance(z, theta.y, 0.177, 0.031);
+comp_72=`    float secDist = clockHandDistance(z, theta.z, 0.197, 0.043);
+comp_73=`    float hourMask = 1.0 - smoothstep(0.005 - aa, 0.005 + aa, hourDist);
+comp_74=`    float minMask = 1.0 - smoothstep(0.003 - aa, 0.003 + aa, minDist);
+comp_75=`    float secMask = 1.0 - smoothstep(0.0014, 0.0014 + aa, secDist);
+comp_76=`    col = lerp(col, float3(0.84, 0.91, 0.80), max(hourMask, minMask));
+comp_77=`    col = lerp(col, float3(1.0, 0.53, 0.27), secMask);
+comp_78=`    col = lerp(col, float3(0.70, 0.85, 0.79), 1.0 - smoothstep(0.012, 0.012 + aa, radius));
+comp_79=`    ret = saturate(col);
+comp_80=`}

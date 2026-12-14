@@ -1,0 +1,112 @@
+// Rosewood and Porcelain - original BeatDrop clock preset
+// Gilt Art Deco timepiece, porcelain dial and burgundy linen.
+MILKDROP_PRESET_VERSION=201
+PSVERSION=4
+PSVERSION_WARP=0
+PSVERSION_COMP=4
+[preset00]
+fRating=3.0
+fGammaAdj=1.0
+fDecay=0.88
+fVideoEchoAlpha=0
+bTexWrap=0
+bDarkenCenter=0
+fWaveAlpha=0
+nMotionVectorsX=0
+nMotionVectorsY=0
+mv_a=0
+ob_size=0
+ib_size=0
+b1n=0
+b1x=1
+b1ed=0
+zoom=1
+rot=0
+warp=0
+cx=0.5
+cy=0.5
+dx=0
+dy=0
+sx=1
+sy=1
+comp_1=`// Aspect-correct units, with the short edge one unit long.
+comp_2=`float2 clockMetric()
+comp_3=`{
+comp_4=`    return texsize.xy / max(min(texsize.x, texsize.y), 1.0);
+comp_5=`}
+comp_6=`
+comp_7=`float2 clockPoint(float2 st)
+comp_8=`{
+comp_9=`    return (st - 0.5) * clockMetric() * float2(1.0, -1.0);
+comp_10=`}
+comp_11=`
+comp_12=`float clockHandDistance(float2 p, float angle, float reach, float tail)
+comp_13=`{
+comp_14=`    float2 direction = float2(sin(angle), cos(angle));
+comp_15=`    float along = clamp(dot(p, direction), -tail, reach);
+comp_16=`    return length(p - direction * along);
+comp_17=`}
+comp_18=`
+comp_19=`float3 clockAngles()
+comp_20=`{
+comp_21=`    // Use fractional seconds for a sweeping second hand.
+comp_22=`    float now = sysTimeTotalSeconds;
+comp_23=`    return M_PI_2 * frac(now / float3(43200.0, 3600.0, 60.0));
+comp_24=`}
+comp_25=`
+comp_26=`float clockTick(float radial, float phase, float startRadius, float endRadius, float divisions, float width, float aa)
+comp_27=`{
+comp_28=`    float d = abs(frac(phase * divisions + 0.5) - 0.5);
+comp_29=`    return (1.0 - smoothstep(width, width + 0.07, d)) *
+comp_30=`           smoothstep(startRadius - aa, startRadius + aa, radial) *
+comp_31=`           (1.0 - smoothstep(endRadius - aa, endRadius + aa, radial));
+comp_32=`}
+comp_33=`
+comp_34=`shader_body
+comp_35=`{
+comp_36=`    float2 p = clockPoint(uv);
+comp_37=`    float aa = 1.15 / max(200.0, min(texsize.x, texsize.y));
+comp_38=`    float linen = sin(620.0 * p.x) * sin(598.0 * p.y);
+comp_39=`    float stripe = smoothstep(0.47, 0.488, abs(frac(p.x * 17.0) - 0.5));
+comp_40=`    float shade = exp2(-4.2 * dot(p - float2(-0.15, 0.2), p - float2(-0.15, 0.2)));
+comp_41=`    float3 col = lerp(float3(0.22, 0.067, 0.112), float3(0.40, 0.145, 0.194), shade);
+comp_42=`    col += (0.008 * linen + 0.014 * stripe) * float3(1.0, 0.67, 0.47);
+comp_43=`
+comp_44=`    // Gilt arch and drop shadow around a cream porcelain face.
+comp_45=`    float2 z = p - float2(0.0, 0.014);
+comp_46=`    float caseDist = length(float2(z.x, max(abs(z.y) - 0.083, 0.0)));
+comp_47=`    float shadow = length(float2(z.x - 0.014, max(abs(z.y + 0.021) - 0.083, 0.0)));
+comp_48=`    col *= 1.0 - 0.61 * (1.0 - smoothstep(0.322, 0.348, shadow));
+comp_49=`    float border = 1.0 - smoothstep(0.318 - aa, 0.318 + aa, caseDist);
+comp_50=`    float enamel = 1.0 - smoothstep(0.301 - aa, 0.301 + aa, caseDist);
+comp_51=`    float glint = saturate(0.40 + 0.39 * sin(z.x * 13.0 - z.y * 10.0 + time * 0.34) + 0.34 * smoothstep(0.58, 2.0, mid_att));
+comp_52=`    col = lerp(col, lerp(float3(0.51, 0.25, 0.09), float3(1.0, 0.78, 0.45), glint), border);
+comp_53=`    float3 porcelain = lerp(float3(0.79, 0.65, 0.48), float3(0.99, 0.91, 0.76), shade);
+comp_54=`    col = lerp(col, porcelain, enamel);
+comp_55=`
+comp_56=`    float radius = length(z);
+comp_57=`    float phase = atan2(z.x, z.y + 0.000001) * M_INV_PI_2;
+comp_58=`    float rings = exp2(-490.0 * abs(radius - 0.252)) +
+comp_59=`                  0.46 * exp2(-440.0 * abs(radius - 0.246));
+comp_60=`    float minuteMarks = clockTick(radius, phase, 0.212, 0.229, 60.0, 0.068, aa);
+comp_61=`    float hourMarks = clockTick(radius, phase, 0.184, 0.232, 12.0, 0.077, aa);
+comp_62=`    float3 ink = float3(0.245, 0.075, 0.106);
+comp_63=`    col = lerp(col, ink, saturate(rings * 0.66 + minuteMarks * 0.5 + hourMarks));
+comp_64=`
+comp_65=`    float fan = abs(sin(phase * 16.0 * M_PI_2));
+comp_66=`    float ornament = exp2(-156.0 * abs(radius - 0.093 - 0.015 * fan));
+comp_67=`    col = lerp(col, float3(0.63, 0.40, 0.20), ornament * (0.28 + 0.44 * smoothstep(0.7, 2.25, treb_att)));
+comp_68=`    float crest = exp2(-318.0 * abs(abs(z.x) + abs(abs(z.y) - 0.312) - 0.032));
+comp_69=`    col = lerp(col, float3(0.66, 0.36, 0.13), crest * enamel);
+comp_70=`
+comp_71=`    float3 theta = clockAngles();
+comp_72=`    float hd = clockHandDistance(z, theta.x, 0.125, 0.025);
+comp_73=`    float md = clockHandDistance(z, theta.y, 0.178, 0.044);
+comp_74=`    float sd = clockHandDistance(z, theta.z, 0.195, 0.052);
+comp_75=`    float hands = max(1.0 - smoothstep(0.006 - aa, 0.006 + aa, hd),
+comp_76=`                      1.0 - smoothstep(0.0039 - aa, 0.0039 + aa, md));
+comp_77=`    col = lerp(col, ink, hands);
+comp_78=`    col = lerp(col, float3(0.65, 0.32, 0.13), 1.0 - smoothstep(0.0012, 0.0012 + aa, sd));
+comp_79=`    col = lerp(col, ink, 1.0 - smoothstep(0.011, 0.011 + aa, radius));
+comp_80=`    ret = saturate(col);
+comp_81=`}

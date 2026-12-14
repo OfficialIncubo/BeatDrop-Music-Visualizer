@@ -1,0 +1,203 @@
+// Ember Reverie - original BeatDrop clock preset
+// Slowly drifting digital clock with ascending flame feedback.
+MILKDROP_PRESET_VERSION=201
+PSVERSION=4
+PSVERSION_WARP=4
+PSVERSION_COMP=4
+[preset00]
+fRating=3.0
+fGammaAdj=1.0
+fDecay=0.88
+fVideoEchoAlpha=0
+bTexWrap=0
+bDarkenCenter=0
+fWaveAlpha=0
+nMotionVectorsX=0
+nMotionVectorsY=0
+mv_a=0
+ob_size=0
+ib_size=0
+b1n=0
+b1x=1
+b1ed=0
+zoom=1
+rot=0
+warp=0
+cx=0.5
+cy=0.5
+dx=0
+dy=0
+sx=1
+sy=1
+warp_1=`// Aspect-correct units, with the short edge one unit long.
+warp_2=`float2 clockMetric()
+warp_3=`{
+warp_4=`    return texsize.xy / max(min(texsize.x, texsize.y), 1.0);
+warp_5=`}
+warp_6=`
+warp_7=`float2 clockPoint(float2 st)
+warp_8=`{
+warp_9=`    return (st - 0.5) * clockMetric() * float2(1.0, -1.0);
+warp_10=`}
+warp_11=`
+warp_12=`// Seven-segment local-time display. Distances are in digit-pitch units.
+warp_13=`float clockBox(float2 p, float2 halfSize)
+warp_14=`{
+warp_15=`    float2 q = abs(p) - halfSize;
+warp_16=`    return max(q.x, q.y);
+warp_17=`}
+warp_18=`
+warp_19=`float clockBar(float2 p)
+warp_20=`{
+warp_21=`    p = abs(p);
+warp_22=`    return max(clockBox(p, float2(0.309, 0.051)), p.x + p.y - 0.337);
+warp_23=`}
+warp_24=`
+warp_25=`float clockSegment(float d, float2 p, float2 center, float vertical, float bits, float invBit)
+warp_26=`{
+warp_27=`    float2 q = p - center;
+warp_28=`    q = lerp(q, q.yx, vertical);
+warp_29=`    return min(d, clockBar(q) + 2.0 * (1.0 - 2.0 * frac(floor(bits * invBit) * 0.5)));
+warp_30=`}
+warp_31=`
+warp_32=`float clockDigitBits(float n)
+warp_33=`{
+warp_34=`    // The legacy D3DX compiler needs a single return from this function.
+warp_35=`    float bits = 63.0;
+warp_36=`    bits = lerp(bits,   6.0, step(0.5, n));
+warp_37=`    bits = lerp(bits,  91.0, step(1.5, n));
+warp_38=`    bits = lerp(bits,  79.0, step(2.5, n));
+warp_39=`    bits = lerp(bits, 102.0, step(3.5, n));
+warp_40=`    bits = lerp(bits, 109.0, step(4.5, n));
+warp_41=`    bits = lerp(bits, 125.0, step(5.5, n));
+warp_42=`    bits = lerp(bits,   7.0, step(6.5, n));
+warp_43=`    bits = lerp(bits, 127.0, step(7.5, n));
+warp_44=`    bits = lerp(bits, 111.0, step(8.5, n));
+warp_45=`    return bits;
+warp_46=`}
+warp_47=`
+warp_48=`float clockDisplay(float2 p)
+warp_49=`{
+warp_50=`    // Narrow separator columns keep HH:MM:SS readable on a portrait screen.
+warp_51=`    const float groupPitch = 2.55;
+warp_52=`    float x = p.x + 3.55;
+warp_53=`    float group = clamp(floor(x / groupPitch), 0.0, 2.0);
+warp_54=`    float inGroup = x - groupPitch * group;
+warp_55=`    float useColon = (1.0 - step(1.5, group)) * step(2.0, inGroup);
+warp_56=`    float2 dotPos = float2(inGroup - 2.275, abs(p.y) - 0.164);
+warp_57=`    float colon = length(dotPos) - 0.064;
+warp_58=`
+warp_59=`    // Select the separator or the digit after computing their distances.
+warp_60=`
+warp_61=`    float units = floor(0.01 + (group < 0.5 ? sysTimeHour :
+warp_62=`                  group < 1.5 ? sysTimeMinute : sysTimeSecond));
+warp_63=`    float high = floor(units * 0.1);
+warp_64=`    float digit = inGroup < 1.0 ? high : units - 10.0 * high;
+warp_65=`    float2 q = float2(inGroup - (inGroup < 1.0 ? 0.5 : 1.5), p.y);
+warp_66=`    float bits = clockDigitBits(digit);
+warp_67=`    float d = 2.0;
+warp_68=`    d = clockSegment(d, q, float2(0.0, 0.749), 0.0, bits, 1.0);
+warp_69=`    d = clockSegment(d, q, float2(0.337, 0.3745), 1.0, bits, 0.5);
+warp_70=`    d = clockSegment(d, q, float2(0.337, -0.3745), 1.0, bits, 0.25);
+warp_71=`    d = clockSegment(d, q, float2(0.0, -0.749), 0.0, bits, 0.125);
+warp_72=`    d = clockSegment(d, q, float2(-0.337, -0.3745), 1.0, bits, 0.0625);
+warp_73=`    d = clockSegment(d, q, float2(-0.337, 0.3745), 1.0, bits, 0.03125);
+warp_74=`    d = clockSegment(d, q, float2(0.0, 0.0), 0.0, bits, 0.015625);
+warp_75=`    return lerp(d, colon, useColon);
+warp_76=`}
+warp_77=`
+warp_78=`float emberHash(float2 cell)
+warp_79=`{
+warp_80=`    cell = frac(cell * float2(0.1031, 0.1099));
+warp_81=`    cell += dot(cell, cell.yx + 19.19);
+warp_82=`    return frac(cell.x * cell.y);
+warp_83=`}
+warp_84=`
+warp_85=`float emberNoise(float2 p)
+warp_86=`{
+warp_87=`    float2 cell = floor(p);
+warp_88=`    float2 t = frac(p);
+warp_89=`    t = t * t * (3.0 - 2.0 * t);
+warp_90=`    return lerp(lerp(emberHash(cell), emberHash(cell + float2(1.0, 0.0)), t.x),
+warp_91=`                lerp(emberHash(cell + float2(0.0, 1.0)), emberHash(cell + 1.0), t.x), t.y);
+warp_92=`}
+warp_93=`
+warp_94=`shader_body
+warp_95=`{
+warp_96=`    float2 st = saturate(uv_orig);
+warp_97=`    float2 metric = clockMetric();
+warp_98=`    float2 p = clockPoint(st);
+warp_99=`    float dt = 1.0 / clamp(fps, 24.0, 240.0);
+warp_100=`
+warp_101=`    // Low-frequency drift and a small clockwise/counterclockwise tilt.
+warp_102=`    p -= float2(0.046 * sin(time * 0.19), 0.032 * sin(time * 0.151) - 0.035);
+warp_103=`    float tilt = 0.137 * sin(time * 0.226);
+warp_104=`    float c = cos(tilt);
+warp_105=`    float s = sin(tilt);
+warp_106=`    p = float2(c * p.x + s * p.y, -s * p.x + c * p.y);
+warp_107=`    float pitch = 0.105 * (1.0 + 0.028 * sin(time * 0.24));
+warp_108=`    float glyph = clockDisplay(p / pitch);
+warp_109=`    float aa = max(0.009, 0.80 / (pitch * max(min(texsize.x, texsize.y), 1.0)));
+warp_110=`    float core = 1.0 - smoothstep(-aa, aa, glyph);
+warp_111=`    float low = smoothstep(0.65, 2.4, bass_att);
+warp_112=`    float middle = smoothstep(0.75, 2.3, mid_att);
+warp_113=`
+warp_114=`    // Flow in the screen's vertical direction as the source slowly tilts.
+warp_115=`    float2 world = clockPoint(st);
+warp_116=`    float large = emberNoise(world * float2(15.0, 12.0) + float2(0.23, -1.05) * time);
+warp_117=`    float fine = emberNoise(world * float2(42.0, 32.0) + float2(-0.49, -2.52) * time);
+warp_118=`    float wake = lerp(large, fine, 0.32);
+warp_119=`    float lift = 0.202 + 0.155 * wake + 0.098 * low;
+warp_120=`    float lateral = (large - 0.5) * (0.17 + 0.068 * middle) + (fine - 0.5) * 0.056;
+warp_121=`    float2 oldUV = st + dt * float2(lateral, lift) / metric;
+warp_122=`    float tap = max(texsize.z, 0.00055) * 0.64;
+warp_123=`    float3 old = 0.76 * tex2D(sampler_fc_main, saturate(oldUV)).rgb;
+warp_124=`    old += 0.12 * tex2D(sampler_fc_main, saturate(oldUV + float2(tap, 0.0))).rgb;
+warp_125=`    old += 0.12 * tex2D(sampler_fc_main, saturate(oldUV - float2(tap, 0.0))).rgb;
+warp_126=`    old *= step(oldUV.y, 1.0);
+warp_127=`
+warp_128=`    // Red stores heat, green carries the crisp glyph, and blue stores smoke.
+warp_129=`    float flameSeed = exp2(-max(glyph, 0.0) * (11.8 - 3.2 * low));
+warp_130=`    flameSeed *= (0.58 + 0.42 * smoothstep(0.27, 0.76, wake));
+warp_131=`    flameSeed *= smoothstep(-0.035, 0.075, p.y) * 0.36;
+warp_132=`    float cooling = lerp(4.4, 2.0, smoothstep(0.31, 0.76, wake));
+warp_133=`    float heat = max(max(core * 0.94, flameSeed), old.r * exp2(-dt * cooling));
+warp_134=`    float smoke = old.b * exp2(-dt * 3.0);
+warp_135=`    smoke += old.r * (1.0 - old.r) * (1.0 - exp2(-dt * 4.3));
+warp_136=`    ret = saturate(float3(heat, core, smoke));
+warp_137=`}
+comp_1=`// Aspect-correct units, with the short edge one unit long.
+comp_2=`float2 clockMetric()
+comp_3=`{
+comp_4=`    return texsize.xy / max(min(texsize.x, texsize.y), 1.0);
+comp_5=`}
+comp_6=`
+comp_7=`float2 clockPoint(float2 st)
+comp_8=`{
+comp_9=`    return (st - 0.5) * clockMetric() * float2(1.0, -1.0);
+comp_10=`}
+comp_11=`
+comp_12=`shader_body
+comp_13=`{
+comp_14=`    float2 p = clockPoint(uv);
+comp_15=`    float2 st = saturate(uv);
+comp_16=`    float3 fire = tex2D(sampler_fc_main, st).rgb;
+comp_17=`    float3 bloom = GetBlur1(st);
+comp_18=`    float2 center = p - float2(0.0, -0.035);
+comp_19=`    float haze = exp2(-11.0 * dot(center * float2(0.78, 1.38), center * float2(0.78, 1.38)));
+comp_20=`    float silk = 0.5 + 0.5 * sin(11.0 * p.y + 3.6 * p.x +
+comp_21=`                 0.70 * sin(14.0 * p.x - time * 0.23) + time * 0.34);
+comp_22=`    float3 col = float3(0.012, 0.008, 0.018) + haze *
+comp_23=`                 (0.18 + 0.82 * silk) * float3(0.066, 0.020, 0.026);
+comp_24=`    // Temperature separates a white-hot base, gold tongues and red wisps.
+comp_25=`    float heat = fire.r;
+comp_26=`    float3 flame = lerp(float3(0.92, 0.025, 0.008), float3(1.00, 0.31, 0.022),
+comp_27=`                        smoothstep(0.10, 0.49, heat));
+comp_28=`    flame = lerp(flame, float3(1.00, 0.83, 0.31), smoothstep(0.48, 0.91, heat));
+comp_29=`    float flameMask = smoothstep(0.015, 0.54, heat);
+comp_30=`    float3 smoke = float3(0.32, 0.15, 0.11) * fire.b * (1.0 - flameMask);
+comp_31=`    col += smoke + flame * flameMask;
+comp_32=`    col += bloom.r * float3(0.31, 0.104, 0.021) * (1.0 + 0.32 * smoothstep(0.7, 2.3, bass_att));
+comp_33=`    col = lerp(col, float3(1.0, 0.955, 0.81), fire.g);
+comp_34=`    ret = saturate(col);
+comp_35=`}

@@ -1,0 +1,151 @@
+// Aurora Over the Ridge - original BeatDrop clock preset
+// Mint digital clock under a drifting aurora and alpine silhouettes.
+MILKDROP_PRESET_VERSION=201
+PSVERSION=4
+PSVERSION_WARP=0
+PSVERSION_COMP=4
+[preset00]
+fRating=3.0
+fGammaAdj=1.0
+fDecay=0.88
+fVideoEchoAlpha=0
+bTexWrap=0
+bDarkenCenter=0
+fWaveAlpha=0
+nMotionVectorsX=0
+nMotionVectorsY=0
+mv_a=0
+ob_size=0
+ib_size=0
+b1n=0
+b1x=1
+b1ed=0
+zoom=1
+rot=0
+warp=0
+cx=0.5
+cy=0.5
+dx=0
+dy=0
+sx=1
+sy=1
+comp_1=`// Aspect-correct units, with the short edge one unit long.
+comp_2=`float2 clockMetric()
+comp_3=`{
+comp_4=`    return texsize.xy / max(min(texsize.x, texsize.y), 1.0);
+comp_5=`}
+comp_6=`
+comp_7=`float2 clockPoint(float2 st)
+comp_8=`{
+comp_9=`    return (st - 0.5) * clockMetric() * float2(1.0, -1.0);
+comp_10=`}
+comp_11=`
+comp_12=`// Seven-segment local-time display. Distances are in digit-pitch units.
+comp_13=`float clockBox(float2 p, float2 halfSize)
+comp_14=`{
+comp_15=`    float2 q = abs(p) - halfSize;
+comp_16=`    return max(q.x, q.y);
+comp_17=`}
+comp_18=`
+comp_19=`float clockBar(float2 p)
+comp_20=`{
+comp_21=`    p = abs(p);
+comp_22=`    return max(clockBox(p, float2(0.309, 0.051)), p.x + p.y - 0.337);
+comp_23=`}
+comp_24=`
+comp_25=`float clockSegment(float d, float2 p, float2 center, float vertical, float bits, float invBit)
+comp_26=`{
+comp_27=`    float2 q = p - center;
+comp_28=`    q = lerp(q, q.yx, vertical);
+comp_29=`    return min(d, clockBar(q) + 2.0 * (1.0 - 2.0 * frac(floor(bits * invBit) * 0.5)));
+comp_30=`}
+comp_31=`
+comp_32=`float clockDigitBits(float n)
+comp_33=`{
+comp_34=`    // The legacy D3DX compiler needs a single return from this function.
+comp_35=`    float bits = 63.0;
+comp_36=`    bits = lerp(bits,   6.0, step(0.5, n));
+comp_37=`    bits = lerp(bits,  91.0, step(1.5, n));
+comp_38=`    bits = lerp(bits,  79.0, step(2.5, n));
+comp_39=`    bits = lerp(bits, 102.0, step(3.5, n));
+comp_40=`    bits = lerp(bits, 109.0, step(4.5, n));
+comp_41=`    bits = lerp(bits, 125.0, step(5.5, n));
+comp_42=`    bits = lerp(bits,   7.0, step(6.5, n));
+comp_43=`    bits = lerp(bits, 127.0, step(7.5, n));
+comp_44=`    bits = lerp(bits, 111.0, step(8.5, n));
+comp_45=`    return bits;
+comp_46=`}
+comp_47=`
+comp_48=`float clockDisplay(float2 p)
+comp_49=`{
+comp_50=`    // Narrow separator columns keep HH:MM:SS readable on a portrait screen.
+comp_51=`    const float groupPitch = 2.55;
+comp_52=`    float x = p.x + 3.55;
+comp_53=`    float group = clamp(floor(x / groupPitch), 0.0, 2.0);
+comp_54=`    float inGroup = x - groupPitch * group;
+comp_55=`    float useColon = (1.0 - step(1.5, group)) * step(2.0, inGroup);
+comp_56=`    float2 dotPos = float2(inGroup - 2.275, abs(p.y) - 0.164);
+comp_57=`    float colon = length(dotPos) - 0.064;
+comp_58=`
+comp_59=`    // Select the separator or the digit after computing their distances.
+comp_60=`
+comp_61=`    float units = floor(0.01 + (group < 0.5 ? sysTimeHour :
+comp_62=`                  group < 1.5 ? sysTimeMinute : sysTimeSecond));
+comp_63=`    float high = floor(units * 0.1);
+comp_64=`    float digit = inGroup < 1.0 ? high : units - 10.0 * high;
+comp_65=`    float2 q = float2(inGroup - (inGroup < 1.0 ? 0.5 : 1.5), p.y);
+comp_66=`    float bits = clockDigitBits(digit);
+comp_67=`    float d = 2.0;
+comp_68=`    d = clockSegment(d, q, float2(0.0, 0.749), 0.0, bits, 1.0);
+comp_69=`    d = clockSegment(d, q, float2(0.337, 0.3745), 1.0, bits, 0.5);
+comp_70=`    d = clockSegment(d, q, float2(0.337, -0.3745), 1.0, bits, 0.25);
+comp_71=`    d = clockSegment(d, q, float2(0.0, -0.749), 0.0, bits, 0.125);
+comp_72=`    d = clockSegment(d, q, float2(-0.337, -0.3745), 1.0, bits, 0.0625);
+comp_73=`    d = clockSegment(d, q, float2(-0.337, 0.3745), 1.0, bits, 0.03125);
+comp_74=`    d = clockSegment(d, q, float2(0.0, 0.0), 0.0, bits, 0.015625);
+comp_75=`    return lerp(d, colon, useColon);
+comp_76=`}
+comp_77=`
+comp_78=`float clockStarHash(float2 cell)
+comp_79=`{
+comp_80=`    return frac(sin(dot(cell, float2(47.7, 169.3))) * 16941.46);
+comp_81=`}
+comp_82=`
+comp_83=`shader_body
+comp_84=`{
+comp_85=`    float2 p = clockPoint(uv);
+comp_86=`    float moving = time * 0.124;
+comp_87=`    float thread = p.y - 0.24 - (0.10 + 0.055 * smoothstep(0.7, 2.35, bass_att)) * sin(3.1 * p.x + moving)
+comp_88=`                   - 0.045 * sin(7.7 * p.x - moving * 0.92);
+comp_89=`    float fold = sin(p.x * 40.0 + thread * 16.0 + 1.7 * sin(p.x * 9.0 - moving));
+comp_90=`    float curtain = exp2(-17.0 * abs(thread)) * (0.43 + 0.57 * pow(saturate(0.5 + 0.5 * fold), 3.0));
+comp_91=`    float veil = exp2(-8.8 * abs(thread + 0.086)) * exp2(-0.65 * abs(p.x));
+comp_92=`    float3 col = float3(0.012, 0.023, 0.065);
+comp_93=`    col += curtain * float3(0.085, 0.63, 0.38) * (0.77 + 0.65 * smoothstep(0.55, 2.35, mid_att)) + veil * float3(0.095, 0.10, 0.29);
+comp_94=`    float2 starUV = p * 54.0;
+comp_95=`    float2 id = floor(starUV);
+comp_96=`    float hash = clockStarHash(id);
+comp_97=`    float star = step(0.973, hash) * exp2(-14.0 * length(frac(starUV) - 0.5));
+comp_98=`    col += star * (0.30 + 0.70 * pow(saturate(0.5 + 0.5 * sin(hash * 900.0 + time * 0.40)), 2.0))
+comp_99=`                * float3(0.66, 0.86, 1.0) * (0.80 + 0.74 * smoothstep(0.65, 2.3, treb_att));
+comp_100=`
+comp_101=`    // Layered silhouettes keep the sky and display visually separate.
+comp_102=`    float rear = -0.194 + 0.066 * sin(8.7 * p.x + 0.7) +
+comp_103=`                 0.050 * abs(sin(16.0 * p.x + 1.1));
+comp_104=`    float front = -0.312 + 0.052 * sin(9.8 * p.x + 1.6) +
+comp_105=`                  0.034 * abs(sin(21.3 * p.x + 0.18));
+comp_106=`    col = lerp(col, float3(0.037, 0.063, 0.120), 1.0 - smoothstep(-0.004, 0.004, p.y - rear));
+comp_107=`    col = lerp(col, float3(0.012, 0.023, 0.040), 1.0 - smoothstep(-0.004, 0.004, p.y - front));
+comp_108=`    col += exp2(-235.0 * abs(p.y - rear)) * step(front, p.y) * float3(0.062, 0.12, 0.17);
+comp_109=`
+comp_110=`    float2 labelPoint = p - float2(0.0, -0.13);
+comp_111=`    float pitch = 0.084;
+comp_112=`    float d = clockDisplay(labelPoint / pitch);
+comp_113=`    float aa = 0.85 / (pitch * max(220.0, min(texsize.x, texsize.y)));
+comp_114=`    float mask = 1.0 - smoothstep(-aa, aa, d);
+comp_115=`    float plate = 1.0 - smoothstep(0.0, 0.035, clockBox(labelPoint, float2(0.317, 0.082)));
+comp_116=`    col = lerp(col, float3(0.012, 0.035, 0.054), plate * 0.76);
+comp_117=`    col += exp2(-max(d, 0.0) * 13.0) * float3(0.056, 0.28, 0.22);
+comp_118=`    col = lerp(col, float3(0.70, 1.0, 0.86), mask);
+comp_119=`    ret = saturate(col);
+comp_120=`}
