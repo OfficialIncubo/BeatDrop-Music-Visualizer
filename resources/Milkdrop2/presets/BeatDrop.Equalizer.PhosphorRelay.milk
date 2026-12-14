@@ -63,13 +63,13 @@ warp_29=`    float level = max(get_fft_hz(hz), 0.84 * max(get_fft_hz(leftHz), ge
 warp_30=`    float peak = max(get_fft_peak_hz(hz), 0.84 * max(get_fft_peak_hz(leftHz), get_fft_peak_hz(rightHz)));
 warp_31=`    float gain = lerp(1.23, 2.45, t);
 warp_32=`    float height = 0.93 * saturate(1.0 - exp2(-level * gain));
-warp_33=`    float peakHeight = 0.93 * saturate(1.0 - exp2(-peak * gain));
+warp_33=`    float peakHeight = max(height, 0.93 * saturate(1.0 - exp2(-peak * gain)));
 warp_34=`    float row = cell.y + 0.5;
 warp_35=`    float y = row / rows;
-warp_36=`    float lit = step(row, height * rows);
-warp_37=`    float peakLed = step(0.025, peakHeight) *
-warp_38=`                    (1.0 - step(0.51, abs(row - floor(peakHeight * rows) - 0.5))) *
-warp_39=`                    (1.0 - lit);
+warp_36=`    float liveCells = floor(height * rows + 0.5);
+warp_37=`    float lit = step(row, liveCells);
+warp_38=`    float peakRow = clamp(max(liveCells, floor(peakHeight * rows + 0.5)) - 0.5, 0.5, rows - 0.5);
+warp_39=`    float peakLed = step(0.025, peakHeight) * (1.0 - step(0.51, abs(row - peakRow)));
 warp_40=`
 warp_41=`    float3 ink = lerp(float3(0.70, 0.025, 0.49), float3(0.44, 0.14, 0.99),
 warp_42=`                      smoothstep(0.12, 0.57, y));
@@ -81,7 +81,7 @@ warp_47=`
 warp_48=`    // Time-quantized packets collect on the old peaks and rise into the dark.
 warp_49=`    float tick = floor(time * 13.0);
 warp_50=`    float spark = relay_hash(float2(cell.x + tick * 3.0, cell.y + tick));
-warp_51=`    float above = row - peakHeight * rows;
+warp_51=`    float above = row - peakRow;
 warp_52=`    float packet = step(0.82, spark) * step(0.0, above) * exp2(-0.19 * above);
 warp_53=`    packet *= smoothstep(0.025, 0.17, peakHeight);
 warp_54=`    float3 amber = lerp(float3(1.0, 0.28, 0.065), float3(0.76, 1.0, 0.30), spark);
@@ -96,7 +96,7 @@ warp_62=`
 warp_63=`    float3 panelDark = lerp(float3(0.019, 0.006, 0.026), float3(0.006, 0.020, 0.029), pos.y * -1.0 + 1.0);
 warp_64=`    ret = max(trail, panelDark * (0.37 + 0.63 * led) + bars + peaks);
 warp_65=`}
-comp_1=`float relay_line(float2 p)
+comp_1=`sampler2D sampler_rand00; float relay_line(float2 p)
 comp_2=`{
 comp_3=`    return frac(sin(dot(p, float2(45.1, 78.9))) * 18376.23);
 comp_4=`}
@@ -123,5 +123,7 @@ comp_24=`    float scan = 0.87 + 0.13 * cos(2.0943951 * uv.y / pixel.y);
 comp_25=`    float beam = 0.026 * (1.0 - smoothstep(0.0, 0.033, abs(uv.y - frac(time * 0.27))));
 comp_26=`    float2 edge = 2.0 * uv - 1.0;
 comp_27=`    float vignette = 1.0 - 0.27 * dot(edge * edge, float2(0.50, 0.55));
-comp_28=`    ret = saturate((rgb * scan + 0.27 * bloom + beam * rgb.bgr) * vignette);
-comp_29=`}
+comp_28=`    float grain = dot(tex2D(sampler_rand00, uv * 3.8 + rand_preset.xz).rgb, float3(0.22, 0.64, 0.14));
+comp_29=`    float textureGain = 1.0 + 0.42 * step(0.55, rand_preset.y) * (grain - 0.5);
+comp_30=`    ret = saturate((rgb * scan + 0.27 * bloom + beam * rgb.bgr) * vignette * textureGain);
+comp_31=`}

@@ -1,0 +1,107 @@
+// ObsidianOrgan - Original BeatDrop FFT preset
+// Perspective pipe ranks rise from a dark floor, with hot rims and reflections.
+MILKDROP_PRESET_VERSION=201
+PSVERSION=4
+PSVERSION_WARP=0
+PSVERSION_COMP=4
+[preset00]
+fRating=3.0
+fGammaAdj=1.0
+fDecay=0.93
+FFTAttack=0.73
+FFTDecay=0.64
+fVideoEchoAlpha=0
+bTexWrap=0
+bDarkenCenter=0
+fWaveAlpha=0
+nMotionVectorsX=0
+nMotionVectorsY=0
+mv_a=0
+ob_size=0
+ib_size=0
+zoom=1
+rot=0
+warp=0
+cx=0.5
+cy=0.5
+dx=0
+dy=0
+sx=1
+sy=1
+comp_1=`sampler2D sampler_rand00;
+comp_2=`
+comp_3=`float2 eqPoint(float2 st)
+comp_4=`{
+comp_5=`    float2 scale = texsize.xy / max(1.0, min(texsize.x, texsize.y));
+comp_6=`    return (st - 0.5) * scale * float2(1.0, -1.0);
+comp_7=`}
+comp_8=`
+comp_9=`float eqHash(float2 v)
+comp_10=`{
+comp_11=`    v = frac(v * float2(0.1031, 0.11369));
+comp_12=`    v += dot(v, v.yx + 19.19);
+comp_13=`    return frac(v.x * v.y);
+comp_14=`}
+comp_15=`
+comp_16=`// Live and held heights share three frequency taps and the same gain curve.
+comp_17=`float2 eqBand(float bin, float count)
+comp_18=`{
+comp_19=`    float u = (clamp(bin, 0.0, count - 1.0) + 0.5) / count;
+comp_20=`    float hz = 49.0 * exp2(8.35 * u);
+comp_21=`    float span = exp2(3.75 / count);
+comp_22=`    float2 center = float2(get_fft_hz(hz), get_fft_peak_hz(hz));
+comp_23=`    float2 lower = float2(get_fft_hz(hz / span), get_fft_peak_hz(hz / span));
+comp_24=`    float2 upper = float2(get_fft_hz(hz * span), get_fft_peak_hz(hz * span));
+comp_25=`    float2 energy = max(center, 0.86 * max(lower, upper));
+comp_26=`    float2 height = 1.0 - exp2(-energy * lerp(1.6, 3.8, u));
+comp_27=`    return float2(height.x, max(height.x, height.y));
+comp_28=`}
+comp_29=`
+comp_30=`float eqLevel(float bin, float count)
+comp_31=`{
+comp_32=`    return eqBand(bin, count).x;
+comp_33=`}
+comp_34=`
+comp_35=`float eqStroke(float dist, float width, float feather)
+comp_36=`{
+comp_37=`    return 1.0 - smoothstep(width, width + feather, abs(dist));
+comp_38=`}
+comp_39=`
+comp_40=`float3 eqMaterial(float3 col, float2 coords, float amount)
+comp_41=`{
+comp_42=`    // One random texture per preset load. Independently hide it on most loads.
+comp_43=`    float show = step(0.55, rand_preset.y);
+comp_44=`    float grain = dot(tex2D(sampler_rand00, float2(coords.x, -coords.y) + rand_preset.xz).rgb,
+comp_45=`                      float3(0.22, 0.64, 0.14));
+comp_46=`    return col * (1.0 + show * amount * (grain - 0.5));
+comp_47=`}
+comp_48=`
+comp_49=`shader_body
+comp_50=`{
+comp_51=`
+comp_52=`    float2 p = eqPoint(uv);
+comp_53=`    float fromFloor = p.y + 0.214;
+comp_54=`    float reflection = 1.0 - smoothstep(-0.006, 0.006, fromFloor);
+comp_55=`    float height = lerp(fromFloor, -fromFloor * 1.60, reflection);
+comp_56=`    float u = (p.x + 0.46) / 0.92;
+comp_57=`    float scale = 45.0;
+comp_58=`    float column = floor(u * scale);
+comp_59=`    float2 spectrum = eqBand(column, scale);
+comp_60=`    float energy = spectrum.x;
+comp_61=`    float peak = spectrum.y;
+comp_62=`    float top = 0.37 * energy;
+comp_63=`    float2 local = float2(frac(u * scale) - 0.5, height);
+comp_64=`    float body = eqStroke(local.x, 0.31, 0.10) * smoothstep(0.0, 0.004, height) *
+comp_65=`                 (1.0 - smoothstep(top - 0.002, top + 0.005, height));
+comp_66=`    float cap = eqStroke(height - top, 0.0015, 0.005) * eqStroke(local.x, 0.27, 0.14) * step(0.015, energy);
+comp_67=`    float halo = eqStroke(height - peak * 0.37, 0.001, 0.004) * step(0.06, peak) *
+comp_68=`                 eqStroke(local.x, 0.10, 0.24);
+comp_69=`    float metal = 0.15 + 0.72 * exp2(-20.0 * abs(local.x + 0.1));
+comp_70=`    float3 tone = lerp(float3(0.38, 0.29, 0.64), float3(0.30, 0.79, 0.89), saturate(u));
+comp_71=`    float3 pipe = tone * body * metal + cap * float3(1.0, 0.76, 0.41) + 0.26 * halo * tone;
+comp_72=`    float floorMask = step(0.0, u) * step(u, 1.0);
+comp_73=`    float3 col = float3(0.016, 0.015, 0.029) + float3(0.036, 0.030, 0.048) * exp2(-5.4 * length(p));
+comp_74=`    col += pipe * floorMask * (1.0 - reflection * 0.71) * exp2(-8.0 * height * reflection);
+comp_75=`    col += float3(0.16, 0.13, 0.19) * exp2(-133.0 * abs(fromFloor)) * 0.48;
+comp_76=`    ret = saturate(eqMaterial(col, float2(u * 5.0, height * 8.0), 0.46));
+comp_77=`}

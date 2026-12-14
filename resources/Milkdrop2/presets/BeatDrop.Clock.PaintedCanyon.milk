@@ -1,0 +1,239 @@
+// PaintedCanyon - BeatDrop day/night landscape clock
+// Wind-carved sandstone, distant mesas, and cool moonlit shadows.
+// Stylized solar cycle follows local time: dawn near 06:00, dusk near 18:00.
+MILKDROP_PRESET_VERSION=201
+PSVERSION=4
+PSVERSION_WARP=0
+PSVERSION_COMP=4
+[preset00]
+fRating=3.0
+fGammaAdj=1.0
+fDecay=0.88
+fVideoEchoAlpha=0
+bTexWrap=0
+bDarkenCenter=0
+fWaveAlpha=0
+nMotionVectorsX=0
+nMotionVectorsY=0
+mv_a=0
+ob_size=0
+ib_size=0
+zoom=1
+rot=0
+warp=0
+cx=0.5
+cy=0.5
+dx=0
+dy=0
+sx=1
+sy=1
+comp_1=`// Aspect-correct units, with the short edge one unit long.
+comp_2=`float2 clockMetric()
+comp_3=`{
+comp_4=`    return texsize.xy / max(min(texsize.x, texsize.y), 1.0);
+comp_5=`}
+comp_6=`
+comp_7=`float2 clockPoint(float2 st)
+comp_8=`{
+comp_9=`    return (st - 0.5) * clockMetric() * float2(1.0, -1.0);
+comp_10=`}
+comp_11=`
+comp_12=`// Seven-segment local-time display. Distances are in digit-pitch units.
+comp_13=`float clockBox(float2 p, float2 halfSize)
+comp_14=`{
+comp_15=`    float2 q = abs(p) - halfSize;
+comp_16=`    return max(q.x, q.y);
+comp_17=`}
+comp_18=`
+comp_19=`float clockBar(float2 p)
+comp_20=`{
+comp_21=`    p = abs(p);
+comp_22=`    return max(clockBox(p, float2(0.309, 0.051)), p.x + p.y - 0.337);
+comp_23=`}
+comp_24=`
+comp_25=`float clockSegment(float d, float2 p, float2 center, float vertical, float bits, float invBit)
+comp_26=`{
+comp_27=`    float2 q = p - center;
+comp_28=`    q = lerp(q, q.yx, vertical);
+comp_29=`    return min(d, clockBar(q) + 2.0 * (1.0 - 2.0 * frac(floor(bits * invBit) * 0.5)));
+comp_30=`}
+comp_31=`
+comp_32=`float clockDigitBits(float n)
+comp_33=`{
+comp_34=`    // The legacy D3DX compiler needs a single return from this function.
+comp_35=`    float bits = 63.0;
+comp_36=`    bits = lerp(bits,   6.0, step(0.5, n));
+comp_37=`    bits = lerp(bits,  91.0, step(1.5, n));
+comp_38=`    bits = lerp(bits,  79.0, step(2.5, n));
+comp_39=`    bits = lerp(bits, 102.0, step(3.5, n));
+comp_40=`    bits = lerp(bits, 109.0, step(4.5, n));
+comp_41=`    bits = lerp(bits, 125.0, step(5.5, n));
+comp_42=`    bits = lerp(bits,   7.0, step(6.5, n));
+comp_43=`    bits = lerp(bits, 127.0, step(7.5, n));
+comp_44=`    bits = lerp(bits, 111.0, step(8.5, n));
+comp_45=`    return bits;
+comp_46=`}
+comp_47=`
+comp_48=`float clockDisplay(float2 p)
+comp_49=`{
+comp_50=`    // Narrow separator columns keep HH:MM:SS readable on a portrait screen.
+comp_51=`    const float groupPitch = 2.55;
+comp_52=`    float x = p.x + 3.55;
+comp_53=`    float group = clamp(floor(x / groupPitch), 0.0, 2.0);
+comp_54=`    float inGroup = x - groupPitch * group;
+comp_55=`    float useColon = (1.0 - step(1.5, group)) * step(2.0, inGroup);
+comp_56=`    float2 dotPos = float2(inGroup - 2.275, abs(p.y) - 0.164);
+comp_57=`    float colon = length(dotPos) - 0.064;
+comp_58=`
+comp_59=`    // Select the separator or the digit after computing their distances.
+comp_60=`
+comp_61=`    float units = floor(0.01 + (group < 0.5 ? sysTimeHour :
+comp_62=`                  group < 1.5 ? sysTimeMinute : sysTimeSecond));
+comp_63=`    float high = floor(units * 0.1);
+comp_64=`    float digit = inGroup < 1.0 ? high : units - 10.0 * high;
+comp_65=`    float2 q = float2(inGroup - (inGroup < 1.0 ? 0.5 : 1.5), p.y);
+comp_66=`    float bits = clockDigitBits(digit);
+comp_67=`    float d = 2.0;
+comp_68=`    d = clockSegment(d, q, float2(0.0, 0.749), 0.0, bits, 1.0);
+comp_69=`    d = clockSegment(d, q, float2(0.337, 0.3745), 1.0, bits, 0.5);
+comp_70=`    d = clockSegment(d, q, float2(0.337, -0.3745), 1.0, bits, 0.25);
+comp_71=`    d = clockSegment(d, q, float2(0.0, -0.749), 0.0, bits, 0.125);
+comp_72=`    d = clockSegment(d, q, float2(-0.337, -0.3745), 1.0, bits, 0.0625);
+comp_73=`    d = clockSegment(d, q, float2(-0.337, 0.3745), 1.0, bits, 0.03125);
+comp_74=`    d = clockSegment(d, q, float2(0.0, 0.0), 0.0, bits, 0.015625);
+comp_75=`    return lerp(d, colon, useColon);
+comp_76=`}
+comp_77=`
+comp_78=`float landscapeHash(float2 p)
+comp_79=`{
+comp_80=`    p = frac(p * float2(0.1031, 0.0973));
+comp_81=`    p += dot(p, p.yx + 19.19);
+comp_82=`    return frac(p.x * p.y);
+comp_83=`}
+comp_84=`
+comp_85=`float landscapeNoise(float2 p)
+comp_86=`{
+comp_87=`    float2 cell = floor(p);
+comp_88=`    float2 f = frac(p);
+comp_89=`    f = f * f * (3.0 - 2.0 * f);
+comp_90=`    return lerp(lerp(landscapeHash(cell), landscapeHash(cell + float2(1.0, 0.0)), f.x),
+comp_91=`                lerp(landscapeHash(cell + float2(0.0, 1.0)), landscapeHash(cell + 1.0), f.x), f.y);
+comp_92=`}
+comp_93=`
+comp_94=`float landscapeDetail(float2 p)
+comp_95=`{
+comp_96=`    return 0.57 * landscapeNoise(p) + 0.28 * landscapeNoise(p * 2.17 + 7.3) +
+comp_97=`           0.15 * landscapeNoise(p * 4.36 - 3.8);
+comp_98=`}
+comp_99=`
+comp_100=`float landscapePhase()
+comp_101=`{
+comp_102=`    return M_PI_2 * (sysTimeTotalSeconds / 86400.0 - 0.5);
+comp_103=`}
+comp_104=`
+comp_105=`float3 landscapeLight(float phase)
+comp_106=`{
+comp_107=`    float sun = cos(phase);
+comp_108=`    float daylight = smoothstep(-0.19, 0.30, sun);
+comp_109=`    float twilight = exp2(-18.0 * sun * sun) * (1.0 - 0.45 * daylight);
+comp_110=`    return float3(daylight, twilight, sun);
+comp_111=`}
+comp_112=`
+comp_113=`float2 landscapeSun(float phase, float horizon)
+comp_114=`{
+comp_115=`    return float2(0.43 * clockMetric().x * sin(phase), horizon + 0.37 * cos(phase));
+comp_116=`}
+comp_117=`
+comp_118=`float3 landscapeSky(float2 p, float horizon, float phase, float3 light, float3 warm, float cloudAmount)
+comp_119=`{
+comp_120=`    float h = saturate((p.y - horizon) * 1.68);
+comp_121=`    float3 night = lerp(float3(0.048, 0.069, 0.125), float3(0.009, 0.016, 0.042), h);
+comp_122=`    float3 blue = lerp(float3(0.69, 0.82, 0.88), float3(0.16, 0.39, 0.66), h);
+comp_123=`    float3 col = lerp(night, blue, light.x);
+comp_124=`    float2 sun = landscapeSun(phase, horizon);
+comp_125=`    float2 moon = landscapeSun(phase + M_PI, horizon);
+comp_126=`    float sunset = exp2(-6.0 * abs(p.y - horizon) - 2.5 * abs(p.x - sun.x));
+comp_127=`    col = lerp(col, warm, light.y * sunset * 0.85);
+comp_128=`
+comp_129=`    float2 starGrid = p * 126.0;
+comp_130=`    float2 id = floor(starGrid);
+comp_131=`    float starSeed = landscapeHash(id);
+comp_132=`    float2 starCenter = 0.25 + 0.5 * float2(starSeed, landscapeHash(id + 17.0));
+comp_133=`    float star = step(0.983, starSeed) * exp2(-13.0 * length(frac(starGrid) - starCenter));
+comp_134=`    col += star * float3(0.65, 0.79, 1.0) * (1.0 - smoothstep(0.01, 0.33, light.x)) * smoothstep(0.01, 0.13, p.y - horizon);
+comp_135=`    float sd = length(p - sun);
+comp_136=`    float md = length(p - moon);
+comp_137=`    float sunDisc = (1.0 - smoothstep(0.018, 0.020, sd)) * smoothstep(-0.025, 0.02, light.z);
+comp_138=`    float moonShadow = 1.0 - smoothstep(0.019, 0.021, length(p - moon - float2(0.008, 0.004)));
+comp_139=`    float moonDisc = (1.0 - smoothstep(0.017, 0.019, md)) * (1.0 - moonShadow) * (1.0 - light.x);
+comp_140=`    col += float3(1.0, 0.77, 0.43) * (sunDisc + 0.24 * exp2(-16.0 * sd) * light.x);
+comp_141=`    col += float3(0.67, 0.79, 1.0) * (0.78 * moonDisc + 0.09 * exp2(-22.0 * md) * (1.0 - light.x));
+comp_142=`
+comp_143=`    float2 cloud = p * float2(5.3, 17.4) + float2(time * 0.029, 4.2);
+comp_144=`    float mist = smoothstep(0.49, 0.77, landscapeDetail(cloud)) * smoothstep(0.025, 0.12, p.y - horizon);
+comp_145=`    float3 cloudColor = lerp(float3(0.065, 0.073, 0.118), float3(0.88, 0.89, 0.87), light.x);
+comp_146=`    cloudColor = lerp(cloudColor, warm, 0.54 * light.y * (1.0 - h));
+comp_147=`    return lerp(col, cloudColor, cloudAmount * mist);
+comp_148=`}
+comp_149=`
+comp_150=`float3 landscapeSurface(float3 pigment, float3 light, float facing)
+comp_151=`{
+comp_152=`    return pigment * (0.15 + 0.69 * light.x * (0.50 + 0.50 * facing)) *
+comp_153=`           lerp(float3(0.55, 0.71, 1.0), float3(1.0, 0.98, 0.92), light.x)
+comp_154=`           + pigment * float3(0.57, 0.26, 0.09) * light.y * (0.35 + facing * 0.65);
+comp_155=`}
+comp_156=`
+comp_157=`float3 landscapeClock(float3 scene, float2 p, float height, float3 tint)
+comp_158=`{
+comp_159=`    float2 label = p - float2(0.0, height);
+comp_160=`    float pitch = 0.054;
+comp_161=`    float d = clockDisplay(label / pitch);
+comp_162=`    float aa = 0.82 / (pitch * max(200.0, min(texsize.x, texsize.y)));
+comp_163=`    float plate = 1.0 - smoothstep(0.007, 0.032, clockBox(label, float2(0.212, 0.060)));
+comp_164=`    float mark = 1.0 - smoothstep(-aa, aa, d);
+comp_165=`    scene = lerp(scene, float3(0.024, 0.035, 0.049), 0.72 * plate);
+comp_166=`    scene += exp2(-max(d, 0.0) * 17.0) * tint * 0.10;
+comp_167=`    return lerp(scene, tint, mark);
+comp_168=`}
+comp_169=`
+comp_170=`
+comp_171=`float canyonWall(float x, float layer)
+comp_172=`{
+comp_173=`    float n = landscapeNoise(float2(x * (3.4 + layer), layer * 3.2));
+comp_174=`    float plateau = smoothstep(0.36, 0.54, n);
+comp_175=`    float erosion = landscapeDetail(float2(x * 32.0, layer * 3.1));
+comp_176=`    return -0.10 - layer * 0.075 + 0.22 * plateau + 0.06 * erosion;
+comp_177=`}
+comp_178=`
+comp_179=`shader_body
+comp_180=`{
+comp_181=`    float2 p = clockPoint(uv);
+comp_182=`    float phase = landscapePhase();
+comp_183=`    float3 light = landscapeLight(phase);
+comp_184=`    float3 col = landscapeSky(p, -0.15, phase, light, float3(1.0, 0.47, 0.26), 0.41);
+comp_185=`
+comp_186=`    float farRidge = canyonWall(p.x + 0.26, 1.0);
+comp_187=`    float farMask = 1.0 - smoothstep(-0.001, 0.003, p.y - farRidge);
+comp_188=`    float3 distanceRock = landscapeSurface(float3(0.68, 0.40, 0.32), light, 0.55);
+comp_189=`    col = lerp(col, distanceRock + col * 0.12, farMask * 0.89);
+comp_190=`
+comp_191=`    float mesa = canyonWall(p.x - 0.21, 2.0) + 0.070 * sin(2.5 * p.x);
+comp_192=`    float wall = 1.0 - smoothstep(-0.001, 0.002, p.y - mesa);
+comp_193=`    float noise = landscapeDetail(p * float2(28.0, 48.0));
+comp_194=`    float strata = sin(p.y * 186.0 + 1.9 * noise + 8.0 * p.x);
+comp_195=`    float seams = smoothstep(0.26, 0.78, strata * 0.5 + 0.5);
+comp_196=`    float3 sediment = lerp(float3(0.54, 0.22, 0.15), float3(0.88, 0.52, 0.29), seams);
+comp_197=`    float facet = saturate(0.61 + 9.0 * (mesa - canyonWall(p.x - 0.203, 2.0)) + 0.17 * noise);
+comp_198=`    col = lerp(col, landscapeSurface(sediment * (0.79 + 0.28 * noise), light, facet), wall);
+comp_199=`
+comp_200=`    float valley = -0.329 + 0.071 * abs(p.x + 0.08 * sin(p.x * 6.0)) +
+comp_201=`                   0.014 * landscapeNoise(float2(p.x * 12.0, 23.0));
+comp_202=`    float ground = 1.0 - smoothstep(-0.002, 0.002, p.y - valley);
+comp_203=`    float winding = abs(p.x + 0.085 * sin(p.y * 13.0 + 2.0));
+comp_204=`    float dryWash = exp2(-21.0 * winding) * (1.0 - smoothstep(-0.49, -0.34, p.y)) * 0.22;
+comp_205=`    float sand = landscapeDetail(p * float2(38.0, 93.0));
+comp_206=`    float3 floorCol = lerp(float3(0.29, 0.12, 0.10), float3(0.65, 0.28, 0.13), sand);
+comp_207=`    floorCol += float3(0.23, 0.14, 0.071) * dryWash;
+comp_208=`    col = lerp(col, landscapeSurface(floorCol, light, 0.83), ground);
+comp_209=`    ret = saturate(landscapeClock(col, p, -0.399, float3(1.0, 0.89, 0.74)));
+comp_210=`}

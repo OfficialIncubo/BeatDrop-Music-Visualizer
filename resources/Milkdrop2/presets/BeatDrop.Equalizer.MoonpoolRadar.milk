@@ -1,0 +1,107 @@
+// MoonpoolRadar - Original BeatDrop equalizer preset
+// A dark radial equalizer lights up under a rotating sonar sweep.
+MILKDROP_PRESET_VERSION=201
+PSVERSION=4
+PSVERSION_WARP=0
+PSVERSION_COMP=4
+[preset00]
+fRating=3.0
+fGammaAdj=1.0
+fDecay=0.93
+FFTAttack=0.73
+FFTDecay=0.64
+fVideoEchoAlpha=0
+bTexWrap=0
+bDarkenCenter=0
+fWaveAlpha=0
+nMotionVectorsX=0
+nMotionVectorsY=0
+mv_a=0
+ob_size=0
+ib_size=0
+zoom=1
+rot=0
+warp=0
+cx=0.5
+cy=0.5
+dx=0
+dy=0
+sx=1
+sy=1
+comp_1=`sampler2D sampler_rand00;
+comp_2=`
+comp_3=`float2 eqPoint(float2 st)
+comp_4=`{
+comp_5=`    float2 scale = texsize.xy / max(1.0, min(texsize.x, texsize.y));
+comp_6=`    return (st - 0.5) * scale * float2(1.0, -1.0);
+comp_7=`}
+comp_8=`
+comp_9=`float eqHash(float2 v)
+comp_10=`{
+comp_11=`    v = frac(v * float2(0.1031, 0.11369));
+comp_12=`    v += dot(v, v.yx + 19.19);
+comp_13=`    return frac(v.x * v.y);
+comp_14=`}
+comp_15=`
+comp_16=`// Live and held heights share three frequency taps and the same gain curve.
+comp_17=`float2 eqBand(float bin, float count)
+comp_18=`{
+comp_19=`    float u = (clamp(bin, 0.0, count - 1.0) + 0.5) / count;
+comp_20=`    float hz = 49.0 * exp2(8.35 * u);
+comp_21=`    float span = exp2(3.75 / count);
+comp_22=`    float2 center = float2(get_fft_hz(hz), get_fft_peak_hz(hz));
+comp_23=`    float2 lower = float2(get_fft_hz(hz / span), get_fft_peak_hz(hz / span));
+comp_24=`    float2 upper = float2(get_fft_hz(hz * span), get_fft_peak_hz(hz * span));
+comp_25=`    float2 energy = max(center, 0.86 * max(lower, upper));
+comp_26=`    float2 height = 1.0 - exp2(-energy * lerp(1.6, 3.8, u));
+comp_27=`    return float2(height.x, max(height.x, height.y));
+comp_28=`}
+comp_29=`
+comp_30=`float eqStroke(float dist, float width, float feather)
+comp_31=`{
+comp_32=`    return 1.0 - smoothstep(width, width + feather, abs(dist));
+comp_33=`}
+comp_34=`
+comp_35=`float eqGate(float pos, float height)
+comp_36=`{
+comp_37=`    return smoothstep(-0.002, 0.003, pos) *
+comp_38=`           (1.0 - smoothstep(height - 0.003, height + 0.003, pos)) *
+comp_39=`           smoothstep(0.004, 0.018, height);
+comp_40=`}
+comp_41=`
+comp_42=`float eqTip(float pos, float held, float width)
+comp_43=`{
+comp_44=`    return eqStroke(pos - held, width * 0.34, width * 0.66) *
+comp_45=`           smoothstep(0.010, 0.031, held);
+comp_46=`}
+comp_47=`
+comp_48=`float3 eqPalette(float phase, float saturation)
+comp_49=`{
+comp_50=`    return 0.54 + 0.43 * saturation * cos(float3(0.0, 2.0944, 4.1888) + phase * M_PI_2);
+comp_51=`}
+comp_52=`
+comp_53=`float3 eqMaterial(float3 col, float2 coords)
+comp_54=`{
+comp_55=`    // One random resource texture. Its visibility is fixed until preset reload.
+comp_56=`    float showTexture = step(0.55, rand_preset.y);
+comp_57=`    float grain = dot(tex2D(sampler_rand00, float2(coords.x, -coords.y) + rand_preset.xz).rgb,
+comp_58=`                      float3(0.22, 0.64, 0.14));
+comp_59=`    return col * (1.0 + 0.52 * showTexture * (grain - 0.5));
+comp_60=`}
+comp_61=`
+comp_62=`shader_body
+comp_63=`{
+comp_64=`    float2 p = eqPoint(uv);
+comp_65=`    float3 col = float3(0.016, 0.014, 0.029) + 0.035 * exp2(-9.0 * dot(p, p));
+comp_66=`    float r=length(p), theta=frac(atan2(p.x,p.y+0.00001)*M_INV_PI_2+0.5);
+comp_67=`    float b=theta*90.0;
+comp_68=`    float2 h=eqBand(floor(b),90.0)*0.31;
+comp_69=`    float d=r-0.096;
+comp_70=`    float ray=eqStroke(frac(b)-0.5,0.23,0.16);
+comp_71=`    float sweep=exp2(-8.0*frac(time*0.16-theta));
+comp_72=`    float echoes=eqStroke(frac(r*18.0)-0.5,0.016,0.064);
+comp_73=`    float3 cyan=float3(0.16,0.72,0.74);
+comp_74=`    col+=cyan*(0.09*echoes+ray*eqGate(d,h.x)*(0.45+0.40*sweep));
+comp_75=`    col+=ray*eqTip(d,h.y,0.004)*(0.74+0.26*sweep)*float3(0.69,1.0,0.82);
+comp_76=`    ret = saturate(eqMaterial(col, p * 3.8));
+comp_77=`}

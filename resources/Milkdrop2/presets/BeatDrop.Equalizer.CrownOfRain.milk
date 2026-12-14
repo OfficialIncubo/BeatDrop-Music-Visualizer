@@ -1,0 +1,102 @@
+// CrownOfRain - Original BeatDrop FFT preset
+// A crown of falling spectrogram droplets with silver peak caps.
+MILKDROP_PRESET_VERSION=201
+PSVERSION=4
+PSVERSION_WARP=0
+PSVERSION_COMP=4
+[preset00]
+fRating=3.0
+fGammaAdj=1.0
+fDecay=0.93
+FFTAttack=0.73
+FFTDecay=0.64
+fVideoEchoAlpha=0
+bTexWrap=0
+bDarkenCenter=0
+fWaveAlpha=0
+nMotionVectorsX=0
+nMotionVectorsY=0
+mv_a=0
+ob_size=0
+ib_size=0
+zoom=1
+rot=0
+warp=0
+cx=0.5
+cy=0.5
+dx=0
+dy=0
+sx=1
+sy=1
+comp_1=`sampler2D sampler_rand00;
+comp_2=`
+comp_3=`float2 eqPoint(float2 st)
+comp_4=`{
+comp_5=`    float2 scale = texsize.xy / max(1.0, min(texsize.x, texsize.y));
+comp_6=`    return (st - 0.5) * scale * float2(1.0, -1.0);
+comp_7=`}
+comp_8=`
+comp_9=`float eqHash(float2 v)
+comp_10=`{
+comp_11=`    v = frac(v * float2(0.1031, 0.11369));
+comp_12=`    v += dot(v, v.yx + 19.19);
+comp_13=`    return frac(v.x * v.y);
+comp_14=`}
+comp_15=`
+comp_16=`// Live and held heights share three frequency taps and the same gain curve.
+comp_17=`float2 eqBand(float bin, float count)
+comp_18=`{
+comp_19=`    float u = (clamp(bin, 0.0, count - 1.0) + 0.5) / count;
+comp_20=`    float hz = 49.0 * exp2(8.35 * u);
+comp_21=`    float span = exp2(3.75 / count);
+comp_22=`    float2 center = float2(get_fft_hz(hz), get_fft_peak_hz(hz));
+comp_23=`    float2 lower = float2(get_fft_hz(hz / span), get_fft_peak_hz(hz / span));
+comp_24=`    float2 upper = float2(get_fft_hz(hz * span), get_fft_peak_hz(hz * span));
+comp_25=`    float2 energy = max(center, 0.86 * max(lower, upper));
+comp_26=`    float2 height = 1.0 - exp2(-energy * lerp(1.6, 3.8, u));
+comp_27=`    return float2(height.x, max(height.x, height.y));
+comp_28=`}
+comp_29=`
+comp_30=`float eqLevel(float bin, float count)
+comp_31=`{
+comp_32=`    return eqBand(bin, count).x;
+comp_33=`}
+comp_34=`
+comp_35=`float eqStroke(float dist, float width, float feather)
+comp_36=`{
+comp_37=`    return 1.0 - smoothstep(width, width + feather, abs(dist));
+comp_38=`}
+comp_39=`
+comp_40=`float3 eqMaterial(float3 col, float2 coords, float amount)
+comp_41=`{
+comp_42=`    // One random texture per preset load. Independently hide it on most loads.
+comp_43=`    float show = step(0.55, rand_preset.y);
+comp_44=`    float grain = dot(tex2D(sampler_rand00, float2(coords.x, -coords.y) + rand_preset.xz).rgb,
+comp_45=`                      float3(0.22, 0.64, 0.14));
+comp_46=`    return col * (1.0 + show * amount * (grain - 0.5));
+comp_47=`}
+comp_48=`
+comp_49=`shader_body
+comp_50=`{
+comp_51=`
+comp_52=`    float2 p = eqPoint(uv);
+comp_53=`    float r = length(p);
+comp_54=`    float turn = frac(atan2(p.x, p.y + 0.00001) * M_INV_PI_2 + 0.5);
+comp_55=`    float cell = turn * 96.0;
+comp_56=`    float band = abs(floor(cell) - 47.5);
+comp_57=`    float2 spectrum = eqBand(band, 48.0);
+comp_58=`    float energy = spectrum.x;
+comp_59=`    float peak = spectrum.y;
+comp_60=`    float outer = 0.407;
+comp_61=`    float depth = outer - r;
+comp_62=`    float pulse = frac(depth * 93.0 - time * (0.32 + 0.15 * sin(band)));
+comp_63=`    float drops = smoothstep(0.20, 0.33, pulse) * (1.0 - smoothstep(0.69, 0.88, pulse));
+comp_64=`    float lobe = eqStroke(frac(cell) - 0.5, 0.18, 0.18);
+comp_65=`    float stream = smoothstep(0.0, 0.008, depth) * (1.0 - smoothstep(0.29 * energy, 0.29 * energy + 0.009, depth));
+comp_66=`    float tip = eqStroke(depth - 0.29 * peak, 0.0015, 0.0040) * step(0.025, peak);
+comp_67=`    float3 ink = lerp(float3(0.16, 0.42, 0.95), float3(0.58, 0.96, 0.83), saturate(depth * 4.3));
+comp_68=`    float3 col = float3(0.014, 0.022, 0.046) + 0.07 * exp2(-15.0 * r);
+comp_69=`    col += ink * (stream * (0.19 + 0.80 * drops) + 0.74 * tip) * lobe;
+comp_70=`    col += 0.16 * ink * exp2(-100.0 * abs(depth)) * (0.46 + 0.54 * lobe);
+comp_71=`    ret = saturate(eqMaterial(col, p * 3.2, 0.48));
+comp_72=`}
