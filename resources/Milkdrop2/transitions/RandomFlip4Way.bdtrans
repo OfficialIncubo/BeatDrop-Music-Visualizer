@@ -9,7 +9,7 @@ shader_body
     bool vertical = direction < 2;
     float turn = direction == 0 || direction == 2 ? 1.0 : -1.0;
 
-    float p = saturate(progressLinear);
+    float p = randStatic.y % 2 == 0 ? progressLinear : progressCosine;
     bool incoming = p >= 0.5;
     float s, width;
     sincos(M_PI * min(p, 1.0 - p), s, width);

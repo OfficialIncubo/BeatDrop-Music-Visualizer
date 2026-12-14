@@ -1,0 +1,19 @@
+name: Corner Zoom Out and Fade (4-way)
+author: Incubo_
+description: The incoming preset fades in from a close-up of one randomly chosen corner, then zooms out to fill the screen. Likely inspired from a Kaufland Digital Signage Transition.
+code:
+shader_body
+{
+    float cornerIndex = fmod(randStatic.y, 4.0);
+    float2 corner = float2(fmod(cornerIndex, 2.0), floor(cornerIndex / 2.0));
+    float p = randStatic.x % 2 == 0 ? progressLinear : progressCosine;
+
+    // Sample a quarter of the width and height at the start (4x zoom).
+    // As the region grows, its center moves toward the center of the preset.
+    float scale = lerp(0.25, 1.0, p);
+    float2 incomingUV = uv * scale + corner * (1.0 - scale);
+
+    float3 outgoing = tex2D(mainOld, uv).rgb;
+    float3 incoming = tex2D(mainNew, incomingUV).rgb;
+    ret = lerp(outgoing, incoming, p);
+}
