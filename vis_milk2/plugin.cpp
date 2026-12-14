@@ -628,6 +628,10 @@ SPOUT :
 #include <cmath>
 #include <string_view>
 #include <cctype>
+#include <cerrno>
+#include <cwchar>
+#include <cwctype>
+#include <limits>
 #include <process.h>  // for beginthread, etc.
 #include <shellapi.h>
 #include <strsafe.h>
@@ -1556,6 +1560,25 @@ void CPlugin::MyPreInitialize()
 
 //----------------------------------------------------------------------
 
+static int ReadWindowCoordinate(const wchar_t* key, int fallback, const wchar_t* iniFile)
+{
+    wchar_t text[32];
+    const DWORD length = GetPrivateProfileStringW(L"settings", key, L"", text, _countof(text), iniFile);
+    if (length == 0 || length == _countof(text) - 1)
+        return fallback;
+
+    wchar_t* end = nullptr;
+    errno = 0;
+    const long value = std::wcstol(text, &end, 10);
+    if (end == text || errno == ERANGE ||
+        value <= (std::numeric_limits<int>::min)() || value > (std::numeric_limits<int>::max)())
+        return fallback; // INT_MIN is CW_USEDEFAULT, not a window coordinate.
+
+    while (std::iswspace(*end))
+        ++end;
+    return *end == L'\0' ? static_cast<int>(value) : fallback;
+}
+
 void CPlugin::MyReadConfig()
 {
     // Read the user's settings from the .INI file.
@@ -1646,8 +1669,9 @@ void CPlugin::MyReadConfig()
     m_bBorderlessOnStartup = GetPrivateProfileBoolW(L"settings", L"bBorderlessOnStartup", m_bBorderlessOnStartup, pIni);
     m_bShowCursorOnFullscreenOrStretch = GetPrivateProfileBoolW(L"settings", L"bShowCursorOnFullscreenOrStretch", m_bShowCursorOnFullscreenOrStretch, pIni);
 
-    m_nWindowPosX = GetPrivateProfileIntW(L"settings", L"nWindowPosX", m_nWindowPosX, pIni);
-    m_nWindowPosY = GetPrivateProfileIntW(L"settings", L"nWindowPosY", m_nWindowPosY, pIni);
+    // Virtual desktop coordinates can be negative on secondary monitors.
+    m_nWindowPosX = ReadWindowCoordinate(L"nWindowPosX", m_nWindowPosX, pIni);
+    m_nWindowPosY = ReadWindowCoordinate(L"nWindowPosY", m_nWindowPosY, pIni);
     m_nWindowWidth = GetPrivateProfileIntW(L"settings", L"nWindowWidth", m_nWindowWidth, pIni);
     m_nWindowHeight = GetPrivateProfileIntW(L"settings", L"nWindowHeight", m_nWindowHeight, pIni);
 
