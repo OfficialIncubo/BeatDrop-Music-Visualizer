@@ -88,6 +88,7 @@ public:
     void RestoreAfterExternalDeviceReset();
     void ReplaceRenderWindow(HWND hwnd);
     void StartDesktopModeRecoveryTimers(HWND hwnd);
+    void ResizeDesktopRenderer();
     void ResetTimeVariable();
     void SetMaxFPS(int fps);
     int  GetMaxFPS() const;

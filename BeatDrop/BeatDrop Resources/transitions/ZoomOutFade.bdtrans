@@ -1,0 +1,14 @@
+name: Zoom Out Fade
+author: Incubo_
+description: The new preset fades and zooms out to perfection
+code:
+shader_body
+{
+    float p = (randStatic.x % 2) == 0 ? progressLinear : progressCosine;
+    float scale = .5+p / 2;
+    float2 sampleUV = 0.5 + (uv - 0.5) * scale;
+
+    float3 outgoing = tex2D(mainOld, uv).rgb;
+    float3 incoming = tex2D(mainNew, sampleUV).rgb;
+    ret = lerp(outgoing, incoming, p);
+}

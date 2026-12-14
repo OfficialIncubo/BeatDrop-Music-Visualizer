@@ -13840,137 +13840,132 @@ bool CPlugin::CaptureScreenshotWithFilename(wchar_t* outFilename, size_t outFile
 
 extern void UpdateTrayIconForDesktopMode();
 extern void UpdateTrayIconForShownWindow();
-HWND g_hWorkerW = NULL;
+namespace {
+BOOL CALLBACK FindDesktopWorker(HWND host, LPARAM context) {
+    const HWND icons = FindWindowExW(host, nullptr, L"SHELLDLL_DefView", nullptr);
+    if (!icons) return TRUE;
 
-BOOL CALLBACK EnumWindowsProc(HWND hwnd, LPARAM lParam) {
-    HWND hShellDefView = FindWindowExW(hwnd, NULL, L"SHELLDLL_DefView", NULL);
-    if (hShellDefView == NULL)
-        return TRUE;
+    DWORD shellProcess = 0;
+    GetWindowThreadProcessId(icons, &shellProcess);
+    for (HWND worker = host; (worker = FindWindowExW(nullptr, worker, L"WorkerW", nullptr));) {
+        DWORD workerProcess = 0;
+        GetWindowThreadProcessId(worker, &workerProcess);
+        if (workerProcess == shellProcess &&
+            !FindWindowExW(worker, nullptr, L"SHELLDLL_DefView", nullptr)) {
+            *reinterpret_cast<HWND*>(context) = worker;
+            return FALSE;
+        }
+    }
 
-    g_hWorkerW = FindWindowExW(NULL, hwnd, L"WorkerW", NULL);
-
-    if (g_hWorkerW == NULL)
-        g_hWorkerW = FindWindowExW(hwnd, NULL, L"WorkerW", NULL);
-    return FALSE;
+    if (const HWND worker = FindWindowExW(host, icons, L"WorkerW", nullptr)) {
+        *reinterpret_cast<HWND*>(context) = worker;
+        return FALSE;
+    }
+    return TRUE;
 }
 
-void CPlugin::ToggleDesktopMode(HWND hwnd, bool isRefresh /*= false*/)
+HWND FindDesktopLayer() {
+    HWND parent = nullptr;
+    EnumWindows(FindDesktopWorker, reinterpret_cast<LPARAM>(&parent));
+    return parent;
+}
+
+}
+
+bool CPlugin::RefreshDesktopMode(HWND hwnd)
 {
-    if (!m_bDesktopMode || isRefresh)
-    {
-        if (!isRefresh)
-        {
-            // Auto-exit full-screen or stretch mode after entering desktop mode.
-            if (fullscreen) ToggleFullScreen(hwnd);
-            if (stretch) ToggleStretch(hwnd);
-
-            // Revert transparency mode and opacity control to its normal state.
-            // g_plugin.TranspaMode = false;
-            // int OpacityControl = 10;
-
-            // Save current window state ONLY on first toggle, not on refresh
-            GetWindowRect(hwnd, &m_desktop_lastRect);
-            m_desktop_lastStyle = GetWindowLongPtr(hwnd, GWL_STYLE);
-            m_desktop_lastStyleEx = GetWindowLongPtr(hwnd, GWL_EXSTYLE);
-        }
-
-        // Send the undocumented message to Progman to spawn/refresh WorkerW
-        HWND progman = FindWindowW(L"Progman", NULL);
-        if (progman)
-        {
-            SendMessageTimeout(progman, 0x052C, 0xD, 0x1, SMTO_NORMAL, 1000, NULL);
-            SendMessageTimeout(progman, 0x052C, 0xD, 0x0, SMTO_NORMAL, 1000, NULL);
-            SendMessageTimeout(progman, 0x052C, 0, 0, SMTO_NORMAL, 1000, NULL);
-        }
-
-        // Find the active background WorkerW
-        g_hWorkerW = NULL;
-        EnumWindows(EnumWindowsProc, 0);
-
-        if (g_hWorkerW == NULL)
-        {
-            OutputDebugStringW(L"ToggleDesktopMode: WorkerW not found.\n");
-            if (!isRefresh) {
-                AddErrorNotif(L"Error: Failed to initialize Desktop Mode.");
+    HWND parent = FindDesktopLayer();
+    const LONG_PTR style = GetWindowLongPtrW(hwnd, GWL_STYLE);
+    const bool child = (style & WS_CHILD) != 0;
+    if (!parent && !child) {
+        if (const HWND progman = FindWindowW(L"Progman", nullptr)) {
+            constexpr UINT createWorker = 0x052C;
+            SendMessageTimeoutW(progman, createWorker, 0xD, 0x1, SMTO_ABORTIFHUNG, 1000, nullptr);
+            SendMessageTimeoutW(progman, createWorker, 0xD, 0x0, SMTO_ABORTIFHUNG, 1000, nullptr);
+            parent = FindDesktopLayer();
+            if (!parent) {
+                SendMessageTimeoutW(progman, createWorker, 0, 0, SMTO_ABORTIFHUNG, 1000, nullptr);
+                parent = FindDesktopLayer();
             }
-            return;
-        }
-
-        // Keep the stable renderer path: Direct3D presents directly to the
-        // WorkerW child, beneath Explorer's icon view.
-        const LONG_PTR newStyle = WS_VISIBLE | WS_CHILD | WS_CLIPSIBLINGS;
-        const LONG_PTR newStyleEx = WS_EX_TRANSPARENT | WS_EX_NOACTIVATE | WS_EX_LAYERED;
-        SetWindowLongPtr(hwnd, GWL_STYLE, newStyle);
-        SetWindowLongPtr(hwnd, GWL_EXSTYLE, newStyleEx);
-        SetLayeredWindowAttributes(hwnd, 0, 255, LWA_ALPHA);
-        SetParent(hwnd, g_hWorkerW);
-
-        const int x = GetSystemMetrics(SM_XVIRTUALSCREEN);
-        const int y = GetSystemMetrics(SM_YVIRTUALSCREEN);
-        const int cx = GetSystemMetrics(SM_CXVIRTUALSCREEN);
-        const int cy = GetSystemMetrics(SM_CYVIRTUALSCREEN);
-        POINT origin = { x, y };
-        ScreenToClient(g_hWorkerW, &origin);
-        SetWindowPos(hwnd, HWND_TOP, origin.x, origin.y, cx, cy,
-            SWP_FRAMECHANGED | SWP_NOACTIVATE | SWP_SHOWWINDOW);
-
-        // Find the desktop icon view so it can be repainted above the renderer.
-        HWND hShellDefView = NULL;
-        if (progman)
-            hShellDefView = FindWindowExW(progman, NULL, L"SHELLDLL_DefView", NULL);
-
-        if (!hShellDefView)
-        {
-            EnumWindows([](HWND h, LPARAM lp) -> BOOL {
-                HWND dv = FindWindowExW(h, NULL, L"SHELLDLL_DefView", NULL);
-                if (dv) { *reinterpret_cast<HWND*>(lp) = dv; return FALSE; }
-                return TRUE;
-                }, reinterpret_cast<LPARAM>(&hShellDefView));
-        }
-
-        // Force the icon list-view to repaint itself on top.
-        if (hShellDefView)
-        {
-            HWND hListView = FindWindowExW(hShellDefView, NULL, L"SysListView32", NULL);
-            if (hListView)
-            {
-                LRESULT itemCount = SendMessage(hListView, LVM_GETITEMCOUNT, 0, 0);
-                if (itemCount > 0)
-                    PostMessage(hListView, LVM_REDRAWITEMS, 0, itemCount - 1);
-            }
-            InvalidateRect(hShellDefView, NULL, TRUE);
-            UpdateWindow(hShellDefView);
-        }
-
-        m_bDesktopMode = true;
-
-        if (!isRefresh) {
-            UpdateTrayIconForDesktopMode();
-            // AddNotif(L"Desktop Mode ON");
         }
     }
-    else
-    {
-        // Exit Desktop Mode: un-parent and restore saved state.
-        SetParent(hwnd, NULL);
+    if (!parent) return false;
 
-        SetWindowLongPtr(hwnd, GWL_STYLE, m_desktop_lastStyle);
-        SetWindowLongPtr(hwnd, GWL_EXSTYLE, m_desktop_lastStyleEx);
+    const int x = GetSystemMetrics(SM_XVIRTUALSCREEN);
+    const int y = GetSystemMetrics(SM_YVIRTUALSCREEN);
+    const int width = GetSystemMetrics(SM_CXVIRTUALSCREEN);
+    const int height = GetSystemMetrics(SM_CYVIRTUALSCREEN);
+    if (width <= 0 || height <= 0) return false;
 
-        int w = m_desktop_lastRect.right - m_desktop_lastRect.left;
-        int h = m_desktop_lastRect.bottom - m_desktop_lastRect.top;
+    const RECT desired = { x, y, x + width, y + height };
+    RECT current = {};
+    const bool attached = child && GetAncestor(hwnd, GA_PARENT) == parent;
+    if (attached && (style & WS_VISIBLE) && GetWindowRect(hwnd, &current) && EqualRect(&current, &desired))
+        return true;
 
-        SetWindowPos(hwnd, HWND_TOP, m_desktop_lastRect.left, m_desktop_lastRect.top, w, h, SWP_FRAMECHANGED | SWP_SHOWWINDOW);
+    POINT origin = { x, y };
+    if (!ScreenToClient(parent, &origin)) return false;
+
+    const LONG_PTR exStyle = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
+    m_bUpdatingDesktopPlacement = true;
+    if (!attached) {
+        const LONG_PTR desktopStyle = WS_EX_TRANSPARENT | WS_EX_NOACTIVATE | WS_EX_LAYERED;
+        SetWindowLongPtrW(hwnd, GWL_STYLE, WS_VISIBLE | WS_CHILD | WS_CLIPSIBLINGS);
+        SetWindowLongPtrW(hwnd, GWL_EXSTYLE, desktopStyle);
+        // Keep the original layered renderer HWND as the presentation target.
         SetLayeredWindowAttributes(hwnd, 0, 255, LWA_ALPHA);
-
-        m_bDesktopMode = false;
-        RestoreRenderWindowIcon(hwnd);
-        UpdateTrayIconForShownWindow();
-        // AddNotif(L"Desktop Mode OFF");
-
-        // Force the wallpaper/desktop to refresh
-        SystemParametersInfoW(SPI_SETDESKWALLPAPER, 0, NULL, SPIF_SENDCHANGE);
+        SetParent(hwnd, parent);
+        if (GetAncestor(hwnd, GA_PARENT) != parent) {
+            SetWindowLongPtrW(hwnd, GWL_STYLE, style);
+            SetWindowLongPtrW(hwnd, GWL_EXSTYLE, exStyle);
+            m_bUpdatingDesktopPlacement = false;
+            return false;
+        }
     }
+    const UINT flags = SWP_SHOWWINDOW | SWP_NOACTIVATE | (attached ? SWP_NOZORDER : SWP_FRAMECHANGED);
+    const BOOL positioned = SetWindowPos(hwnd, HWND_TOP, origin.x, origin.y, width, height, flags);
+    if (!positioned && !child) {
+        SetParent(hwnd, nullptr);
+        SetWindowLongPtrW(hwnd, GWL_STYLE, style);
+        SetWindowLongPtrW(hwnd, GWL_EXSTYLE, exStyle);
+        SetWindowPos(hwnd, nullptr, 0, 0, 0, 0,
+            SWP_NOZORDER | SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_FRAMECHANGED);
+    }
+    m_bUpdatingDesktopPlacement = false;
+    if (positioned) ResizeDesktopRenderer();
+    return positioned != FALSE;
 }
 
+void CPlugin::ToggleDesktopMode(HWND hwnd)
+{
+    if (m_bDesktopMode) {
+        m_bDesktopMode = false;
+        m_bUpdatingDesktopPlacement = true;
+        SetParent(hwnd, nullptr);
+        SetWindowLongPtrW(hwnd, GWL_STYLE, m_desktop_lastStyle);
+        SetWindowLongPtrW(hwnd, GWL_EXSTYLE, m_desktop_lastStyleEx);
+        SetWindowPos(hwnd, HWND_TOP, m_desktop_lastRect.left, m_desktop_lastRect.top,
+            m_desktop_lastRect.right - m_desktop_lastRect.left,
+            m_desktop_lastRect.bottom - m_desktop_lastRect.top, SWP_FRAMECHANGED | SWP_SHOWWINDOW);
+        RestoreRenderWindowIcon(hwnd);
+        m_bUpdatingDesktopPlacement = false;
+        UpdateTrayIconForShownWindow();
+        ResizeDesktopRenderer();
+        return;
+    }
+
+    if (fullscreen) ToggleFullScreen(hwnd);
+    if (stretch) ToggleStretch(hwnd);
+    GetWindowRect(hwnd, &m_desktop_lastRect);
+    m_desktop_lastStyle = GetWindowLongPtrW(hwnd, GWL_STYLE);
+    m_desktop_lastStyleEx = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
+    if (!RefreshDesktopMode(hwnd)) {
+        AddErrorNotif(L"Error: Failed to initialize Desktop Mode.");
+        return;
+    }
+
+    m_bDesktopMode = true;
+    UpdateTrayIconForDesktopMode();
+    StartDesktopModeRecoveryTimers(hwnd);
+}
 // =========================================================

@@ -844,6 +844,32 @@ static bool twoFingerTapPending = false;
 static DWORD twoFingerTouchDownTick = 0;
 static int activeTouchCount = 0;
 
+struct TouchInputApis {
+    HMODULE user32 = GetModuleHandleW(L"user32.dll");
+    decltype(&RegisterTouchWindow) registerTouch = Load<decltype(registerTouch)>("RegisterTouchWindow");
+    decltype(&GetTouchInputInfo) getTouch = Load<decltype(getTouch)>("GetTouchInputInfo");
+    decltype(&CloseTouchInputHandle) closeTouch = Load<decltype(closeTouch)>("CloseTouchInputHandle");
+    decltype(&GetGestureInfo) getGesture = Load<decltype(getGesture)>("GetGestureInfo");
+    decltype(&CloseGestureInfoHandle) closeGesture = Load<decltype(closeGesture)>("CloseGestureInfoHandle");
+
+    void Register(HWND hwnd) const {
+        if (registerTouch && getTouch && closeTouch)
+            registerTouch(hwnd, 0);
+    }
+
+private:
+    template<class Function>
+    Function Load(const char* name) const {
+        return user32 ? reinterpret_cast<Function>(GetProcAddress(user32, name)) : nullptr;
+    }
+};
+
+static const TouchInputApis& GetTouchInputApis()
+{
+    static const TouchInputApis apis;
+    return apis;
+}
+
 static void HandleTwoFingerTap(HWND hwnd)
 {
     if (twoFingerTapPending)
@@ -977,8 +1003,8 @@ static std::atomic<HANDLE> threadPrecache = nullptr;
 static unsigned threadId = 0;
 static unsigned threadPrecacheId = 0;
 static std::atomic<bool> shaderPrecacheCancel = false;
-static std::atomic<bool> desktopWindowDestroyed = false;
-static std::atomic<bool> intentionalWindowClose = false;
+static bool desktopWindowDestroyed = false;
+static bool intentionalWindowClose = false;
 static std::mutex pcmMutex;
 static unsigned char pcmLeftIn[SAMPLE_SIZE];
 static unsigned char pcmRightIn[SAMPLE_SIZE];
@@ -1118,7 +1144,7 @@ void DeinitD3d() {
 //Multiple monitor stretch - Credit to @milkdropper for the code!
 void ToggleStretch(HWND hwnd) {
     if (g_plugin.m_bDesktopMode)
-        g_plugin.ToggleDesktopMode(hwnd, false);
+        g_plugin.ToggleDesktopMode(hwnd);
 
     if (!stretch) {
         ResetCursorAutoHide(true);
@@ -1185,7 +1211,7 @@ void ToggleStretch(HWND hwnd) {
 
 void ToggleFullScreen(HWND hwnd) {
     if (g_plugin.m_bDesktopMode)
-        g_plugin.ToggleDesktopMode(hwnd, false);
+        g_plugin.ToggleDesktopMode(hwnd);
 
     if (!fullscreen) {
         ResetCursorAutoHide(true);
@@ -1273,7 +1299,7 @@ void ToggleBorderlessWindow(HWND hwnd)
 
         SetWindowLongW(hwnd, GWL_STYLE, WS_POPUP | WS_VISIBLE);
         SetWindowPos(hwnd, HWND_TOPMOST, x, y, width, height, SWP_DRAWFRAME | SWP_FRAMECHANGED);
-        RegisterTouchWindow(hwnd, 0);
+        GetTouchInputApis().Register(hwnd);
         borderless = true;
     }
     else {
@@ -1301,7 +1327,7 @@ LRESULT CALLBACK StaticWndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lPara
         case WM_CREATE:
             // Borderless windows do not consistently receive synthesized
             // gestures, so request raw touch input as a fallback.
-            RegisterTouchWindow(hWnd, 0);
+            GetTouchInputApis().Register(hWnd);
             // Register Ctrl+Shift+W system-wide so Desktop Mode can be toggled
             // while another application has focus.
             desktopModeHotkeyRegistered = RegisterHotKey(
@@ -1330,7 +1356,7 @@ LRESULT CALLBACK StaticWndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lPara
             if (desktopModeHotkeyRegistered)
                 UnregisterHotKey(hWnd, BEATDROP_HOTKEY_DESKTOP_MODE);
             desktopModeHotkeyRegistered = false;
-            if (g_plugin.m_bDesktopMode && !intentionalWindowClose.load()) {
+            if (g_plugin.m_bDesktopMode && !intentionalWindowClose) {
                 desktopWindowDestroyed = true;
                 return 0;
             }
@@ -1503,24 +1529,30 @@ LRESULT CALLBACK StaticWndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lPara
 
         case WM_GESTURE:
         {
+            const auto& apis = GetTouchInputApis();
+            if (!apis.getGesture || !apis.closeGesture)
+                return DefWindowProcW(hWnd, uMsg, wParam, lParam);
             GESTUREINFO gestureInfo = {};
             gestureInfo.cbSize = sizeof(gestureInfo);
-            if (GetGestureInfo(reinterpret_cast<HGESTUREINFO>(lParam), &gestureInfo))
+            if (apis.getGesture(reinterpret_cast<HGESTUREINFO>(lParam), &gestureInfo))
             {
                 if (gestureInfo.dwID == GID_TWOFINGERTAP)
                     HandleTwoFingerTap(hWnd);
-                CloseGestureInfoHandle(reinterpret_cast<HGESTUREINFO>(lParam));
+                apis.closeGesture(reinterpret_cast<HGESTUREINFO>(lParam));
             }
             return 0;
         }
 
         case WM_TOUCH:
         {
+            const auto& apis = GetTouchInputApis();
+            if (!apis.getTouch || !apis.closeTouch)
+                return DefWindowProcW(hWnd, uMsg, wParam, lParam);
             const UINT touchCount = LOWORD(wParam);
             if (touchCount > 0)
             {
                 std::vector<TOUCHINPUT> touchInputs(touchCount);
-                if (GetTouchInputInfo(reinterpret_cast<HTOUCHINPUT>(lParam), touchCount,
+                if (apis.getTouch(reinterpret_cast<HTOUCHINPUT>(lParam), touchCount,
                     touchInputs.data(), sizeof(TOUCHINPUT)))
                 {
                     for (const TOUCHINPUT& touchInput : touchInputs)
@@ -1543,7 +1575,7 @@ LRESULT CALLBACK StaticWndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lPara
                     }
                 }
             }
-            CloseTouchInputHandle(reinterpret_cast<HTOUCHINPUT>(lParam));
+            apis.closeTouch(reinterpret_cast<HTOUCHINPUT>(lParam));
             return 0;
         }
 
@@ -1586,7 +1618,7 @@ LRESULT CALLBACK StaticWndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lPara
                 }
                 return 0;
             }
-            break;
+            return g_plugin.PluginShellWindowProc(hWnd, uMsg, wParam, lParam);
         }
 
         case WM_MOUSEMOVE:
@@ -1821,33 +1853,29 @@ unsigned __stdcall CreateWindowAndRun(void* data) {
 
     PeekMessage(&msg, NULL, 0U, 0U, PM_NOREMOVE);
     while (WM_QUIT != msg.message) {
-        if (g_plugin.m_bDesktopMode && !intentionalWindowClose.load() && !IsWindow(hwnd))
-            desktopWindowDestroyed = true;
-
-        if (desktopWindowDestroyed.exchange(false)) {
+        if (desktopWindowDestroyed || (g_plugin.m_bDesktopMode && !intentionalWindowClose && !IsWindow(hwnd))) {
+            desktopWindowDestroyed = false;
             HWND replacement = createRenderWindow();
-            if (!replacement) {
-                PostQuitMessage(0);
-                continue;
+            if (!replacement || !pD3DDevice) {
+                if (replacement) {
+                    intentionalWindowClose = true;
+                    DestroyWindow(replacement);
+                }
+                break;
             }
 
-            SendMessageW(replacement, WM_SETICON, ICON_BIG, (LPARAM)icon);
-            SendMessageW(replacement, WM_SETICON, ICON_SMALL, (LPARAM)icon);
-
+            SendMessageW(replacement, WM_SETICON, ICON_BIG, reinterpret_cast<LPARAM>(icon));
+            SendMessageW(replacement, WM_SETICON, ICON_SMALL, reinterpret_cast<LPARAM>(icon));
             g_plugin.PrepareForExternalDeviceReset();
             d3dPp.hDeviceWindow = replacement;
             g_plugin.ReplaceRenderWindow(replacement);
-            const HRESULT resetResult = pD3DDevice->Reset(&d3dPp);
-            if (FAILED(resetResult)) {
+            if (FAILED(pD3DDevice->Reset(&d3dPp))) {
                 intentionalWindowClose = true;
                 DestroyWindow(replacement);
-                PostQuitMessage(0);
-                continue;
+                break;
             }
-
             g_plugin.RestoreAfterExternalDeviceReset();
             hwnd = replacement;
-            g_plugin.ToggleDesktopMode(hwnd, true);
             g_plugin.StartDesktopModeRecoveryTimers(hwnd);
         }
 

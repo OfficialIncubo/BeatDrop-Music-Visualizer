@@ -129,18 +129,27 @@ float4 main(float2 uv:TEXCOORD0):COLOR0 {
 }
 )";
 float SdrWhite(HMONITOR monitor) {
+    static const HMODULE user32 = GetModuleHandleW(L"user32.dll");
+    static const auto getBufferSizes = reinterpret_cast<decltype(&GetDisplayConfigBufferSizes)>(
+        user32 ? GetProcAddress(user32, "GetDisplayConfigBufferSizes") : nullptr);
+    static const auto queryConfig = reinterpret_cast<decltype(&QueryDisplayConfig)>(
+        user32 ? GetProcAddress(user32, "QueryDisplayConfig") : nullptr);
+    static const auto getDeviceInfo = reinterpret_cast<decltype(&DisplayConfigGetDeviceInfo)>(
+        user32 ? GetProcAddress(user32, "DisplayConfigGetDeviceInfo") : nullptr);
+    if (!getBufferSizes || !queryConfig || !getDeviceInfo) return 203.0f;
+
     MONITORINFOEXW mi={};mi.cbSize=sizeof(mi);
     if(!GetMonitorInfoW(monitor,&mi))return 203.0f;
     UINT pathCount=0,modeCount=0;
-    if(GetDisplayConfigBufferSizes(QDC_ONLY_ACTIVE_PATHS,&pathCount,&modeCount)!=ERROR_SUCCESS)return 203.0f;
+    if(getBufferSizes(QDC_ONLY_ACTIVE_PATHS,&pathCount,&modeCount)!=ERROR_SUCCESS)return 203.0f;
     std::vector<DISPLAYCONFIG_PATH_INFO> paths(pathCount);
     std::vector<DISPLAYCONFIG_MODE_INFO> modes(modeCount);
-    if(QueryDisplayConfig(QDC_ONLY_ACTIVE_PATHS,&pathCount,paths.data(),&modeCount,modes.data(),nullptr)!=ERROR_SUCCESS)return 203.0f;
+    if(queryConfig(QDC_ONLY_ACTIVE_PATHS,&pathCount,paths.data(),&modeCount,modes.data(),nullptr)!=ERROR_SUCCESS)return 203.0f;
     for(UINT i=0;i<pathCount;++i){
         DISPLAYCONFIG_SOURCE_DEVICE_NAME name={};name.header.type=DISPLAYCONFIG_DEVICE_INFO_GET_SOURCE_NAME;name.header.size=sizeof(name);name.header.adapterId=paths[i].sourceInfo.adapterId;name.header.id=paths[i].sourceInfo.id;
-        if(DisplayConfigGetDeviceInfo(&name.header)!=ERROR_SUCCESS||wcscmp(name.viewGdiDeviceName,mi.szDevice))continue;
+        if(getDeviceInfo(&name.header)!=ERROR_SUCCESS||wcscmp(name.viewGdiDeviceName,mi.szDevice))continue;
         DISPLAYCONFIG_SDR_WHITE_LEVEL white={};white.header.type=DISPLAYCONFIG_DEVICE_INFO_GET_SDR_WHITE_LEVEL;white.header.size=sizeof(white);white.header.adapterId=paths[i].targetInfo.adapterId;white.header.id=paths[i].targetInfo.id;
-        if(DisplayConfigGetDeviceInfo(&white.header)==ERROR_SUCCESS&&white.SDRWhiteLevel)return white.SDRWhiteLevel*80.0f/1000.0f;
+        if(getDeviceInfo(&white.header)==ERROR_SUCCESS&&white.SDRWhiteLevel)return white.SDRWhiteLevel*80.0f/1000.0f;
     }
     return 203.0f;
 }

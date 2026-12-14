@@ -152,16 +152,9 @@ OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #pragma comment(lib,"winmm.lib")    // for timeGetTime
 
 extern CPlugin g_plugin;
-extern HWND g_hWorkerW;
 static UINT WM_TASKBARCREATED = 0;
 #define TIMER_DESKTOP_REFRESH 1024
 #define TIMER_DESKTOP_WATCHDOG 1025
-
-static bool IsDesktopModeAttached(HWND hwnd)
-{
-	return IsWindow(hwnd) && g_hWorkerW && IsWindow(g_hWorkerW) &&
-		GetParent(hwnd) == g_hWorkerW;
-}
 
 static bool IsDesktopSettingChange(WPARAM wParam, LPARAM lParam)
 {
@@ -218,24 +211,14 @@ static void HandleCtrlW(HWND hwnd)
 
 static void HandleShiftW(HWND hwnd)
 {
-	if (!IsWindowVisible(hwnd))
+	if (!g_plugin.m_bDesktopMode && !IsWindowVisible(hwnd))
 	{
-		if (g_plugin.m_bDesktopMode)
-		{
-			ShowWindow(hwnd, SW_SHOW);
-			UpdateTrayIconForDesktopMode();
-		}
-		else
-		{
-			RestoreRenderWindowIcon(hwnd);
-			UpdateTrayIconForShownWindow();
-		}
+		RestoreRenderWindowIcon(hwnd);
+		UpdateTrayIconForShownWindow();
 	}
 	g_plugin.m_mouseDown = 0;
 	g_plugin.ToggleDesktopMode(hwnd);
-	if (g_plugin.m_bDesktopMode)
-		g_plugin.StartDesktopModeRecoveryTimers(hwnd);
-	else
+	if (!g_plugin.m_bDesktopMode)
 		StopDesktopModeTimers(hwnd);
 }
 
@@ -595,7 +578,7 @@ static void ShowTrayContextMenu(const ContextMenuRequest& request)
 		return;
 	}
 
-	const bool desktopMode = g_plugin.m_bDesktopMode || IsDesktopModeAttached(hwnd);
+	const bool desktopMode = g_plugin.m_bDesktopMode;
 	if (renderWindowHidden || desktopMode)
 	{
 		const wchar_t* showText = renderWindowHidden
@@ -1113,6 +1096,7 @@ void UpdateTrayIconForShownWindow()
 
 void UpdateTrayIconForDesktopMode()
 {
+	renderWindowHidden = false;
 	lstrcpy(nid.szTip, TEXT("BeatDrop Music Visualizer - Desktop Mode ON\nLeft click to restore. Right click for options."));
 	EnsureTrayIconRegistered();
 }
@@ -1725,29 +1709,24 @@ void CPluginShell::RestoreAfterExternalDeviceReset()
 void CPluginShell::ReplaceRenderWindow(HWND hwnd)
 {
 	m_hRenderWnd = hwnd;
-	if (m_lpDX)
-		m_lpDX->SetHwnd(hwnd);
-	if (g_plugin.m_bDesktopMode)
-	{
-		// The replacement HWND is a new tray-icon owner after a shell refresh.
-		g_hWnd = hwnd;
-		nid.hWnd = hwnd;
-		if (trayIconOwnerHwnd && trayIconOwnerHwnd != hwnd)
-		{
-			NOTIFYICONDATA oldNid = nid;
-			oldNid.hWnd = trayIconOwnerHwnd;
-			Shell_NotifyIcon(NIM_DELETE, &oldNid);
-		}
-		trayIconOwnerHwnd = NULL;
-		trayIconRegistered = false;
-		UpdateTrayIconForDesktopMode();
-	}
+	m_lpDX->SetHwnd(hwnd);
 }
 
 void CPluginShell::StartDesktopModeRecoveryTimers(HWND hwnd)
 {
 	SetTimer(hwnd, TIMER_DESKTOP_REFRESH, 250, NULL);
 	SetTimer(hwnd, TIMER_DESKTOP_WATCHDOG, 1000, NULL);
+}
+
+void CPluginShell::ResizeDesktopRenderer()
+{
+	RECT client = {};
+	if (m_lpDX && m_lpDX->m_ready &&
+		GetClientRect(GetPluginWindow(), &client) &&
+		client.right > 0 && client.bottom > 0 &&
+		(client.right != m_lpDX->m_REAL_client_width ||
+		 client.bottom != m_lpDX->m_REAL_client_height))
+		OnUserResizeWindow();
 }
 
 void CPluginShell::ResetTimeVariable()
@@ -1893,7 +1872,7 @@ void CPluginShell::OnUserResizeWindow()
 		}
 
 		// save the new window position:
-		if (wp.showCmd==SW_SHOWNORMAL)
+		if (!g_plugin.m_bDesktopMode && wp.showCmd==SW_SHOWNORMAL)
 			m_lpDX->SaveWindow();
 	}
 }
@@ -3512,19 +3491,9 @@ LRESULT CPluginShell::PluginShellWindowProc(HWND hWnd, unsigned uMsg, WPARAM wPa
 		if (g_plugin.m_bDesktopMode)
 		{
 			// Explorer removes notification icons while rebuilding the shell.
-			// Delete the known owner before marking the entry stale; this also
-			// prevents a replacement HWND from accumulating another icon.
-			if (trayIconOwnerHwnd)
-			{
-				NOTIFYICONDATA oldNid = nid;
-				oldNid.hWnd = trayIconOwnerHwnd;
-				Shell_NotifyIcon(NIM_DELETE, &oldNid);
-				trayIconOwnerHwnd = NULL;
-			}
 			trayIconRegistered = false;
 			UpdateTrayIconForDesktopMode();
-			// Explorer creates its replacement WorkerW asynchronously. The application
-			// window remains alive while the refresh recreates only its desktop surface.
+			// Explorer may publish its new desktop windows asynchronously.
 			SetTimer(hWnd, TIMER_DESKTOP_REFRESH, 750, NULL);
 			SetTimer(hWnd, TIMER_DESKTOP_WATCHDOG, 1000, NULL);
 		}
@@ -3547,13 +3516,7 @@ LRESULT CPluginShell::PluginShellWindowProc(HWND hWnd, unsigned uMsg, WPARAM wPa
 		KillTimer(hWnd, TIMER_DESKTOP_REFRESH);
 		if (g_plugin.m_bDesktopMode)
 		{
-			// Trigger the refresh (pass 'true' to avoid saving bad window coordinates)
-			g_plugin.ToggleDesktopMode(hWnd, true);
-
-			// WorkerW can appear well after TaskbarCreated. Retry instead of leaving
-			// the renderer detached when the first attempt is too early.
-			if (!IsDesktopModeAttached(hWnd))
-				SetTimer(hWnd, TIMER_DESKTOP_REFRESH, 500, NULL);
+			g_plugin.RefreshDesktopMode(hWnd);
 		}
 	}
 	else if (uMsg == WM_TIMER && wParam == TIMER_DESKTOP_WATCHDOG)
@@ -3562,13 +3525,10 @@ LRESULT CPluginShell::PluginShellWindowProc(HWND hWnd, unsigned uMsg, WPARAM wPa
 		{
 			StopDesktopModeTimers(hWnd);
 		}
-		else if (!IsDesktopModeAttached(hWnd))
-		{
-			// This also recovers if a shell replacement notification was missed.
-			SetTimer(hWnd, TIMER_DESKTOP_REFRESH, 250, NULL);
-		}
 		else
 		{
+			// WorkerW may arrive after TaskbarCreated, or be replaced without it.
+			g_plugin.RefreshDesktopMode(hWnd);
 			// Retry registration while Explorer finishes rebuilding its tray.
 			UpdateTrayIconForDesktopMode();
 		}
@@ -3585,6 +3545,8 @@ LRESULT CPluginShell::PluginShellWindowProc(HWND hWnd, unsigned uMsg, WPARAM wPa
 		break;
 
 	case WM_ERASEBKGND:
+		if (g_plugin.m_bDesktopMode || g_plugin.m_bUpdatingDesktopPlacement)
+			return 1;
 		// Repaint window when song is paused and image needs to be repainted:
 		if (m_lpDX && m_lpDX->m_lpDevice && GetFrame() > 0)
 		{
@@ -3651,7 +3613,7 @@ LRESULT CPluginShell::PluginShellWindowProc(HWND hWnd, unsigned uMsg, WPARAM wPa
 
 	// benski> a little hack to get the window size correct. it seems to work
 	case WM_USER+555:
-		if (m_lpDX && m_lpDX->m_ready && !m_resizing)
+		if (!g_plugin.m_bDesktopMode && !g_plugin.m_bUpdatingDesktopPlacement && m_lpDX && m_lpDX->m_ready && !m_resizing)
 		{
 			OnUserResizeWindow();
 			m_lpDX->SaveWindow();
@@ -3664,6 +3626,8 @@ LRESULT CPluginShell::PluginShellWindowProc(HWND hWnd, unsigned uMsg, WPARAM wPa
 		if (m_lpDX && m_lpDX->m_ready && !m_resizing)
 		{
 			m_hidden = (SIZE_MAXHIDE==wParam || SIZE_MINIMIZED==wParam) ? TRUE : FALSE;
+			if (g_plugin.m_bDesktopMode || g_plugin.m_bUpdatingDesktopPlacement)
+				break;
 			// SPOUT DEBUG
 			// Allow restore from minimize without reset of the window
 			if (SIZE_MAXIMIZED==wParam || SIZE_RESTORED==wParam) // the window has been maximized or restored
@@ -3681,7 +3645,7 @@ LRESULT CPluginShell::PluginShellWindowProc(HWND hWnd, unsigned uMsg, WPARAM wPa
 		// SPOUT
 		// Find out whether the window has been resized or just moved
 		// GetClientRect(hWnd, &rect);
-		if (m_lpDX && m_lpDX->m_ready)
+		if (!g_plugin.m_bDesktopMode && m_lpDX && m_lpDX->m_ready)
 			OnUserResizeWindow();
 		m_resizing = 0;
 		break;
