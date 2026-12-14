@@ -94,7 +94,16 @@ void SongTitleGetter::PollMediaInfo() {
             }
 
             const auto timeline = currentSession.GetTimelineProperties();
+            if (!timeline) {
+                timeline_clock.Reset();
+                return;
+            }
+
             const auto playback = currentSession.GetPlaybackInfo();
+            if (!playback) {
+                timeline_clock.Reset();
+                return;
+            }
             const bool reportedPlaying = playback.PlaybackStatus() ==
                 GlobalSystemMediaTransportControlsSessionPlaybackStatus::Playing;
             const auto rate = playback.PlaybackRate();
@@ -166,6 +175,10 @@ bool SongTitleGetter::SeekTo(double positionSeconds)
             return false;
 
         const auto timeline = session.GetTimelineProperties();
+        if (!timeline) {
+            timeline_clock.Reset();
+            return false;
+        }
         const int64_t start = timeline.StartTime().count() / 10000;
         const int64_t end = timeline.EndTime().count() / 10000;
         int64_t target = start + static_cast<int64_t>(positionSeconds * 1000.0 + 0.5);
@@ -180,6 +193,11 @@ bool SongTitleGetter::SeekTo(double positionSeconds)
         // The next provider publication may lag the seek.  Anchor the shared
         // clock immediately so the renderer and editor stay on the selected line.
         const auto playback = session.GetPlaybackInfo();
+        if (!playback) {
+            timeline_clock.Reset();
+            timeline_session = session;
+            return true;
+        }
         const bool playing = playback.PlaybackStatus() ==
             GlobalSystemMediaTransportControlsSessionPlaybackStatus::Playing;
         const auto rate = playback.PlaybackRate();
