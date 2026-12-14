@@ -1654,6 +1654,8 @@ void CPlugin::MyReadConfig()
 	m_bShowFPS			= GetPrivateProfileBoolW(L"settings",L"bShowFPS",       m_bShowFPS			,pIni);
 	m_bShowRating		= GetPrivateProfileBoolW(L"settings",L"bShowRating",    m_bShowRating		,pIni);
 	m_bShowPresetInfo	= GetPrivateProfileBoolW(L"settings",L"bShowPresetInfo",m_bShowPresetInfo	,pIni);
+    m_bFilterProfanityOnPresetNames = GetPrivateProfileBoolW(
+        L"settings", L"bFilterProfanityOnPresetNames", false, pIni);
 	//m_bShowDebugInfo	= GetPrivateProfileBool("settings","bShowDebugInfo", m_bShowDebugInfo	,pIni);
 	m_bShowSongTitle	= GetPrivateProfileBoolW(L"settings",L"bShowSongTitle", m_bShowSongTitle	,pIni);
 	m_bShowSongTime		= GetPrivateProfileBoolW(L"settings",L"bShowSongTime",  m_bShowSongTime	,pIni);
@@ -1851,6 +1853,8 @@ void CPlugin::MyWriteConfig()
     WritePrivateProfileIntW(m_dTimeVariableResetDelay, L"dTimeVariableResetDelay", pIni, L"settings");
     WritePrivateProfileIntW(m_nAMDMode, L"nAMDMode", pIni, L"settings");
     WritePrivateProfileIntW(m_bShaderCaching, L"bShaderCaching", pIni, L"settings");
+    WritePrivateProfileIntW(m_bFilterProfanityOnPresetNames.load(std::memory_order_relaxed),
+        L"bFilterProfanityOnPresetNames", pIni, L"settings");
     WritePrivateProfileIntW(m_bShaderPrecachingAtStartup, L"bShaderPrecachingAtStartup", pIni, L"settings");
     WritePrivateProfileIntW(m_bNeedsShaderReprecacheAtStartup, L"bNeedsShaderReprecacheAtStartup", pIni, L"settings");
     WritePrivateProfileIntW(m_bClearShaderCacheAtExit, L"bClearShaderCacheAtExit", pIni, L"settings");
@@ -5824,7 +5828,8 @@ void CPlugin::MyRenderFn(int redraw)
         if (m_discordPresence.Enabled() && m_pState)
         {
             const auto rating = m_pState->m_fRating;
-            m_discordPresence.Update(m_pState->m_szDesc, m_bPresetLockedByUser,
+            const auto presetName = GetPresetDisplayName(m_pState->m_szDesc);
+            m_discordPresence.Update(presetName, m_bPresetLockedByUser,
                 songtitlegetter.currentArtist, songtitlegetter.currentTitle,
                 m_nPresetsLoadedTotal > 0 && rating >= 0.0f && rating <= 5.0f ? static_cast<int>(rating) : -1,
                 m_nPresetsLoadedTotal);
@@ -5958,6 +5963,138 @@ void CPlugin::ClearErrors(int category)  // 0=all categories
     }
 }
 
+namespace
+{
+// Word lists adapted from milkdrop_profanity.js in MilkDrop 2 Web.
+// Copyright (c) 2026 Ryan Geiss. Licensed under Apache-2.0.
+// BeatDrop uses a UTF-16 scanner in place of the JavaScript regular expression.
+constexpr std::wstring_view presetProfanitySubstrings[] = {
+    L"fuck", L"fucvk", L"fukc", L"phuck", L"phuk", L"phuq", L"fuq", L"fck",
+    L"shit", L"schite", L"bitch", L"bastard", L"cunt", L"asshole", L"asswipe",
+    L"dumbass", L"butthole", L"bellend", L"douche",
+    L"dick", L"pussy", L"pussies", L"pussied", L"penis", L"penile", L"peniles",
+    L"vagina", L"clit", L"boob", L"nipple", L"orgasm", L"porn", L"dildo", L"masturb",
+    L"blowjob", L"handjob", L"footjob", L"fingerbang", L"schlong", L"jizz",
+    L"sperm", L"ejacul", L"bukkake", L"hentai", L"milf", L"queef", L"queaf",
+    L"spooge", L"felch", L"coitus", L"copulat", L"sodom", L"incest", L"molest",
+    L"beastial", L"brothel", L"prostitut", L"whore", L"whorish", L"slut", L"horny",
+    L"erotic", L"phallic", L"faggot", L"nigga", L"nigger", L"shemale", L"tranny",
+    L"retard", L"mongoloid", L"piss", L"poop", L"fecal", L"rectum", L"defec",
+    L"urinat", L"caralho", L"cao ni ma", L"blow job", L"hand job", L"jerk off",
+    L"ass wipe", L"sex toy", L"satan"
+};
+
+constexpr std::wstring_view presetProfanityWords[] = {
+    L"ass", L"asses", L"asss", L"anal", L"anally", L"aenal", L"anus", L"arse",
+    L"cock", L"cocks", L"kock", L"cocksuck", L"cum", L"cums", L"cumming", L"cumblast",
+    L"tit", L"tits", L"titty", L"titties", L"tiddy", L"rape", L"raped", L"rapes",
+    L"rapist", L"sex", L"sexual", L"sexually", L"fag", L"fags", L"fagging",
+    L"gook", L"negro", L"pedo", L"semen", L"orgy", L"wanker", L"wankery", L"prick",
+    L"muff", L"pubes", L"pubic", L"fap", L"boner", L"erection", L"rectal",
+    L"fuk", L"fukn", L"fukabout", L"fukaboot", L"fukedupness",
+    L"fux", L"fuxdup", L"shat", L"azz", L"goddamn", L"puta"
+};
+
+struct PresetProfanityTerm
+{
+    std::wstring_view text;
+    bool wholeWord;
+};
+
+wchar_t FoldPresetNameChar(wchar_t ch)
+{
+    if (ch >= L'A' && ch <= L'Z')
+        return ch + (L'a' - L'A');
+    // These Unicode characters case-fold to ASCII in the web filter.
+    if (ch == L'\u017F') return L's';
+    if (ch == L'\u212A') return L'k';
+    return ch;
+}
+
+bool IsPresetNameLetter(std::wstring_view name, size_t index)
+{
+    const wchar_t ch = name[index];
+    if (ch < 128)
+        return (ch >= L'A' && ch <= L'Z') || (ch >= L'a' && ch <= L'z');
+
+    // Check a whole UTF-16 character at the edge of a possible match.
+    if (ch >= 0xDC00 && ch <= 0xDFFF && index > 0 &&
+        name[index - 1] >= 0xD800 && name[index - 1] <= 0xDBFF)
+        --index;
+    const int count = index + 1 < name.size() &&
+        name[index] >= 0xD800 && name[index] <= 0xDBFF &&
+        name[index + 1] >= 0xDC00 && name[index + 1] <= 0xDFFF ? 2 : 1;
+    WORD types[2] = {};
+    return GetStringTypeW(CT_CTYPE1, name.data() + index, count, types) &&
+        ((types[0] | types[1]) & C1_ALPHA) != 0;
+}
+}
+
+void CPlugin::TogglePresetProfanityFilter(bool showNotification)
+{
+    const bool enabled = !m_bFilterProfanityOnPresetNames.load(std::memory_order_relaxed);
+    m_bFilterProfanityOnPresetNames.store(enabled, std::memory_order_relaxed);
+    if (showNotification)
+        AddNotif(enabled ? L"Preset name profanity filter enabled." : L"Preset name profanity filter disabled.");
+}
+
+std::wstring CPlugin::GetPresetDisplayName(const wchar_t* name) const
+{
+    std::wstring displayName(name);
+    if (!m_bFilterProfanityOnPresetNames.load(std::memory_order_relaxed))
+        return displayName;
+
+    // Match in the web filter's order, with longest terms first within each
+    // list. Bucket by initial letter to keep the preset browser inexpensive.
+    static const auto termsByInitial = [] {
+        std::array<std::vector<PresetProfanityTerm>, 26> buckets;
+        for (auto term : presetProfanitySubstrings)
+            buckets[term.front() - L'a'].push_back({term, false});
+        for (auto term : presetProfanityWords)
+            buckets[term.front() - L'a'].push_back({term, true});
+        for (auto& bucket : buckets)
+            std::stable_sort(bucket.begin(), bucket.end(), [](const auto& a, const auto& b) {
+                if (a.wholeWord != b.wholeWord)
+                    return !a.wholeWord;
+                return a.text.size() > b.text.size();
+            });
+        return buckets;
+    }();
+
+    const std::wstring_view original(name, displayName.size());
+    for (size_t start = 0; start < original.size();)
+    {
+        const wchar_t initial = FoldPresetNameChar(original[start]);
+        size_t length = 0;
+        if (initial >= L'a' && initial <= L'z')
+        {
+            for (const auto& term : termsByInitial[initial - L'a'])
+            {
+                if (term.text.size() > original.size() - start ||
+                    !std::equal(term.text.begin(), term.text.end(), original.begin() + start,
+                        [](wchar_t expected, wchar_t actual) {
+                            return expected == FoldPresetNameChar(actual);
+                        }))
+                    continue;
+
+                const size_t end = start + term.text.size();
+                if (term.wholeWord &&
+                    ((start > 0 && IsPresetNameLetter(original, start - 1)) ||
+                     (end < original.size() && IsPresetNameLetter(original, end))))
+                    continue;
+
+                length = term.text.size();
+                std::fill_n(displayName.begin() + start, length, L'*');
+                break;
+            }
+        }
+        // Check boundaries against the original text so masking a match
+        // cannot cause a second word to match beside it.
+        start += length ? length : 1;
+    }
+    return displayName;
+}
+
 void CPlugin::MyRenderUI(
                          int *upper_left_corner_y,  // increment me!
                          int *upper_right_corner_y, // increment me!
@@ -6008,19 +6145,21 @@ void CPlugin::MyRenderUI(
         // a) preset name
 		if (m_bShowPresetInfo)
 		{
+            const auto currentName = GetPresetDisplayName(
+                (m_nLoadingPreset != 0) ? m_pNewState->m_szDesc : m_pState->m_szDesc);
+            const auto previousName = GetPresetDisplayName(
+                (m_nLoadingPreset != 0) ? m_pState->m_szDesc : m_pOldState->m_szDesc);
+            wchar_t nameLine[_countof(m_pState->m_szDesc) + 32];
             SelectFont(DECORATIVE_FONT);
-            swprintf(
-                buf,
+            swprintf_s(
+                nameLine,
                 L"%s Current preset: %s",
                 (m_bPresetLockedByUser || m_bPresetLockedByCode) ? L"\xD83D\xDD12" : L"",
-                (m_nLoadingPreset != 0) ? m_pNewState->m_szDesc : m_pState->m_szDesc);
-            MyTextOut_Shadow(buf, MTO_UPPER_RIGHT);
+                currentName.c_str());
+            MyTextOut_Shadow(nameLine, MTO_UPPER_RIGHT);
             SelectFont(SIMPLE_FONT);
-            swprintf(
-                buf,
-                L"Preset used: %s",
-                (m_nLoadingPreset != 0) ? m_pState->m_szDesc : m_pOldState->m_szDesc);
-            MyTextOut_Shadow(buf, MTO_UPPER_RIGHT);
+            swprintf_s(nameLine, L"Preset used: %s", previousName.c_str());
+            MyTextOut_Shadow(nameLine, MTO_UPPER_RIGHT);
             swprintf(buf, L"%s: %d / %d", L"Current preset position", (int)(m_nCurrentPreset - (m_nDirs - 1)), (int)(m_nPresets - m_nDirs));
             MyTextOut_Shadow(buf, MTO_UPPER_RIGHT);
             swprintf(buf, L"%s: %d", L"Total presets loaded", (int)(NumTotalPresetsLoaded));
@@ -6609,7 +6748,8 @@ void CPlugin::MyRenderUI(
             RECT rect;
             SetRect(&rect, xL, *upper_left_corner_y, xR, *lower_left_corner_y);
 			rect.top += m_text.DrawTextW(GetFont(SIMPLE_FONT),  wasabiApiLangString(IDS_ARE_YOU_SURE_YOU_WANT_TO_DELETE_PRESET), -1, &rect, DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX, MENU_COLOR, true);
-			swprintf(buf, wasabiApiLangString(IDS_PRESET_TO_DELETE), m_presets[m_nPresetListCurPos].szFilename.c_str());
+            const auto name = GetPresetDisplayName(m_presets[m_nPresetListCurPos].szFilename.c_str());
+			swprintf(buf, wasabiApiLangString(IDS_PRESET_TO_DELETE), name.c_str());
 			rect.top += m_text.DrawTextW(GetFont(SIMPLE_FONT),  buf, -1, &rect, DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX, MENU_COLOR, true);
             *upper_left_corner_y = rect.top;
 		}
@@ -6769,7 +6909,8 @@ void CPlugin::MyRenderUI(
                         wchar_t buf[1024];
 						// SPOUT
                         // swprintf(buf, L"%s%s", wasabiApiLangString(mashNames[mash]), m_presets[idx].szFilename);
-						swprintf(buf, L"%s%s", wasabiApiLangString(mashNames[mash]), m_presets[idx].szFilename.c_str());
+						swprintf(buf, L"%s%s", wasabiApiLangString(mashNames[mash]),
+                            GetPresetDisplayName(m_presets[idx].szFilename.c_str()).c_str());
                         RECT r2 = orig_rect;
                         r2.top += h;
                         h += m_text.DrawTextW(GetFont(SIMPLE_FONT), buf, -1, &r2, DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX | (pass==0 ? DT_CALCRECT : 0), (mash==m_nMashSlot) ? PLAYLIST_COLOR_HILITE_TRACK : PLAYLIST_COLOR_NORMAL, false);
@@ -6818,7 +6959,7 @@ void CPlugin::MyRenderUI(
 						    // preset file
 						    lstrcpyW(str, m_presets[i].szFilename.c_str());
 						    RemoveExtension(str);
-						    swprintf(str2, L" %s ", str);
+						    swprintf(str2, L" %s ", GetPresetDisplayName(str).c_str());
 
 						    if (wcscmp(m_presets[m_nMashPreset[m_nMashSlot]].szFilename.c_str(), str)==0)
 							    bIsRunning = true;
@@ -6980,7 +7121,7 @@ void CPlugin::MyRenderUI(
 						    // preset file
 						    lstrcpyW(str, m_presets[i].szFilename.c_str());
 						    RemoveExtension(str);
-						    swprintf(str2, L" %s ", str);
+						    swprintf(str2, L" %s ", GetPresetDisplayName(str).c_str());
 
 						    //if (lstrcmp(m_pState->m_szDesc, str)==0)
 							//    bIsRunning = true;
@@ -7491,9 +7632,10 @@ LRESULT CPlugin::MyWindowProc(HWND hWnd, unsigned uMsg, WPARAM wParam, LPARAM lP
 		}
 		else	// normal handling of a simple key (all non-virtual-key hotkeys end up here)
 		{
-            // One webcam mode per physical press, even if W is held down.
+            // Apply each toggle once per physical key press.
             // Text editing and preset-list searches retain their key repeats.
-            if (m_UI_mode != UI_LOAD && (wParam == 'w' || wParam == 'W') &&
+            if (m_UI_mode != UI_LOAD &&
+                (wParam == 'w' || wParam == 'W' || wParam == 'i' || wParam == 'I') &&
                 (lParam & (static_cast<LPARAM>(1) << 30)))
                 return 0;
 			if (HandleRegularKey(wParam)==0)
@@ -9070,9 +9212,9 @@ int CPlugin::HandleRegularKey(WPARAM wParam)
 		//if (m_pState->m_fWaveAlpha.eval(-1) > 1.0f) m_pState->m_fWaveAlpha = 1.0f;
 		return 0; // we processed (or absorbed) the key
 
-	case 'I':	//m_pState->m_fZoom -= 0.01f;		
-        return 0; // we processed (or absorbed) the key
-	case 'i':	//m_pState->m_fZoom += 0.01f;		
+	case 'I':
+	case 'i':
+        TogglePresetProfanityFilter();
         return 0; // we processed (or absorbed) the key
 
 	case 'n':
@@ -11104,7 +11246,7 @@ void CPlugin::LoadPreset(const wchar_t *szPresetFilename, float fBlendTime)
         const wchar_t *p = wcsrchr(szPresetFilename, L'\\');
         p = (p) ? p+1 : szPresetFilename;
         wchar_t buf[1024];
-		swprintf(buf, wasabiApiLangString(IDS_ERROR_PRESET_NOT_FOUND_X), p);
+		swprintf(buf, wasabiApiLangString(IDS_ERROR_PRESET_NOT_FOUND_X), GetPresetDisplayName(p).c_str());
         AddError(buf, 6.0f, ERR_PRESET, true);
         return;
     }
@@ -12140,7 +12282,8 @@ void CPlugin::DeletePresetFile(wchar_t *szDelFile)
 	{
 		// pop up confirmation
 		wchar_t buf[1024];
-        swprintf(buf, wasabiApiLangString(IDS_PRESET_X_DELETED), m_presets[m_nPresetListCurPos].szFilename.c_str());
+        const auto name = GetPresetDisplayName(m_presets[m_nPresetListCurPos].szFilename.c_str());
+        swprintf(buf, wasabiApiLangString(IDS_PRESET_X_DELETED), name.c_str());
         AddNotif(buf);
 
 		// refresh file listing & re-select the next file after the one deleted

@@ -30,6 +30,7 @@
    ` / ~                [un]lock current preset
    + / -                rate current preset
    O                    toggle auto-lock preset when silence
+   I                    toggle profanity filter for preset names
    R                    toggle random/sequential preset order 
    L                    load specific preset
    M                    show/hide preset-editing menu

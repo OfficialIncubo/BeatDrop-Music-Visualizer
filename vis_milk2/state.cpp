@@ -555,7 +555,7 @@ static std::wstring BuildExpressionCompileError(const wchar_t* presetName, const
 	if (marker > sourceLine.size()) marker = sourceLine.size();
 	sourceLine.insert(marker, "<!>");
 
-	return L"warning: preset \"" + std::wstring(presetName ? presetName : L"") + L"\": error in '" +
+	return L"warning: preset \"" + g_plugin.GetPresetDisplayName(presetName ? presetName : L"") + L"\": error in '" +
 		NarrowToWide(section ? section : "expression", CP_ACP) + L"' code - in line " +
 		std::to_wstring(line) + L", column " + std::to_wstring(column) + L": " +
 		NarrowToWide(reason, CP_ACP) + L": " + NarrowToWide(sourceLine, CP_ACP);

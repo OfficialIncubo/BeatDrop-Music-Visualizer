@@ -691,6 +691,9 @@ public:
         bool		m_bShowFPS;
         bool		m_bShowRating;
         bool		m_bShowPresetInfo;
+        std::atomic<bool> m_bFilterProfanityOnPresetNames{false};
+        void TogglePresetProfanityFilter(bool showNotification = true);
+        std::wstring GetPresetDisplayName(const wchar_t* name) const;
         int		    m_bShowDebugInfo;
         bool		m_bShowSongTitle;
         bool		m_bShowSongTime;

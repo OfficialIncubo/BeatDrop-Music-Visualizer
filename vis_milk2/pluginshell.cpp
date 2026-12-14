@@ -305,6 +305,7 @@ enum TrayMenuCommand
 	TRAY_MENU_ALWAYS_ON_TOP,
 	TRAY_MENU_TRANSPARENCY,
 	TRAY_MENU_EXIT,
+	TRAY_MENU_FILTER_PRESET_PROFANITY,
 	TRAY_MENU_AUDIO_SENSITIVITY_BASE = 2100,
 	TRAY_MENU_FPS_BASE = 2200,
 	TRAY_MENU_TRANSITION_BASE = 2600,
@@ -756,6 +757,9 @@ static void ShowTrayContextMenu(const ContextMenuRequest& request)
 		TRAY_MENU_LOCK_PRESET, L"Lock current preset");
 	AppendMenuW(menu, MF_STRING | (g_plugin.m_bAutoLockPresetWhenNoMusic ? MF_CHECKED : MF_UNCHECKED),
 		TRAY_MENU_AUTO_LOCK_SILENCE, L"Auto lock preset when no music/silence");
+	AppendMenuW(menu, MF_STRING | (g_plugin.m_bFilterProfanityOnPresetNames.load(std::memory_order_relaxed)
+		? MF_CHECKED : MF_UNCHECKED),
+		TRAY_MENU_FILTER_PRESET_PROFANITY, L"Filter profanity in preset names");
 	AppendMenuW(menu, MF_STRING | (!g_plugin.m_bSequentialPresetOrder ? MF_CHECKED : MF_UNCHECKED),
 		TRAY_MENU_ORDER, L"Random preset order");
 	AppendMenuW(menu, MF_STRING, TRAY_MENU_NEXT_PRESET, L"Next preset");
@@ -973,6 +977,8 @@ static void ExecuteTrayMenuCommand(HWND hwnd, UINT command, LPARAM value)
 	}
 	else if (command == TRAY_MENU_AUTO_LOCK_SILENCE)
 		g_plugin.ToggleAutoLockPresetWhenNoMusic(false);
+	else if (command == TRAY_MENU_FILTER_PRESET_PROFANITY)
+		g_plugin.TogglePresetProfanityFilter(false);
 	else if (command == TRAY_MENU_ORDER)
 	{
 		g_plugin.m_bSequentialPresetOrder = !g_plugin.m_bSequentialPresetOrder;
