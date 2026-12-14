@@ -56,6 +56,11 @@ namespace
     // Only the Preparing -> CancelRequested or Preparing -> Publishing transition
     // can win. Never promise cancellation after a publish request can be sent.
     enum UploadPhase : LONG { Preparing, CancelRequested, Publishing, Uploaded, UploadFailed, UploadCancelled };
+    bool IsUploadActive(LONG phase)
+    {
+        return phase >= Preparing && phase <= Publishing;
+    }
+
     struct SharedUpload
     {
         volatile LONG phase;
@@ -947,6 +952,10 @@ void BeatDropLyricsEditor::Open(HWND owner, BeatDropLyricsManager* manager,
     const auto activateEditor = [&]()
     {
         if (!m_hwnd) return;
+        // The helper outlives the editor window. Refresh its controls before
+        // showing them, including when an existing editor is activated again.
+        m_lastUploadPhase = -1;
+        UpdateUploadStatus();
         const HWND previousFocus = GetFocus();
         ShowWindow(m_hwnd, SW_SHOWNORMAL);
         SetWindowPos(m_hwnd, HWND_TOP, 0, 0, 0, 0,
@@ -970,7 +979,7 @@ void BeatDropLyricsEditor::Open(HWND owner, BeatDropLyricsManager* manager,
         windowClass.lpszClassName = kClassName;
         RegisterClassExW(&windowClass);
         CreateWindowExW(WS_EX_APPWINDOW, kClassName, L"BeatDrop Lyrics Editor",
-            WS_OVERLAPPEDWINDOW | WS_VISIBLE, CW_USEDEFAULT, CW_USEDEFAULT,
+            WS_OVERLAPPEDWINDOW, CW_USEDEFAULT, CW_USEDEFAULT,
             1160, 720, owner, nullptr, windowClass.hInstance, this);
         activateEditor();
         return;
@@ -1153,8 +1162,6 @@ LRESULT BeatDropLyricsEditor::HandleMessage(UINT message, WPARAM wParam, LPARAM 
             L"Write, paste or import lyrics, then select each line and capture timestamps." :
             (parsedLyrics.empty() ? TrackLookupStatus(m_manager) :
                 LyricsReadyStatus(parsedLyrics)));
-        m_lastUploadPhase = -1;
-        UpdateUploadStatus();
         SetTimer(m_hwnd, STATUS_TIMER, 500, nullptr);
         ResizeControls();
         return 0;
@@ -1353,6 +1360,7 @@ LRESULT BeatDropLyricsEditor::HandleMessage(UINT message, WPARAM wParam, LPARAM 
                 reinterpret_cast<LONG_PTR>(m_oldParsedProc));
         m_oldParsedProc = nullptr;
         m_hwnd = m_input = m_parsed = m_status = nullptr;
+        m_lastUploadPhase = -1;
         return 0;
     }
     return DefWindowProcW(m_hwnd, message, wParam, lParam);
@@ -1460,7 +1468,7 @@ void BeatDropLyricsEditor::Write(HWND control, const std::wstring& text)
 
 void BeatDropLyricsEditor::SetStatus(const std::wstring& text)
 {
-    if (m_status)
+    if (m_status && !IsUploadActive(m_lastUploadPhase))
         SetWindowTextW(m_status, text.c_str());
 }
 
@@ -1565,7 +1573,9 @@ void BeatDropLyricsEditor::ClearCache()
 
 void BeatDropLyricsEditor::Upload()
 {
-    if (uploadJob.data && CurrentUploadPhase(uploadJob.data) <= Publishing)
+    // A click on a stale Cancel caption must never start another upload.
+    if (uploadJob.data && (IsUploadActive(m_lastUploadPhase) ||
+        IsUploadActive(CurrentUploadPhase(uploadJob.data))))
     {
         InterlockedCompareExchange(&uploadJob.data->phase, CancelRequested, Preparing);
         UpdateUploadStatus();
@@ -1757,32 +1767,37 @@ int RunBeatDropLyricsUploadHelper(const char* commandLine)
 
 void BeatDropLyricsEditor::UpdateUploadStatus()
 {
-    if (!uploadJob.data)
+    const HWND button = m_hwnd ? GetDlgItem(m_hwnd, ID_UPLOAD) : nullptr;
+    if (!button || !m_status || !uploadJob.data)
         return;
+
     LONG phase = CurrentUploadPhase(uploadJob.data);
-    if (phase <= Publishing && WaitForSingleObject(uploadJob.process, 0) == WAIT_OBJECT_0)
+    if (IsUploadActive(phase) && WaitForSingleObject(uploadJob.process, 0) == WAIT_OBJECT_0)
     {
-        wcscpy_s(uploadJob.data->statusMessage,
-            L"The upload process stopped. Check LRCLIB before trying again.");
-        InterlockedExchange(&uploadJob.data->phase, UploadFailed);
-        phase = UploadFailed;
+        // The helper may have published its final result before exiting.
+        phase = CurrentUploadPhase(uploadJob.data);
+        if (IsUploadActive(phase))
+        {
+            wcscpy_s(uploadJob.data->statusMessage,
+                L"The upload process stopped. Check LRCLIB before trying again.");
+            InterlockedExchange(&uploadJob.data->phase, UploadFailed);
+            phase = UploadFailed;
+        }
     }
-    HWND button = GetDlgItem(m_hwnd, ID_UPLOAD);
     if (phase == m_lastUploadPhase)
         return;
+
+    m_lastUploadPhase = phase;
     const wchar_t* caption = phase == Preparing ? L"Cancel upload" :
         phase == CancelRequested ? L"Cancelling..." :
         phase == Publishing ? L"Publishing..." : L"Upload to LRCLIB";
     SetWindowTextW(button, caption);
     EnableWindow(button, phase != Publishing && phase != CancelRequested);
     InvalidateRect(button, nullptr, TRUE);
-    if (phase != m_lastUploadPhase)
-    {
-        m_lastUploadPhase = phase;
-        SetStatus(phase == CancelRequested ? L"Cancelling lyrics upload..." :
-            phase == Publishing ? L"Publishing to LRCLIB. Waiting for confirmation..." :
-            uploadJob.data->statusMessage);
-    }
+    SetWindowTextW(m_status, phase == Preparing ? L"Preparing lyrics upload. You can cancel before publishing." :
+        phase == CancelRequested ? L"Cancelling lyrics upload..." :
+        phase == Publishing ? L"Publishing to LRCLIB. Waiting for confirmation..." :
+        uploadJob.data->statusMessage);
 }
 
 void BeatDropLyricsEditor::Import()
