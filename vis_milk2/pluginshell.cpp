@@ -2651,22 +2651,29 @@ void CPluginShell::DrawAndDisplay(int redraw)
 
     if (!hdrHandledFrame)
     {
-	if (m_lpDX->m_client_width != m_lpDX->m_REAL_client_width || m_lpDX->m_client_height != m_lpDX->m_REAL_client_height)
-	{
-		int real_w = m_lpDX->m_REAL_client_width;   // real client size, in pixels
-		int real_h = m_lpDX->m_REAL_client_height;
-		int fat_w = m_lpDX->m_client_width;         // oversized VS canvas size, in pixels
-		int fat_h = m_lpDX->m_client_height;
-		int extra_w = fat_w - real_w;
-		int extra_h = fat_h - real_h;
-		RECT src, dst;
-		SetRect(&src, extra_w/2, extra_h/2, extra_w/2 + real_w, extra_h/2 + real_h);
-		SetRect(&dst, 0, 0, real_w, real_h);
-		m_lpDX->m_lpDevice->Present(&src, &dst,NULL,NULL);
-	}
-	else
-		m_lpDX->m_lpDevice->Present(NULL,NULL,NULL,NULL);
+        RECT src, dst;
+        const RECT* sourceRect = nullptr;
+        const RECT* destinationRect = nullptr;
+        if (m_lpDX->m_client_width != m_lpDX->m_REAL_client_width || m_lpDX->m_client_height != m_lpDX->m_REAL_client_height)
+        {
+            const int realWidth = m_lpDX->m_REAL_client_width;
+            const int realHeight = m_lpDX->m_REAL_client_height;
+            const int extraWidth = m_lpDX->m_client_width - realWidth;
+            const int extraHeight = m_lpDX->m_client_height - realHeight;
+            SetRect(&src, extraWidth/2, extraHeight/2, extraWidth/2 + realWidth, extraHeight/2 + realHeight);
+            SetRect(&dst, 0, 0, realWidth, realHeight);
+            sourceRect = &src;
+            destinationRect = &dst;
+        }
 
+        const HRESULT presented = m_lpDX->m_lpDevice->Present(sourceRect, destinationRect, nullptr, nullptr);
+        // Keep the last HDR image covering the old backbuffer until SDR presents.
+        if ((sceneFinished || FAILED(presented)) && g_plugin.m_hdr.FinishSdrTransition(presented))
+        {
+            // The HDR child can itself occlude the SDR surface. Submit the
+            // already-rendered frame as soon as the child has been removed.
+            m_lpDX->m_lpDevice->Present(sourceRect, destinationRect, nullptr, nullptr);
+        }
     }
 
 	if (m_vjd3d9_device && !m_hidden_textwnd)

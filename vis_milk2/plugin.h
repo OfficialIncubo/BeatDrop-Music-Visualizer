@@ -323,7 +323,7 @@ public:
     void ToggleHdr(bool notify = true)
     {
         m_bHdr = !m_bHdr;
-        if (!m_bHdr) m_hdr.Reset();
+        if (!m_bHdr) m_hdr.RequestSdr();
         if (notify) {
             std::wstring status = m_bHdr ? L"HDR enabled" : L"HDR disabled";
             AddNotif(status.data());

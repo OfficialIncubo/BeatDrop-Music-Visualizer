@@ -16,6 +16,9 @@ public:
     HdrPresenter();
     ~HdrPresenter();
     void Reset();
+    void RequestSdr();
+    // True when the old HDR window was removed after an occluded SDR present.
+    bool FinishSdrTransition(HRESULT presentResult);
     bool Prepare(IDirect3DDevice9* source, HWND window, std::wstring& reason);
     bool BeginFrame(IDirect3DDevice9* source);
     bool EndFrame(IDirect3DDevice9* source);

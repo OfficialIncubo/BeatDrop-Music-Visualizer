@@ -3,12 +3,14 @@
 #include <d3d11.h>
 #include <dxgi1_6.h>
 #include <d3dcompiler.h>
+#include <dwmapi.h>
 #include <wrl/client.h>
 #include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <cstring>
 #include <vector>
+#pragma comment(lib, "dwmapi.lib")
 using Microsoft::WRL::ComPtr;
 namespace {
 struct Module {
@@ -267,9 +269,12 @@ struct HdrPresenter::Impl {
     float whiteNits=80;
     std::chrono::steady_clock::time_point nextWhiteRead;
     HWND child=nullptr, parent=nullptr;
+    SIZE childSize={};
+    bool childShown=false;
     UINT width=0,height=0;
     UINT syncInterval=1;
     bool frameReady=false;
+    bool switchingToSdr=false;
     ComPtr<IDirect3DSurface9> originalTarget;
     ~Impl() { if(originalTarget&&sourceDevice) sourceDevice->SetRenderTarget(0,originalTarget.Get()); if(context) {context->ClearState();context->Flush();} if(child && IsWindow(child)) DestroyWindow(child); }
     bool Initialize(IDirect3DDevice9* source,HWND window) {
@@ -350,7 +355,22 @@ struct HdrPresenter::Impl {
 HdrPresenter::HdrPresenter()=default;
 HdrPresenter::~HdrPresenter()=default;
 void HdrPresenter::Reset(){p.reset();}
-bool HdrPresenter::Active()const{return p&&p->chain;}
+void HdrPresenter::RequestSdr() {
+    if (p) p->switchingToSdr=true;
+}
+bool HdrPresenter::FinishSdrTransition(HRESULT presentResult) {
+    if (!p || !p->switchingToSdr) return false;
+    if (presentResult==S_OK) {
+        // Let the compositor pick up the first SDR frame before removing
+        // the HDR child. This wait only runs when switching back to SDR.
+        if (p->childShown) DwmFlush();
+        Reset();
+    } else if (presentResult==S_PRESENT_OCCLUDED || FAILED(presentResult)) {
+        Reset();
+    }
+    return presentResult==S_PRESENT_OCCLUDED;
+}
+bool HdrPresenter::Active()const{return p&&p->chain&&!p->switchingToSdr;}
 bool HdrPresenter::Prepare(IDirect3DDevice9* source,HWND window,std::wstring& reason){
     reason.clear();
     ComPtr<IDirect3DSurface9> back;D3DSURFACE_DESC desc={};
@@ -366,11 +386,13 @@ bool HdrPresenter::Prepare(IDirect3DDevice9* source,HWND window,std::wstring& re
     D3DPRESENT_PARAMETERS sourceParameters={};
     if(FAILED(source->GetSwapChain(0,&sourceSwap))||FAILED(sourceSwap->GetPresentParameters(&sourceParameters))){reason=L"HDR frame timing unavailable; SDR output restored.";Reset();return false;}
     p->syncInterval=HdrSyncInterval(sourceParameters.PresentationInterval);
+    p->switchingToSdr=false;
     p->frameReady=false;return true;
 }
 bool HdrPresenter::BeginFrame(IDirect3DDevice9* source){
     if(!p||source!=p->sourceDevice.Get()||p->originalTarget)return false;
     p->spoutReady=false;
+    p->exportReady=false;
     auto now=std::chrono::steady_clock::now();
     if (now>=p->nextWhiteRead) {
         p->whiteNits=SdrWhite(p->displayInfo.Monitor);
@@ -471,20 +493,24 @@ bool HdrPresenter::GetSpoutExport(IDirect3DSurface9** surface) const {
 }
 bool HdrPresenter::EndFrame(IDirect3DDevice9* source){
     if(!p||source!=p->sourceDevice.Get()||!p->originalTarget)return false;
-    const float white=settings.paperWhite>0?settings.paperWhite:p->whiteNits;
-    const float report=std::isfinite(p->displayInfo.MaxLuminance)?p->displayInfo.MaxLuminance:white;
-    const float peak=(std::max)(white,settings.peak>0?settings.peak:report);
-    const float values[]={white,peak,settings.highlights,settings.compression};
-    // Copy helper captures/restores state; constants must be isolated too.
-    float saved[4];source->GetPixelShaderConstantF(0,saved,1);
-    source->SetPixelShaderConstantF(0,values,1);
-    const bool ok=CopyHdrTexture9(source,p->shared9.Get(),p->originalTarget.Get(),p->sdrExport.Get());
-    source->SetPixelShaderConstantF(0,saved,1);
-    source->SetRenderTarget(0,p->originalTarget.Get());
-    p->originalTarget.Reset();p->frameReady=ok;return ok;
+    p->frameReady=SUCCEEDED(source->SetRenderTarget(0,p->originalTarget.Get()));
+    if(p->frameReady)p->originalTarget.Reset();
+    return p->frameReady;
 }
 
 bool HdrPresenter::Present(IDirect3DDevice9* source,std::wstring& reason){
+    auto fallBackToSdr = [&](const wchar_t* message) {
+        // Screenshots already need an SDR copy. Use that image for the
+        // fallback frame without touching the shared D3D11 input again.
+        if (p && source == p->sourceDevice.Get() && p->frameReady && p->exportReady) {
+            ComPtr<IDirect3DSurface9> back;
+            if (SUCCEEDED(source->GetRenderTarget(0,&back)))
+                CopyHdrTexture9(source,p->cleanSdr.Get(),back.Get(),p->copyShader.Get());
+        }
+        reason = message;
+        Reset();
+        return false;
+    };
     const HRESULT transfer = p && source == p->sourceDevice.Get() && p->frameReady
         ? Wait9(p->ready9.Get()) : E_UNEXPECTED;
     if (transfer == S_FALSE) {
@@ -493,11 +519,8 @@ bool HdrPresenter::Present(IDirect3DDevice9* source,std::wstring& reason){
         // frame fences all preceding D3D9 writes before attempting another read.
         return true;
     }
-    if (transfer != S_OK) {
-        reason = L"HDR frame transfer failed; SDR output restored.";
-        Reset();
-        return false;
-    }
+    if (transfer != S_OK)
+        return fallBackToSdr(L"HDR frame transfer failed; SDR output restored.");
     const float white=settings.paperWhite>0?settings.paperWhite:p->whiteNits;
     const float reportedPeak=p->displayInfo.MaxLuminance;
     const float peak=(std::max)(white,settings.peak>0?settings.peak:(std::isfinite(reportedPeak)?reportedPeak:white));
@@ -509,12 +532,28 @@ bool HdrPresenter::Present(IDirect3DDevice9* source,std::wstring& reason){
     ID3D11ShaderResourceView* srvs[]={p->shared11.Get()};p->context->PSSetShaderResources(0,1,srvs);
     p->context->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);p->context->VSSetShader(p->vs.Get(),nullptr,0);p->context->PSSetShader(p->ps.Get(),nullptr,0);p->context->Draw(3,0);
     ID3D11ShaderResourceView* empty=nullptr;p->context->PSSetShaderResources(0,1,&empty);
+    // The fence covers the shared texture read. Queue it ahead of Present so
+    // its completion can overlap the swap chain's presentation wait.
+    p->context->End(p->done11.Get());
     const HRESULT hr=p->chain->Present(p->syncInterval,0);
-    // Fence the read before D3D9 writes the shared inputs on the next frame.
-    if(FAILED(hr)){reason=L"HDR presentation failed; SDR output restored.";Reset();return false;}
-    p->context->End(p->done11.Get());p->context->Flush();
+    if(FAILED(hr))
+        return fallBackToSdr(L"HDR presentation failed; SDR output restored.");
+    p->context->Flush();
     const auto start=std::chrono::steady_clock::now();
-    for(;;){const HRESULT done=p->context->GetData(p->done11.Get(),nullptr,0,0);if(done==S_OK)break;if(FAILED(done)||std::chrono::steady_clock::now()-start>std::chrono::milliseconds(250)){reason=L"HDR GPU synchronization failed; SDR output restored.";Reset();return false;}SwitchToThread();}
-    RECT client={};GetClientRect(p->parent,&client);SetWindowPos(p->child,HWND_TOP,0,0,client.right,client.bottom,SWP_NOACTIVATE|SWP_SHOWWINDOW);
+    for(;;){
+        const HRESULT done=p->context->GetData(p->done11.Get(),nullptr,0,0);
+        if(done==S_OK)break;
+        if(FAILED(done)||std::chrono::steady_clock::now()-start>std::chrono::milliseconds(250))
+            return fallBackToSdr(L"HDR GPU synchronization failed; SDR output restored.");
+        SwitchToThread();
+    }
+    RECT client={};
+    if (GetClientRect(p->parent,&client) &&
+        (!p->childShown || p->childSize.cx!=client.right || p->childSize.cy!=client.bottom)) {
+        if (SetWindowPos(p->child,HWND_TOP,0,0,client.right,client.bottom,SWP_NOACTIVATE|SWP_SHOWWINDOW)) {
+            p->childSize={client.right,client.bottom};
+            p->childShown=true;
+        }
+    }
     return true;
 }
