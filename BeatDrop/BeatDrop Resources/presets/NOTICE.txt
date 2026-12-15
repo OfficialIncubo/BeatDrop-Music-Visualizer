@@ -1,0 +1,1 @@
+GitHub build workflow now automatically copies all of the presets and textures from resources/MilkDrop2 to this folder. I've removed all of them from this folder. Sorry.
