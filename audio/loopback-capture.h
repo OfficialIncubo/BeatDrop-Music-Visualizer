@@ -23,6 +23,8 @@ struct LoopbackCaptureThreadFunctionArguments {
 
 DWORD WINAPI LoopbackCaptureThreadFunction(LPVOID pContext);
 
+UINT32 ReadAudioCaptureSampleRate();
+void NotifyAudioCaptureSourceChanged();
 bool ReadAudioCaptureLatency(bool microphone, double& milliseconds);
 
 const wchar_t* ReadAudioCaptureMode(bool microphone);

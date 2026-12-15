@@ -83,8 +83,6 @@ class MediaTexture;
 #define MY_FFT_SHADER_SAMPLES 1024
 #define MY_FFT_SHADER_WINDOW MY_FFT_SHADER_SAMPLES*2
 
-HRESULT DetectSampleRate();
-extern int SAMPLE_RATE;
 bool GetCaptureMicFlag();
 NSEEL_CODEHANDLE CompileEelWithSoundFallback(NSEEL_VMCTX vm, char* code);
 

@@ -4,66 +4,32 @@
 #include "audiodevicehandler.h"
 #include <algorithm>
 #include <atomic>
+#include <endpointvolume.h>
+#include <memory>
 #include <vector>
-#include <propsys.h>
 
 #pragma comment(lib, "ole32.lib")
-#pragma comment(lib, "propsys.lib")
 #pragma comment(lib, "avrt.lib")
 
 extern bool GetCaptureMicFlag();
 
-int SAMPLE_RATE = 44100; // Default sample rate used by the visualizer FFT.
-
-HRESULT DetectSampleRate()
-{
-    HRESULT hr = S_OK;
-    IMMDeviceEnumerator* pEnumerator = NULL;
-    IMMDevice* pDevice = NULL;
-    IPropertyStore* pProps = NULL;
-    PROPVARIANT var;
-    PropVariantInit(&var);
-
-    // Initialize COM, but tolerate a thread that already selected another
-    // apartment model (the audio device APIs remain usable in that case).
-    bool coInitialized = false;
-    hr = CoInitializeEx(NULL, COINIT_APARTMENTTHREADED);
-    if (SUCCEEDED(hr))
-        coInitialized = true;
-    else if (hr == RPC_E_CHANGED_MODE)
-        hr = S_OK;
-
-    hr = CoCreateInstance(__uuidof(MMDeviceEnumerator), NULL,
-        CLSCTX_ALL, __uuidof(IMMDeviceEnumerator),
-        (void**)&pEnumerator);
-    if (FAILED(hr)) goto Cleanup;
-
-    hr = pEnumerator->GetDefaultAudioEndpoint(
-        GetCaptureMicFlag() ? eCapture : eRender, eConsole, &pDevice);
-    if (FAILED(hr)) goto Cleanup;
-
-    hr = pDevice->OpenPropertyStore(STGM_READ, &pProps);
-    if (FAILED(hr)) goto Cleanup;
-
-    hr = pProps->GetValue(PKEY_AudioEngine_DeviceFormat, &var);
-    if (SUCCEEDED(hr) && var.vt == VT_BLOB && var.blob.pBlobData)
-    {
-        const WAVEFORMATEX* pwfx = reinterpret_cast<const WAVEFORMATEX*>(var.blob.pBlobData);
-        if (pwfx)
-            SAMPLE_RATE = static_cast<int>(pwfx->nSamplesPerSec);
-    }
-
-Cleanup:
-    PropVariantClear(&var);
-    if (pProps) pProps->Release();
-    if (pDevice) pDevice->Release();
-    if (pEnumerator) pEnumerator->Release();
-    if (coInitialized) CoUninitialize();
-    return hr;
-}
-
 namespace
 {
+    std::atomic<UINT32> captureSampleRate{TARGET_SAMPLE_RATE};
+    constexpr DWORD healthCheckMs = 500;
+    constexpr DWORD packetStallMs = 3 * healthCheckMs;
+    constexpr DWORD reconnectDelayMs = 2 * healthCheckMs;
+
+    HANDLE SourceChangeEvent()
+    {
+        struct SourceEvent {
+            HANDLE handle = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+            ~SourceEvent() { if (handle) CloseHandle(handle); }
+        };
+        // The worker is joined before process shutdown.
+        static const SourceEvent event;
+        return event.handle;
+    }
     enum class CaptureMode { Inactive, Timer, Event, Minimum };
     enum class ShortPeriodStatus { Available, Unavailable, RetryLimit };
     struct SpeakerPeriodTrial {
@@ -294,6 +260,17 @@ namespace
     };
 }
 
+UINT32 ReadAudioCaptureSampleRate()
+{
+    return captureSampleRate.load(std::memory_order_relaxed);
+}
+
+void NotifyAudioCaptureSourceChanged()
+{
+    if (const HANDLE event = SourceChangeEvent())
+        SetEvent(event);
+}
+
 bool ReadAudioCaptureLatency(bool microphone, double& milliseconds)
 {
     const UINT64 reading = captureLatencies[microphone].load();
@@ -396,9 +373,16 @@ DWORD WINAPI LoopbackCaptureThreadFunction(LPVOID pContext) {
         if (reacquireDevice) {
             // Give reconfiguring drivers a period and pace retries for a
             // missing or inaccessible endpoint independently of its period.
-            if (WaitForSingleObject(pArgs->hStopEvent,
-                (std::max)(retryDelayMs, recoveryMinimumMs)) == WAIT_OBJECT_0) {
+            const DWORD delay = microphone == GetCaptureMicFlag()
+                ? (std::max)(retryDelayMs, recoveryMinimumMs) : 0;
+            const HANDLE events[]{pArgs->hStopEvent, SourceChangeEvent()};
+            const DWORD waitResult = WaitForMultipleObjects(events[1] ? 2 : 1, events, FALSE, delay);
+            if (waitResult == WAIT_OBJECT_0) {
                 pArgs->hr = S_OK;
+                break;
+            }
+            if (waitResult != WAIT_TIMEOUT && waitResult != WAIT_OBJECT_0 + 1) {
+                pArgs->hr = waitResult == WAIT_FAILED ? HRESULT_FROM_WIN32(GetLastError()) : E_UNEXPECTED;
                 break;
             }
 
@@ -410,11 +394,21 @@ DWORD WINAPI LoopbackCaptureThreadFunction(LPVOID pContext) {
             }
 
             const bool nextMicrophone = GetCaptureMicFlag();
+            if (microphone != nextMicrophone) {
+                microphone = nextMicrophone;
+                preferred = mode = PreferredMode(microphone, keepLegacyFormat);
+                eventRetryMs = shortPeriodRetryMs = initialModeRetryMs;
+                shortPeriodRetries = 0;
+                shortPeriodStatus[microphone].store(ShortPeriodStatus::Available);
+                shortPeriodAttempts[microphone].store(0);
+            }
+            // Retry creating the enumerator too if the audio service was unavailable.
+            if (!handler.m_pEnumerator) handler.Initialize();
             const HRESULT recoveryHr = handler.ResetToDefaultDevice(
-                &pArgs->pMMDevice, nextMicrophone ? eCapture : eRender);
+                &pArgs->pMMDevice, microphone ? eCapture : eRender);
             if (FAILED(recoveryHr)) {
                 pArgs->hr = recoveryHr;
-                recoveryMinimumMs = 1000;
+                recoveryMinimumMs = reconnectDelayMs;
                 continue;
             }
 
@@ -423,15 +417,6 @@ DWORD WINAPI LoopbackCaptureThreadFunction(LPVOID pContext) {
             reacquireDevice = false;
             recoveryMinimumMs = 0;
             speakerTrial = {};
-            if (microphone != nextMicrophone) {
-                microphone = nextMicrophone;
-                preferred = mode = PreferredMode(microphone, keepLegacyFormat);
-                eventRetryMs = initialModeRetryMs;
-                shortPeriodRetryMs = initialModeRetryMs;
-                shortPeriodRetries = 0;
-                shortPeriodStatus[microphone].store(ShortPeriodStatus::Available);
-                shortPeriodAttempts[microphone].store(0);
-            }
         }
 
         bool started = false;
@@ -511,17 +496,14 @@ DWORD WINAPI LoopbackCaptureThreadFunction(LPVOID pContext) {
 
         if (SUCCEEDED(pArgs->hr)) break;
 
-        if (!handler.m_pEnumerator) {
-            ERR(L"Audio device recovery is unavailable: hr = 0x%08x", pArgs->hr);
-            break;
-        }
-
         if (!IsRecoverableAudioClientError(pArgs->hr)) {
             // Once the app is running, a denied microphone or failed device
             // must leave the capture worker able to switch back to speakers.
             if (!hasStarted || pArgs->hFile) break;
-            recoveryMinimumMs = 1000;
+            recoveryMinimumMs = reconnectDelayMs;
         }
+        if (GetTickCount64() - attemptBegan < healthCheckMs)
+            recoveryMinimumMs = reconnectDelayMs;
 
         LOG(L"Audio client needs recovery: hr = 0x%08x", pArgs->hr);
         reacquireDevice = true;
@@ -712,6 +694,8 @@ static HRESULT LoopbackCapture(
     }
     AudioClientStopOnExit stopAudioClient(pAudioClient);
 
+    if (pwfx->nSamplesPerSec)
+        captureSampleRate.store(pwfx->nSamplesPerSec, std::memory_order_relaxed);
     started = true;
     activeCaptureMode[microphone].store(mode);
     LOG(L"Audio capture started: microphone=%u, mode=%u, period us=%u, fallback=%u",
@@ -719,37 +703,49 @@ static HRESULT LoopbackCapture(
     SetEvent(hStartedEvent);
     CaptureLatencyMeter latency(microphone);
     
-    HANDLE waitArray[] = { hStopEvent, hWakeUp, silentRender.WakeEvent() };
-    const DWORD waitCount = waitArray[2] ? 3 : 2;
+    HANDLE waitArray[4] = { hStopEvent, hWakeUp };
+    DWORD waitCount = 2;
+    if (const HANDLE event = SourceChangeEvent()) waitArray[waitCount++] = event;
+    const DWORD silentRenderIndex = waitCount;
+    if (const HANDLE event = silentRender.WakeEvent()) waitArray[waitCount++] = event;
     bool firstPacket = true;
-    bool receivedPackets = false;
-    unsigned missedWakeups = 0;
     unsigned discontinuities = 0;
     ULONGLONG discontinuityWindow = 0;
     ULONGLONG nextDeviceCheck = 0;
-    ULONGLONG captureDeadline = GetTickCount64() + 500;
-    ULONGLONG retryAt = retryAfterMs ? GetTickCount64() + retryAfterMs : 0;
+    const ULONGLONG startedAt = GetTickCount64();
+    ULONGLONG lastPacketAt = startedAt;
+    unsigned pollsWithPackets = 0;
+    bool packetsSinceCheck = false;
+    ULONGLONG captureDeadline = startedAt + healthCheckMs;
+    ULONGLONG nextSpeakerActivityCheck = startedAt + packetStallMs;
+    bool speakerActiveWithoutPackets = false;
+    ULONGLONG retryAt = retryAfterMs ? startedAt + retryAfterMs : 0;
     const bool requireStableEvents = mode == CaptureMode::Event && retryAfterMs;
     ULONGLONG lastGoodPacket = 0;
+    const auto releaseMeter = [](IAudioMeterInformation* meter) { meter->Release(); };
+    std::unique_ptr<IAudioMeterInformation, decltype(releaseMeter)> speakerMeter(nullptr, releaseMeter);
     std::vector<BYTE> silenceForFile;
 
     for (;;) {
         const ULONGLONG now = GetTickCount64();
+        if (microphone != GetCaptureMicFlag()) {
+            hr = AUDCLNT_E_DEVICE_INVALIDATED;
+            break;
+        }
         if (requireStableEvents)
             shortPeriodDeadline[microphone].store(retryAt, std::memory_order_relaxed);
         if (now >= nextDeviceCheck) {
-            nextDeviceCheck = now + 500;
-            if (microphone != GetCaptureMicFlag()) {
-                hr = AUDCLNT_E_DEVICE_INVALIDATED;
-                break;
-            }
+            nextDeviceCheck = now + healthCheckMs;
 
             IMMDevice* newDevice = nullptr;
             if (handler.m_pEnumerator) {
-                if (microphone)
-                    handler.m_pEnumerator->GetDefaultAudioEndpoint(eCapture, eConsole, &newDevice);
-                else
-                    handler.CheckForDeviceChanges(&newDevice);
+                const HRESULT deviceCheck = microphone
+                    ? handler.m_pEnumerator->GetDefaultAudioEndpoint(eCapture, eConsole, &newDevice)
+                    : handler.CheckForDeviceChanges(&newDevice);
+                if (IsRecoverableAudioClientError(deviceCheck)) {
+                    hr = deviceCheck;
+                    break;
+                }
             }
             if (newDevice) {
                 ReleaseOnExit releaseDevice(newDevice);
@@ -768,6 +764,7 @@ static HRESULT LoopbackCapture(
             }
         }
 
+        bool readPacket = false;
         for (;;) {
             UINT32 packetFrames = 0;
             hr = pAudioCaptureClient->GetNextPacketSize(&packetFrames);
@@ -789,11 +786,11 @@ static HRESULT LoopbackCapture(
             if (!frames) break; // AUDCLNT_S_BUFFER_EMPTY
             latency.Observe(packetTime100ns, flags);
 
-            receivedPackets = true;
+            readPacket = true;
             const bool discontinuity = !firstPacket && (flags & AUDCLNT_BUFFERFLAGS_DATA_DISCONTINUITY);
             firstPacket = false;
             if (discontinuity) {
-                ResetAudioBuf();
+                if (hFile) ResetAudioBuf();
                 if (requireStableEvents) retryAt = now + retryAfterMs;
                 if (eventDriven) {
                     if (!discontinuities || now - discontinuityWindow >= 2000) {
@@ -805,10 +802,10 @@ static HRESULT LoopbackCapture(
             }
 
             HRESULT writeResult = S_OK;
-            if (!discontinuity) {
-                if (requireStableEvents && !microphone && (!lastGoodPacket || now - lastGoodPacket >= 500))
+            if (!discontinuity || !hFile) {
+                if (retryAt && (!lastGoodPacket || now - lastGoodPacket >= healthCheckMs))
                     retryAt = now + retryAfterMs;
-                lastGoodPacket = now;
+                if (!discontinuity) lastGoodPacket = now;
                 const bool silent = (flags & AUDCLNT_BUFFERFLAGS_SILENT) != 0;
                 SetAudioBuf(silent ? nullptr : data, frames, pwfx, bInt16);
                 if (hFile) {
@@ -828,30 +825,52 @@ static HRESULT LoopbackCapture(
                 return hr;
             }
             if (FAILED(writeResult)) return writeResult;
-            if (discontinuities >= 3) {
+            if (discontinuity && discontinuities >= 3) {
                 LOG(L"%s", L"Repeated audio packet discontinuities");
                 return E_FAIL;
             }
         }
 
-        // Idle loopback is allowed to deliver neither packets nor events. For
-        // an active stream, recover if two polls in a row had to replace events.
         const auto afterDrain = GetTickCount64();
-        if (eventDriven && afterDrain >= captureDeadline) {
-            if (microphone || receivedPackets) {
-                if (requireStableEvents) retryAt = afterDrain + retryAfterMs;
-                if (++missedWakeups >= 2) {
-                    LOG(L"%s", L"Audio capture stopped receiving events");
-                    return HRESULT_FROM_WIN32(ERROR_TIMEOUT);
+        if (readPacket) {
+            lastPacketAt = afterDrain;
+            packetsSinceCheck = true;
+            speakerActiveWithoutPackets = false;
+        }
+        // A live microphone produces packets even in silence. Speaker loopback
+        // can legitimately go idle, so confirm playback before reopening it.
+        if (!hFile && afterDrain - lastPacketAt >= packetStallMs) {
+            bool expectsPackets = microphone;
+            if (!microphone && afterDrain >= nextSpeakerActivityCheck) {
+                nextSpeakerActivityCheck = afterDrain + healthCheckMs;
+                if (!speakerMeter) {
+                    IAudioMeterInformation* meter = nullptr;
+                    if (SUCCEEDED(pMMDevice->Activate(__uuidof(IAudioMeterInformation), CLSCTX_ALL, nullptr,
+                        reinterpret_cast<void**>(&meter))))
+                        speakerMeter.reset(meter);
                 }
-            } else {
-                missedWakeups = 0;
+                float peak = 0;
+                const bool active = speakerMeter && SUCCEEDED(speakerMeter->GetPeakValue(&peak)) && peak > 0;
+                // Give playback that just resumed from silence a chance to deliver packets.
+                expectsPackets = speakerActiveWithoutPackets && active;
+                speakerActiveWithoutPackets = active;
             }
-            receivedPackets = false;
-            captureDeadline = afterDrain + 500;
+            if (expectsPackets) {
+                LOG(L"Audio capture stopped delivering packets: microphone=%u", static_cast<unsigned>(microphone));
+                return HRESULT_FROM_WIN32(ERROR_TIMEOUT);
+            }
+        }
+        if (afterDrain >= captureDeadline) {
+            if (eventDriven && packetsSinceCheck && ++pollsWithPackets >= 2) {
+                LOG(L"%s", L"Audio capture is delivering packets without wake events");
+                return HRESULT_FROM_WIN32(ERROR_TIMEOUT);
+            }
+            if (!packetsSinceCheck) pollsWithPackets = 0;
+            packetsSinceCheck = false;
+            captureDeadline = afterDrain + healthCheckMs;
         }
         if (retryAt && afterDrain >= retryAt &&
-            (!requireStableEvents || (lastGoodPacket && afterDrain - lastGoodPacket < 500))) {
+            lastGoodPacket && afterDrain - lastGoodPacket < healthCheckMs) {
             if (!requireStableEvents || microphone) return retryFasterCapture;
             UINT32 periodFrames = 0;
             ShortPeriodDetails details;
@@ -863,20 +882,25 @@ static HRESULT LoopbackCapture(
         }
 
         const DWORD waitResult = WaitForMultipleObjects(waitCount, waitArray, FALSE,
-            eventDriven ? static_cast<DWORD>(captureDeadline - afterDrain) : INFINITE);
+            static_cast<DWORD>(captureDeadline - afterDrain));
         if (waitResult == WAIT_OBJECT_0) {
             hr = S_OK;
             break;
         }
         if (waitResult == WAIT_OBJECT_0 + 1) {
-            captureDeadline = GetTickCount64() + 500;
-            missedWakeups = 0;
-            receivedPackets = false;
-        } else if (waitResult != WAIT_TIMEOUT && waitResult != WAIT_OBJECT_0 + 2) {
+            pollsWithPackets = 0;
+            packetsSinceCheck = false;
+            captureDeadline = GetTickCount64() + healthCheckMs;
+        } else if (waitResult != WAIT_TIMEOUT &&
+            (waitResult < WAIT_OBJECT_0 + 2 || waitResult >= WAIT_OBJECT_0 + waitCount)) {
             return waitResult == WAIT_FAILED ? HRESULT_FROM_WIN32(GetLastError()) : E_UNEXPECTED;
         }
-        if (waitCount == 3 && (waitResult == WAIT_OBJECT_0 + 2 ||
-            WaitForSingleObject(waitArray[2], 0) == WAIT_OBJECT_0)) {
+        if (microphone != GetCaptureMicFlag()) {
+            hr = AUDCLNT_E_DEVICE_INVALIDATED;
+            break;
+        }
+        if (waitCount > silentRenderIndex && (waitResult == WAIT_OBJECT_0 + silentRenderIndex ||
+            WaitForSingleObject(waitArray[silentRenderIndex], 0) == WAIT_OBJECT_0)) {
             hr = silentRender.Fill();
             if (FAILED(hr)) {
                 LOG(L"Shared speaker stream failed: hr = 0x%08x", hr);

@@ -147,6 +147,7 @@ OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include <mmsystem.h>
 #include "plugin.h"
 #include "../audio/audiobuf.h"
+#include "../audio/loopback-capture.h"
 #include <shellapi.h>
 #include <commctrl.h>
 #pragma comment(lib,"winmm.lib")    // for timeGetTime
@@ -987,7 +988,7 @@ static void ExecuteTrayMenuCommand(HWND hwnd, UINT command, LPARAM value)
 	else if (command == TRAY_MENU_AUDIO_DEVICE)
 	{
 		g_plugin.m_bCaptureMic = !g_plugin.m_bCaptureMic;
-		DetectSampleRate();
+		NotifyAudioCaptureSourceChanged();
 	}
 	else if (command == TRAY_MENU_SCREENSHOT)
 		g_plugin.CaptureScreenshot();

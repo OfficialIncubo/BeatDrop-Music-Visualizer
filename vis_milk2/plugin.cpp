@@ -8810,7 +8810,7 @@ LRESULT CPlugin::MyWindowProc(HWND hWnd, unsigned uMsg, WPARAM wParam, LPARAM lP
             if (GetKeyState(VK_CONTROL) & 0x8000) {
                 // CTRL+D pressed → toggle capture device
                 m_bCaptureMic = !m_bCaptureMic;
-                DetectSampleRate();
+                NotifyAudioCaptureSourceChanged();
                 if (m_bCaptureMic) {
                     AddNotif(L"Switched to input audio device (Microphone)");
                 }
@@ -13055,22 +13055,11 @@ void CPlugin::DoCustomSoundAnalysis()
         }
     }
 
-	// DeepSeek - Update the sample rate (we don't need to check HRESULT every frame)
-    static DWORD lastCheck = 0;
-    static bool firstRun = true;
-    DWORD currentTime = GetTickCount64();
-    if (firstRun || (currentTime - lastCheck > 5000))
-    {
-        DetectSampleRate();
-        lastCheck = currentTime;
-        firstRun = false;
-    }
-
 	// sum spectrum up into 3 bands
     //DeepSeek - Updated Beat Detection Splitting Algorithm
     
     // Frequency bin size
-    float bin_size = (SAMPLE_RATE / 2.0f) / MY_FFT_SAMPLES;
+    float bin_size = (ReadAudioCaptureSampleRate() / 2.0f) / MY_FFT_SAMPLES;
 
     for (int i = 0; i < 3; i++)
     {
