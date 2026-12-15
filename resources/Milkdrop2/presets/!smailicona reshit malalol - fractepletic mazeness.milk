@@ -1,0 +1,229 @@
+MILKDROP_PRESET_VERSION=201
+PSVERSION=3
+PSVERSION_WARP=3
+PSVERSION_COMP=3
+[preset00]
+fRating=5.000
+fGammaAdj=1.210
+fDecay=0.950
+fVideoEchoZoom=1.000
+fVideoEchoAlpha=0.500
+nVideoEchoOrientation=1
+nWaveMode=6
+bAdditiveWaves=1
+bWaveDots=0
+bWaveThick=0
+bModWaveAlphaByVolume=0
+bMaximizeWaveColor=0
+bTexWrap=1
+bDarkenCenter=0
+bRedBlueStereo=0
+bBrighten=0
+bDarken=1
+bSolarize=0
+bInvert=0
+fWaveAlpha=0.012
+fWaveScale=1.000
+fWaveSmoothing=0.630
+fWaveParam=0.000
+fModWaveAlphaStart=0.710
+fModWaveAlphaEnd=1.300
+fWarpAnimSpeed=1.000
+fWarpScale=1.331
+fZoomExponent=0.90528
+fShader=0.000
+zoom=0.90480
+rot=0.20000
+cx=0.500
+cy=0.500
+dx=0.00000
+dy=0.00000
+warp=0.01000
+sx=1.00000
+sy=1.00000
+wave_r=1.000
+wave_g=1.000
+wave_b=1.000
+wave_x=0.500
+wave_y=0.500
+ob_size=0.075
+ob_r=1.000
+ob_g=0.000
+ob_b=0.000
+ob_a=1.000
+ib_size=0.005
+ib_r=1.000
+ib_g=1.000
+ib_b=1.000
+ib_a=1.000
+nMotionVectorsX=10.240
+nMotionVectorsY=7.200
+mv_dx=0.000
+mv_dy=0.080
+mv_l=0.550
+mv_r=0.000
+mv_g=1.000
+mv_b=0.000
+mv_a=0.000
+b1n=0.000
+b2n=0.000
+b3n=0.000
+b1x=1.000
+b2x=1.000
+b3x=1.000
+b1ed=0.250
+per_frame_1=volume = 0.3*(bass+mid+att);
+per_frame_2=beatrate = if(equal(beatrate,0),1,if(below(volume,0.01),1,beatrate));
+per_frame_3=lastbeat = if(equal(lastbeat,0),time,lastbeat);
+per_frame_4=meanbass_att = 0.1*(meanbass_att*9 + bass_att);
+per_frame_5=beat = if(above(volume,0.8),if(below(peakbass_att - bass_att, 0.05*peakbass_att),if(above(time - lastbeat,0.1+0.5*(beatrate-0.1)),1,0),0),0);
+per_frame_6=beatrate = max(if(beat,if(below(time-lastbeat,2*beatrate),0.5*(beatrate + time - lastbeat),beatrate),beatrate),0.1);
+per_frame_7=peakbass_att = if(equal(beat,0),if(above(time - lastbeat,2*beatrate),peakbass_att*0.95,peakbass_att*0.995),bass_att);
+per_frame_8=lastbeat = if(beat,time,lastbeat);
+per_frame_9=peakbass_att = max(if(beat,bass_att,peakbass_att),1.1*meanbass_att);
+per_frame_10=q1=beat;
+per_frame_11=q2=beatrate;
+per_frame_12=q3=meanbass_att;
+per_frame_13=q4=lastbeat;
+per_frame_14=q5=peakbass_att;
+per_frame_15=q6=volume;
+per_frame_16=
+per_frame_17=ob_r=sin(time*1.57);//*(above(bass,bass_att)));
+per_frame_18=ob_g=sin(time*2.91);//*(above(mid,mid_Att)));
+per_frame_19=ob_b=sin(time*4.23);//*(above(treb,treb_Att)));
+per_frame_20=
+per_frame_21=//zoom = .9+bass*.05;
+per_pixel_1=rot = 2+(sin(time*(q2*2)));
+per_pixel_2=dx = 0.2*sin(q1+q2+q3+q4+q5);
+per_pixel_3=dy = 0.2*sin(q1+q2+q3+q4+q5);
+per_pixel_4=
+per_pixel_5=aaa=0.666+0.23*cos(q6*(q1+q3));
+per_pixel_6=zoom=zoom*cos(q6*(q1+q3));
+per_pixel_7=zoom=below(zoom,0.666)*(aaa)+(above(zoom,0.666)*zoom);
+per_pixel_8=
+per_pixel_9=warp = 0;
+warp_1=`#define sampler_pic sampler_zrecs
+warp_2=`sampler2D sampler_pic;
+warp_3=`
+warp_4=`shader_body
+warp_5=`{
+warp_6=`    ret = tex2D( sampler_main, uv ).xyz;
+warp_7=`
+warp_8=`    // ERROR DIFFUSION DITHER - looks great
+warp_9=`    float2 dither_uv = uv_orig*texsize.xy*texsize_noise_lq.zw + rand_frame.xy;
+warp_10=`    ret += (tex2D(sampler_noise_lq, dither_uv).xyz-0.5)/256.0*1;
+warp_11=`
+warp_12=`    // mix in img...
+warp_13=`    float3 pic = tex2D(sampler_pic, uv_orig).xyz;
+warp_14=`    float lum = lum(pic);
+warp_15=`    float use_it = abs(lum - frac(time*0.2));
+warp_16=`    use_it = saturate(1 - use_it*33);
+warp_17=`    ret = lerp(ret, pic, use_it.xxx);
+warp_18=`
+warp_19=`    // darken over time
+warp_20=`    //ret -= 0.004;
+warp_21=`    //ret *= 0.99;
+warp_22=`    ret *= 0.97 + 0.03*saturate( length(uv - uv_orig)*200 );  // center only
+warp_23=`}
+warp_24=`
+comp_1=`#define sat saturate
+comp_2=`static const float2 pix = texsize.zw;
+comp_3=`float glow, tmp, lamp, dist, bdist, b2dist, dist_c;
+comp_4=`float2 dz, uv1, uv3;
+comp_5=`static const float3 CamPos = float3(q4,q5,q6);
+comp_6=`static const float myzoom = q7;
+comp_7=`static const float3x3 RotMat = float3x3(q20,q21,q22,q23,q24,q25,q26,q27,q28);
+comp_8=`static const float3 col_struc =  float3(1,.7,.3) + .2*(rand_preset.xyz-.5);
+comp_9=`static float2 center = float2 (q1,q2);
+comp_10=`
+comp_11=`float3 GetBlurX (float2 uvi, float x) {return lerp (GetPixel(uvi), GetBlur1(uvi), x);}
+comp_12=`float GetDist(float2 uvi)   {return 1-GetPixel(uvi).b;}
+comp_13=`float GetDistB(float2 uvi)  {return 1-GetBlur1(uvi).b;}
+comp_14=`float GetDistB2(float2 uvi) {return 1-GetBlur2(uvi).b;}
+comp_15=`
+comp_16=`float MinDistB (float2 uvi) {float tmp; float4 nb; //##nicht ideal
+comp_17=`  tmp = GetDist(uvi);
+comp_18=`  tmp = min(tmp,GetDistB2(uvi)*1) ;
+comp_19=`  return tmp;}
+comp_20=`
+comp_21=`
+comp_22=`// some complex number arithmetics functions by flexi
+comp_23=`
+comp_24=`float2 complex_div(float2 numerator, float2 denominator){
+comp_25=`   return float2( numerator.x*denominator.x + numerator.y*denominator.y,
+comp_26=`                  numerator.y*denominator.x - numerator.x*denominator.y)/
+comp_27=`          (denominator.x*denominator.x + denominator.y*denominator.y);
+comp_28=`}
+comp_29=`
+comp_30=`float2 uv_polar(float2 domain, float2 center){
+comp_31=`   float2 c = domain - center;
+comp_32=`   float rad_hq = length(c);
+comp_33=`   float ang_hq = atan2(c.x,c.y);
+comp_34=`   return float2(ang_hq*M_INV_PI_2, rad_hq);
+comp_35=`}
+comp_36=`
+comp_37=`float2 uv_polar_logarithmic(float2 domain, float2 center, int fins, float log_factor, float2 coord){
+comp_38=`   float2 polar = uv_polar(domain, center);
+comp_39=`   return float2(polar.x*fins+coord.x, log_factor*log(polar.y) + coord.y);
+comp_40=`}
+comp_41=`
+comp_42=`float2 uv_moebius_transformation(float2 domain, float2 zeroPoint, float2 infinityPoint,float zoom){
+comp_43=`   return complex_div((domain - zeroPoint)*zoom, domain - infinityPoint)+0.5;
+comp_44=`}
+comp_45=`
+comp_46=`float2 uv_bipolar(float2 domain, float2 northPole, float2 southPole, int fins, float log_factor, float2 coord){
+comp_47=`   float2 help_uv = uv_moebius_transformation(domain, northPole, southPole, 1);
+comp_48=`   return uv_polar_logarithmic(help_uv,0.5,fins,log_factor,coord);
+comp_49=`}
+comp_50=`
+comp_51=`
+comp_52=`float2 uv_rotate( float2 domain, float2 center, float sinw, float cosw, float scale){
+comp_53=`   float2 uv_r = (domain-center);
+comp_54=`   return center + float2( cosw*uv_r.x - sinw*uv_r.y, sinw*uv_r.x + cosw*uv_r.y)*scale;
+comp_55=`}
+comp_56=`
+comp_57=`shader_body
+comp_58=`{
+comp_59=`float2 rotate_uv = 0.5-uv_rotate(0 + (uv-0.5)*aspect.xy, 0, q3, q9, 2);
+comp_60=`time *= 0.4;
+comp_61=`
+comp_62=`float2 pole1 =float2(0,0.5);
+comp_63=`float2 pole2 =float2(1,0.5);
+comp_64=`
+comp_65=`float2 uvo = uv;
+comp_66=`
+comp_67=`float2 bipolar_uv = uv_bipolar(rotate_uv,float2(0,0.5),float2(1,0.5), 2, 0.25, float2(q18,q19));
+comp_68=`uv = 0.5 + (0.5 - abs( frac( bipolar_uv * 0.5 ) * 2.0 - 1.0 )).yx;
+comp_69=`
+comp_70=`uv1 = (uv-center)*aspect.xy;
+comp_71=`
+comp_72=`dist = MinDistB(uv);
+comp_73=`bdist = lerp(dist,GetDistB(uv),.2);
+comp_74=`dist_c = clamp(GetDistB2 (center),.1,.4); //center distance
+comp_75=`
+comp_76=`float3 uv2 = mul(float3((uv-.5)*MinDistB(uv),MinDistB(uv))/myzoom,RotMat)+CamPos;
+comp_77=`glow = pow (sat(tex2D (sampler_noise_hq,.02*uv2).r-.6)*2,2);
+comp_78=`//uv += .003*glow*(tex2D (sampler_noise_mq,uv*2+float2(0,time/4).xy-.5));
+comp_79=`
+comp_80=`float focus = sat(abs(GetDistB2(uv)-dist_c)*1+.2);
+comp_81=`float struc = GetBlurX(uv,focus).r;
+comp_82=`
+comp_83=`glow = sat(1-exp(-(GetBlur1(uv).r))-.2);
+comp_84=`q18 = 1;
+comp_85=`ret = pow(struc,1) * (.2+(1-focus) *lerp(dist,1-dist,q18)) * (1+.5*sin(uv2));
+comp_86=`ret = lerp(ret, float3(0,1,glow*3), glow);
+comp_87=`
+comp_88=`//distant light
+comp_89=`ret += pow(1-GetBlurX(uv,.8).b,3)*(.5+.5*slow_roam_cos) *q19;
+comp_90=`
+comp_91=`//Lamp
+comp_92=`uv3 = uv1; 
+comp_93=`lamp = saturate(1-4*length(uv3))*(struc)*saturate(1-2*bdist)*1.8;
+comp_94=`//ret += (1-lum(ret))*lamp;
+comp_95=`ret = 1-exp((-2)*ret);
+comp_96=`//ret = GetPixel(uv).r;
+comp_97=`}
+comp_98=`
+comp_99=`//-------------------------------------------
+comp_100=`//Written by martin and retardified by me, smailicona aka PU4PL3 and DJ catgirl fucker
+comp_101=`

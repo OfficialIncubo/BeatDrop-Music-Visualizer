@@ -1,0 +1,143 @@
+MILKDROP_PRESET_VERSION=201
+PSVERSION=3
+PSVERSION_WARP=3
+PSVERSION_COMP=0
+[preset00]
+fRating=5.000
+fGammaAdj=1.980
+fDecay=0.500
+fVideoEchoZoom=0.952
+fVideoEchoAlpha=0.500
+nVideoEchoOrientation=3
+nWaveMode=6
+bAdditiveWaves=1
+bWaveDots=0
+bWaveThick=1
+bModWaveAlphaByVolume=1
+bMaximizeWaveColor=0
+bTexWrap=0
+bDarkenCenter=0
+bRedBlueStereo=0
+bBrighten=0
+bDarken=1
+bSolarize=0
+bInvert=0
+fWaveAlpha=0.048
+fWaveScale=0.628
+fWaveSmoothing=0.900
+fWaveParam=1.000
+fModWaveAlphaStart=0.710
+fModWaveAlphaEnd=1.300
+fWarpAnimSpeed=100.000
+fWarpScale=4.142
+fZoomExponent=4.32547
+fShader=0.000
+zoom=1.00951
+rot=0.00000
+cx=0.500
+cy=0.500
+dx=0.00000
+dy=0.00000
+warp=0.01000
+sx=1.00000
+sy=1.00000
+wave_r=0.650
+wave_g=0.650
+wave_b=0.650
+wave_x=0.500
+wave_y=0.500
+ob_size=0.500
+ob_r=0.010
+ob_g=0.000
+ob_b=0.000
+ob_a=0.000
+ib_size=0.260
+ib_r=0.250
+ib_g=0.250
+ib_b=0.250
+ib_a=0.000
+nMotionVectorsX=64.000
+nMotionVectorsY=48.000
+mv_dx=0.000
+mv_dy=-0.480
+mv_l=5.000
+mv_r=0.700
+mv_g=1.000
+mv_b=0.000
+mv_a=0.050
+b1n=0.000
+b2n=0.000
+b3n=0.000
+b1x=1.000
+b2x=0.700
+b3x=1.000
+b1ed=0.000
+wavecode_0_enabled=1
+wavecode_0_samples=402
+wavecode_0_sep=0
+wavecode_0_bSpectrum=0
+wavecode_0_bUseDots=0
+wavecode_0_bDrawThick=1
+wavecode_0_bAdditive=1
+wavecode_0_scaling=0.66270
+wavecode_0_smoothing=0.30000
+wavecode_0_r=0.700
+wavecode_0_g=0.600
+wavecode_0_b=0.000
+wavecode_0_a=1.000
+wave_0_init1=t2 = 0;
+wave_0_init2=t3 = 0;
+wave_0_init3=t4 = 0;
+wave_0_init4=cl = 0;
+wave_0_per_frame1=//Thanks to flexi for this waveform!
+wave_0_per_frame2=
+wave_0_per_frame3=t8 = 1;
+wave_0_per_frame4=r=r + 0.620 * sin (0.777 * time);
+wave_0_per_frame5=b=b + 0.225 * sin (0.443 * time);
+wave_0_per_frame6=g=g + 0.111 * sin (0.883 * time);
+wave_0_per_point1=//d3 = if(equal(t8,1),t4,d3);
+wave_0_per_point2=//d2 = if(equal(t8,1),t3,d2);
+wave_0_per_point3=//d1 = if(equal(t8,1),t2,d1);
+wave_0_per_point4=//d = if(equal(t8,1),t1,d);
+wave_0_per_point5=t3 = t3*0.6 + (value1)*1;
+wave_0_per_point6=t2 = t2*0.7 + t3*0.2;
+wave_0_per_point7=t1 = t1*0.8 + t2*0.1;
+wave_0_per_point8=d = d*0.9 + t1*0.2;
+wave_0_per_point9=
+wave_0_per_point10=y = 0.5 + d*sample*(1-sample);
+wave_0_per_point11=x =  -0.05 + sample*1.1;
+wave_0_per_point12=t8 = 0;
+per_frame_1=warp=bass*.2;
+per_frame_2=warp=warp+(above(bass,1)*bass*.2);
+per_frame_3=
+per_frame_4=echo_alpha=(above(bass,1.25)*.9);
+per_frame_5=
+per_frame_6=//mv_a=(above(bass,1)*bass*.5);
+per_frame_7=
+per_frame_8=// Awesome beat code by martin!
+per_frame_9=dec_med = pow (0.9, 30/fps);
+per_frame_10=dec_slow = pow (0.99, 30/fps);
+per_frame_11=beat = max (max (bass, mid), treb); 
+per_frame_12=avg = avg*dec_slow + beat*(1-dec_slow);
+per_frame_13=is_beat = above(beat, .5+avg+peak) * above (time, t0+.2);
+per_frame_14=t0 = is_beat*time + (1-is_beat)*t0;
+per_frame_15=peak = is_beat * beat + (1-is_beat)*peak*dec_med;
+per_frame_16=
+per_frame_17=FR = if(is_beat,if(above(FR,0),-1,1),FR);
+per_frame_18=
+per_frame_19=q2=q2+(above(bass,1.3)*sin(time)*.02);
+per_frame_20=
+per_frame_21=rot=(rot+q2)*FR;
+per_frame_22=
+per_frame_23=zoom=zoom+(above(bass,1.3)*bass*.03);
+per_frame_24=
+per_frame_25=sy=sy+(above(treb_att,1.2)*treb_att*.002*sin(time));
+per_frame_26=sx=sx+(above(treb_att,1.2)*treb_att*.002*sin(time));
+warp_1=`shader_body
+warp_2=`{
+warp_3=`    // sample previous frame
+warp_4=`    ret = tex2D( sampler_fc_main, uv ).xyz*(0.8 + q3*0.1);
+warp_5=`    
+warp_6=`    // darken (decay) over time
+warp_7=`    ret *= 1.00; //or try: ret -= 0.004;
+warp_8=`}
