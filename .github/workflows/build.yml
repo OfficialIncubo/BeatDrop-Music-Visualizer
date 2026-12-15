@@ -194,7 +194,7 @@ jobs:
       run: |
         test -d package || { echo "No executables were packaged"; exit 1; }
         cp -R BeatDrop/Redist package/
-        cp BeatDrop/LICENSE.txt BeatDrop/dxwebsetup.exe package/
+        cp BeatDrop/LICENSE.txt BeatDrop/Redist/DirectX/dxwebsetup.exe package/
         cp "BeatDrop/PRESET LICENSE.txt" package/
         cp -R resources/Milkdrop2 "package/BeatDrop Resources"
         rm -rf "package/BeatDrop Resources/dlls"
