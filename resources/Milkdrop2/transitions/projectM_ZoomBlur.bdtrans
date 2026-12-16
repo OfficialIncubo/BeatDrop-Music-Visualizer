@@ -11,14 +11,19 @@ float Linear_ease(float begin, float change, float duration, float ftime) {
 }
 
 float Exponential_easeInOut(float begin, float change, float duration, float ftime) {
+    float result;
     if (ftime == 0.0)
-    return begin;
+        result = begin;
     else if (ftime == duration)
-    return begin + change;
-    ftime = ftime / (duration / 2.0);
-    if (ftime < 1.0)
-    return change / 2.0 * pow(2.0, 10.0 * (ftime - 1.0)) + begin;
-    return change / 2.0 * (-pow(2.0, -10.0 * (ftime - 1.0)) + 2.0) + begin;
+        result = begin + change;
+    else {
+        ftime = ftime / (duration / 2.0);
+        if (ftime < 1.0)
+            result = change / 2.0 * pow(2.0, 10.0 * (ftime - 1.0)) + begin;
+        else
+            result = change / 2.0 * (-pow(2.0, -10.0 * (ftime - 1.0)) + 2.0) + begin;
+    }
+    return result;
 }
 
 float Sinusoidal_easeInOut(float begin, float change, float duration, float ftime) {

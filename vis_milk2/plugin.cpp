@@ -4355,7 +4355,8 @@ static HRESULT D3DXCompileShaderNoCrash(LPCSTR text, UINT len, CONST D3DXMACRO* 
         || GetExceptionCode() == EXCEPTION_INT_DIVIDE_BY_ZERO ? EXCEPTION_EXECUTE_HANDLER : EXCEPTION_CONTINUE_SEARCH)
     {
         *crashed = true;
-        *code = NULL; *errors = NULL; *table = NULL; // whatever it had half-made is abandoned 
+        *code = NULL; *errors = NULL;
+        if (table) *table = NULL; // whatever it had half-made is abandoned
         return E_FAIL;
     }
 }
@@ -4455,10 +4456,11 @@ const char TransitionFooter[] = R"hlsl(
 #line 1 "BeatDrop transition wrapper"
 float4 BeatDropTransition(float2 uv : TEXCOORD0) : COLOR0
 {
-    if (progressLinear <= 0.0)
-        return float4(tex2D(mainOld, uv).rgb, 1.0);
     float3 ret = 0.0;
-    BeatDropTransitionBody(uv, uv * texsize.xy, ret);
+    if (progressLinear <= 0.0)
+        ret = tex2D(mainOld, uv).rgb;
+    else
+        BeatDropTransitionBody(uv, uv * texsize.xy, ret);
     return float4(ret, 1.0);
 }
 )hlsl";
@@ -4762,22 +4764,36 @@ CPlugin::TransitionBytecode CPlugin::CompileCustomTransition(std::string source,
     TransitionBytecode output;
     source = std::move(shaderInclude) + "\n" + TransitionHeader + source + "\n" + TransitionFooter;
     BeatDropText::ComPtr<ID3DXBuffer> code, errors;
-    BeatDropText::ComPtr<ID3DXConstantTable> constants;
     bool crashed = false;
+    const char* profile = shaderModel3 ? "ps_3_0" : "ps_2_0";
     HRESULT result;
     {
         std::lock_guard<std::mutex> lock(g_shaderCompilationMutex);
         result = D3DXCompileShaderNoCrash(source.data(), static_cast<UINT>(source.size()), nullptr,
-            nullptr, "BeatDropTransition", shaderModel3 ? "ps_3_0" : "ps_2_0", 0,
-            &code.p, &errors.p, &constants.p, &crashed);
+            nullptr, "BeatDropTransition", profile, 0,
+            &code.p, &errors.p, nullptr, &crashed);
+        // A missing D3DCompiler_43 can fail before the compiler emits diagnostics.
+        // Preset compilation already uses the portable legacy compiler.
+        if ((FAILED(result) || !code.p) && !errors.p)
+        {
+            SafeRelease(code.p);
+            result = D3DXCompileShaderNoCrash(source.data(), static_cast<UINT>(source.size()), nullptr,
+                nullptr, "BeatDropTransition", profile, D3DXSHADER_USE_LEGACY_D3DX9_31_DLL,
+                &code.p, &errors.p, nullptr, &crashed);
+        }
     }
-    if (FAILED(result) || !code.p || !constants.p)
+    if (FAILED(result) || !code.p)
     {
         if (errors.p)
             output.error.assign(static_cast<const char*>(errors.p->GetBufferPointer()));
         else
-            output.error = crashed ? "The Direct3D shader compiler stopped while compiling this file." :
-                "Direct3D could not compile this transition.";
+        {
+            char status[16];
+            sprintf_s(status, "0x%08lX", static_cast<unsigned long>(result));
+            output.error = crashed ? "The Direct3D shader compiler stopped while compiling this file" :
+                "Direct3D could not compile this transition";
+            output.error += std::string(" (") + profile + ", HRESULT " + status + ").";
+        }
         return output;
     }
 
