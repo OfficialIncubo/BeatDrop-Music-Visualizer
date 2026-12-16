@@ -1,0 +1,413 @@
+MILKDROP_PRESET_VERSION=201
+PSVERSION=4
+PSVERSION_WARP=4
+PSVERSION_COMP=4
+// IkeC - Event Horizon (2026)
+// License: CC BY-NC-SA 4.0
+//
+// Audio: version 1 calm (bass_smooth) (Milkwave only)
+// version 2 snappy (bass_att)
+// version 3+ static
+[preset00]
+
+fRating=5.000
+
+fGammaAdj=1.000
+
+fDecay=0.980
+
+fVideoEchoZoom=1.007
+
+fVideoEchoAlpha=0.000
+
+nVideoEchoOrientation=3
+
+nWaveMode=7
+
+bAdditiveWaves=0
+
+bWaveDots=0
+
+bWaveThick=0
+
+bModWaveAlphaByVolume=0
+
+bMaximizeWaveColor=0
+
+bTexWrap=0
+
+bDarkenCenter=0
+
+bRedBlueStereo=0
+
+bBrighten=0
+
+bDarken=0
+
+bSolarize=0
+
+bInvert=0
+
+fWaveAlpha=0.001
+
+fWaveScale=1.286
+
+fWaveSmoothing=0.630
+
+fWaveParam=0.000
+
+fModWaveAlphaStart=0.710
+
+fModWaveAlphaEnd=1.300
+
+fWarpAnimSpeed=1.000
+
+fWarpScale=1.331
+
+fZoomExponent=1.00000
+
+fShader=1.000
+
+zoom=0.99951
+
+rot=0.00000
+
+cx=0.500
+
+cy=0.500
+
+dx=0.00000
+
+dy=0.00000
+
+warp=0.01000
+
+sx=1.00000
+
+sy=1.00000
+
+wave_r=0.500
+
+wave_g=0.500
+
+wave_b=0.500
+
+wave_x=0.500
+
+wave_y=0.500
+
+ob_size=0.005
+
+ob_r=0.000
+
+ob_g=0.000
+
+ob_b=0.000
+
+ob_a=1.000
+
+ib_size=0.260
+
+ib_r=0.250
+
+ib_g=0.250
+
+ib_b=0.250
+
+ib_a=0.000
+
+nMotionVectorsX=64.000
+
+nMotionVectorsY=1.248
+
+mv_dx=0.000
+
+mv_dy=0.000
+
+mv_l=5.000
+
+mv_r=1.000
+
+mv_g=1.000
+
+mv_b=0.000
+
+mv_a=0.000
+
+b1n=0.000
+
+b2n=0.000
+
+b3n=0.000
+
+b1x=1.000
+
+b2x=1.000
+
+b3x=1.000
+
+b1ed=0.250
+
+wavecode_0_enabled=0
+
+per_frame_1=warp = 0;
+
+per_frame_2=zoom = 1;
+
+per_frame_3=rot = 0;
+
+warp_1=shader_body {
+
+warp_2=  ret = tex2D(sampler_fc_main, uv).xyz * 0.980;
+
+warp_3=}
+
+comp_1=float lenv(float2 v) { return sqrt(max(dot(v, v), 0.000001)); }
+comp_2=
+comp_3=float fieldF(float2 p, float tm, float shift) {
+comp_4=  float2 a = float2(tex3d(sampler_noisevol_lq, float3(p * 0.36 + float2(tm * 0.70 + shift, -tm * 0.45), tm * 1.30)).x,
+comp_5=                    tex3d(sampler_noisevol_lq, float3(p * 0.36 + float2(5.2 + shift, 1.7) - tm * 0.55, tm * 1.30)).y);
+comp_6=  float2 w = p * 0.58 + a * 0.50;
+comp_7=  float f1 = tex3d(sampler_noisevol_hq, float3(w + float2(tm * 0.40, tm * 0.28) + shift, tm * 1.90)).x;
+comp_8=  float f2 = tex3d(sampler_noisevol_hq, float3(w - float2(tm * 0.32, tm * 0.46) + 3.1 + shift, tm * 1.90)).y;
+comp_9=  return 0.55 * f1 + 0.45 * f2;
+comp_10=}
+comp_11=float3 fieldCol(float2 c, float2 pan, float zoom, float tm, float bend, float2 pSphere, float wS) {
+comp_12=  float fR = fieldF((lerp(c * (1.0 - bend * 1.050), pSphere, wS) + pan) * zoom, tm, 0.0);
+comp_13=  float fG = fieldF((lerp(c * (1.0 - bend * 1.000), pSphere, wS) + pan) * zoom, tm, 0.0);
+comp_14=  float fB = fieldF((lerp(c * (1.0 - bend * 0.950), pSphere, wS) + pan) * zoom, tm, 0.0);
+comp_15=  float f = (fR + fG + fB) * 0.3333;
+comp_16=  float3 disp = float3(fR, fG, fB) - f;
+comp_17=  float f2p = fieldF((lerp(c * (1.0 + bend * 1.35), pSphere, wS) + pan) * zoom, tm, 0.7);
+comp_18=  float3 pal = 0.5 + 0.5 * cos(6.2831 * float3(0.05, 0.38, 0.72) + f * 2.90);
+comp_19=  float body = pow(saturate(f * 1.25), 2.30);
+comp_20=  float3 col = pal * body * 1.85 + disp * body * 1.30;
+comp_21=  col += pal * pow(saturate(f2p * 1.15), 2.60) * 1.05;
+comp_22=  float lumc = lum(col);
+comp_23=  return lerp(col, float3(lumc, lumc, lumc) * float3(0.92, 0.90, 1.12), 0.42);
+comp_24=}
+comp_25=float4 bubbleLayer(float2 c, float r, float Rs, float corner, float tNow,
+comp_26=                   float aBass, float aMid, float aTreb, float aGain) {
+comp_27=  // small luminous bubbles that drift inward and are swallowed by the horizon: they accelerate,
+comp_28=  // stretch along their path and shrink as they fall
+comp_29=  float3 acc = float3(0.0, 0.0, 0.0);
+comp_30=  float occ = 0.0;
+comp_31=  for (int k = 0; k < 18; k++) {
+comp_32=    float fk = (float)k;
+comp_33=    // golden-ratio sequence: spreads the bubbles evenly over angles, speeds and phases
+comp_34=    float h1 = frac(fk * 0.6180339887 + 0.11);
+comp_35=    float h2 = frac(fk * 0.7548776662 + 0.37);
+comp_36=    float h3 = frac(fk * 0.5698402910 + 0.73);
+comp_37=    float sgn = (h2 > 0.5) ? 1.0 : -1.0;
+comp_38=    float u = frac(tNow * (0.0175 + 0.00875 * h2));
+comp_39=    float bRad = corner * 1.15 * pow(1.0 - u, 0.55);
+comp_40=    // infall with angular momentum: the angle winds up as the bubble gets closer, so it
+comp_41=    // spirals in instead of dropping straight down the radius
+comp_42=    float bAng = 6.2831 * h1 + sgn * (0.6 + 0.5 * h3) * corner * 0.6 / max(bRad, 0.03);
+comp_43=    float2 bdir = float2(cos(bAng), sin(bAng));
+comp_44=    float2 btan = float2(-bdir.y, bdir.x);
+comp_45=    float2 dv = c - bdir * bRad;
+comp_46=    // the streak is tilted off the radius by the same swirl
+comp_47=    float tw = 0.4 * sgn;
+comp_48=    float2 eax = float2(bdir.x * cos(tw) - bdir.y * sin(tw), bdir.x * sin(tw) + bdir.y * cos(tw));
+comp_49=    float2 eay = float2(-eax.y, eax.x);
+comp_50=    float dr = dot(dv, eax);
+comp_51=    float dt = dot(dv, eay);
+comp_52=    float3 hueC = 0.5 + 0.5 * cos(6.2831 * (float3(0.0, 0.33, 0.67) + h3));
+comp_53=    float3 wgt = saturate(hueC - 0.42);
+comp_54=    wgt = wgt / max(wgt.r + wgt.g + wgt.b, 0.001);
+comp_55=    float aBand = 1.0 + (wgt.r * aTreb + wgt.g * aMid + wgt.b * aBass - 1.0) * aGain;
+comp_56=    float szA = 1.0 - 0.35 * saturate(1.0 - aBand) + 0.75 * saturate(aBand - 1.0);
+comp_57=    float size = (0.0035 + 0.042 * pow(saturate(bRad / corner), 1.5)) * szA;
+comp_58=    // round while it drifts, stretched along its fall as the hole pulls it in
+comp_59=    float grav = 1.0 - smoothstep(Rs * 1.02 + 0.01, Rs * 1.45 + 0.03, bRad);
+comp_60=    float el = 1.0 + 1.5 * grav * grav;
+comp_61=    float e = sqrt((dr / el) * (dr / el) + dt * dt);
+comp_62=    float on = (1.0 - smoothstep(corner * 0.95, corner * 1.25, bRad))
+comp_63=      * smoothstep(Rs * 1.05, Rs * 1.9, bRad);
+comp_64=    float rimB = exp(-abs(e - size) * 700.0);
+comp_65=    float fillB = exp(-(e * e) / (size * size * 5.0)) * 0.95;
+comp_66=    // white outline, translucent interior tinted with one random hue per bubble
+comp_67=    float3 fillC = lerp(float3(1.0, 1.0, 1.0), hueC, 0.95);
+comp_68=    // the hole pulls the bubble in: it turns solid white and its interior fills up
+comp_69=    fillC = lerp(fillC, float3(1.12, 1.12, 1.18), grav * grav);
+comp_70=    acc += rimB * 1.70 * float3(1.04, 1.04, 1.08) * on;
+comp_71=    acc += fillB * lerp(1.00, 3.2, grav) * fillC * on;
+comp_72=    occ += (1.0 - smoothstep(size * 0.55, size * 1.25, e)) * on;
+comp_73=  }
+comp_74=  return float4(acc, saturate(occ));
+comp_75=}
+comp_76=float4 orbitLayer(float2 c, float Rs, float corner, float tNow,
+comp_77=                   float aBass, float aMid, float aTreb, float aGain) {
+comp_78=  // bubbles carried around by the filled sphere: they orbit instead of falling in and grow with it
+comp_79=  float3 acc = float3(0.0, 0.0, 0.0);
+comp_80=  float occ = 0.0;
+comp_81=  for (int k = 0; k < 32; k++) {
+comp_82=    float fk = (float)k;
+comp_83=    float h1 = frac(fk * 0.6180339887 + 0.29);
+comp_84=    float h2 = frac(fk * 0.7548776662 + 0.61);
+comp_85=    float h3 = frac(fk * 0.5698402910 + 0.17);
+comp_86=    float sgn = (h2 > 0.5) ? 1.0 : -1.0;
+comp_87=    float orbRad = Rs * sqrt(0.02 + 0.93 * frac(fk / 32.0 + 0.137));
+comp_88=    float bAng = 6.2831 * h1 + sgn * tNow * (0.030 + 0.045 * h3);
+comp_89=    float2 dv = c - float2(cos(bAng), sin(bAng)) * orbRad;
+comp_90=    float e = lenv(dv);
+comp_91=    float3 hueC = 0.5 + 0.5 * cos(6.2831 * (float3(0.0, 0.33, 0.67) + h3));
+comp_92=    float3 wgt = saturate(hueC - 0.42);
+comp_93=    wgt = wgt / max(wgt.r + wgt.g + wgt.b, 0.001);
+comp_94=    float aBand = 1.0 + (wgt.r * aTreb + wgt.g * aMid + wgt.b * aBass - 1.0) * aGain;
+comp_95=    float szA = 1.0 - 0.35 * saturate(1.0 - aBand) + 0.75 * saturate(aBand - 1.0);
+comp_96=    // dep is the bubble's depth in the sphere: bigger and more opaque in front, small and
+comp_97=    // see-through behind, which gives the flat fill some depth
+comp_98=    float dep = frac(fk * 0.3819660113 + 0.43);
+comp_99=    float size = (0.002 + 0.042 * pow(saturate(Rs / corner), 1.7))
+comp_100=      * (0.55 + 0.45 * h2) * szA * lerp(0.40, 1.0, dep);
+comp_101=    float alpha = lerp(0.03, 0.80, pow(dep, 1.5));
+comp_102=    float on = smoothstep(0.02, 0.10, Rs) * alpha;
+comp_103=    float rimB = exp(-abs(e - size) * 700.0);
+comp_104=    float fillB = exp(-(e * e) / (size * size * 5.0)) * 0.95;
+comp_105=    float3 fillC = lerp(float3(1.0, 1.0, 1.0), hueC, 0.95);
+comp_106=    acc += rimB * 1.70 * float3(1.04, 1.04, 1.08) * on;
+comp_107=    acc += fillB * fillC * on;
+comp_108=    occ += (1.0 - smoothstep(size * 0.55, size * 1.25, e)) * on;
+comp_109=  }
+comp_110=  return float4(acc, saturate(occ));
+comp_111=}
+comp_112=shader_body {
+comp_113=  float ratio = texsize.x / texsize.y;
+comp_114=  // mouse: hold a button and move the pointer to look around - disc, bubbles and plasma pan
+comp_115=  // together, like turning a camera
+comp_116=  float mie = saturate(mouse.z);
+comp_117=  float2 look = float2(mouse.x * 2.0 - 1.0, mouse.y * 2.0 - 1.0) * 0.22 * mie;
+comp_118=  float2 c = (uv - 0.5) * float2(ratio, 1.0) - look;
+comp_119=  float r = lenv(c);
+comp_120=  float tm = time * 0.026;
+comp_121=  float zoomF = 1.0 + 0.030 * sin(time * 0.098);
+comp_122=  float2 panF = float2(0.040 * sin(time * 0.055), 0.032 * cos(time * 0.047 + 1.7));
+comp_123=
+comp_124=  // vis_version / vis_intensity / vis_shift and the *_smooth bands only exist in Milkwave, so they
+comp_125=  // must stay inside #ifdef vis_version; any other visualizer runs the plain version-2 behaviour
+comp_126=  float aLens;
+comp_127=  float aTreb;
+comp_128=  float aMidF;
+comp_129=  float bubK = 1.0;
+comp_130=  #ifdef vis_version
+comp_131=    if ((int)vis_version == 1) {
+comp_132=      // version 1: smoothed bands, the stronger reaction
+comp_133=      aLens = 0.80 + 0.48 * smoothstep(0.0, 2.0, bass_smooth);
+comp_134=      aTreb = 0.78 + 0.50 * smoothstep(0.0, 2.0, treb_smooth);
+comp_135=      aMidF = 0.76 + 0.52 * smoothstep(0.0, 2.0, mid_smooth);
+comp_136=    } else if ((int)vis_version == 2) {
+comp_137=      // version 2: attack bands; the plasma glows become too jumpy at the version-1 amplitude
+comp_138=      aLens = 0.88 + 0.28 * smoothstep(0.0, 2.0, bass_att);
+comp_139=      aTreb = 0.86 + 0.30 * smoothstep(0.0, 2.0, treb_att);
+comp_140=      aMidF = 0.84 + 0.32 * smoothstep(0.0, 2.0, mid_att);
+comp_141=    } else {
+comp_142=      // version 3+: static
+comp_143=      aLens = 1.0;
+comp_144=      aTreb = 1.0;
+comp_145=      aMidF = 1.0;
+comp_146=    }
+comp_147=    aLens = aLens * vis_intensity + vis_shift;
+comp_148=    aTreb = aTreb * vis_intensity + vis_shift;
+comp_149=    aMidF = aMidF * vis_intensity + vis_shift;
+comp_150=    bubK = ((int)vis_version == 1) ? 1.40 : 1.0;
+comp_151=  #else
+comp_152=    aLens = 0.88 + 0.28 * smoothstep(0.0, 2.0, bass_att);
+comp_153=    aTreb = 0.86 + 0.30 * smoothstep(0.0, 2.0, treb_att);
+comp_154=    aMidF = 0.84 + 0.32 * smoothstep(0.0, 2.0, mid_att);
+comp_155=  #endif
+comp_156=
+comp_157=  // fall cycle. Black phase: the horizon appears at r 0.12 with a fully black interior and grows -
+comp_158=  // slow at first, rushing at the end - until it swallows the frame. Inverted phase: a filled
+comp_159=  // circle grows out of a dot, bursts and slows as it fills the frame; then a white circle swells up
+comp_160=  // inside that content at the horizon radius, and the next cycle darkens it into the black horizon
+comp_161=  // while the field around it stays continuous (its time is cross-faded to the cycle start).
+comp_162=  // the black horizon grows at about a fifth of its old rate and accelerates after the first two
+comp_163=  // thirds: its phase lasts 140 s while the inverted phase keeps its 29.4 s, so only the fall is slow
+comp_164=  float period = 161.4;
+comp_165=  float durA = 132.0;
+comp_166=  float tc = frac(time / period) * period;
+comp_167=  float inv = step(durA, tc);
+comp_168=  float u = lerp(tc / durA, (tc - durA) / (period - durA), inv);
+comp_169=  float corner = lenv(float2(0.5 * ratio, 0.5));
+comp_170=  float cover = 1.03 * corner;
+comp_171=  float Rh = 0.120;
+comp_172=  // the white circle swells up shortly before the loop end, then recedes into the new horizon
+comp_173=  float wGrow = lerp(1.0 - smoothstep(0.0, 0.035, u), smoothstep(0.86, 0.975, u), inv);
+comp_174=  float Rw = 0.060 + 0.135 * wGrow;
+comp_175=  float grow = lerp(0.12, 1.0, smoothstep(0.0, 0.030, u));
+comp_176=  float tGrow = saturate(u / 0.62);
+comp_177=  // the fall ends by flying into the hole: the horizon keeps its curve, then accelerates past the
+comp_178=  // frame corner, so the black at the end of the phase is the disc swallowing the screen
+comp_179=  float gA = 1.611 * pow(u, 2.637);
+comp_180=  float gEnd = 1.611 * pow(0.993, 2.637);
+comp_181=  float extraA = log(max(cover / Rh, 1.0)) - gEnd;
+comp_182=  float RsA = Rh * exp(gA + extraA * smoothstep(0.90, 0.993, u));
+comp_183=  float RsB = 0.050 + (cover - 0.050) * (1.0 - pow(1.0 - tGrow, 2.2)) * grow;
+comp_184=  float Rs = lerp(RsA, RsB, inv);
+comp_185=  // the white circle is soft-edged and keeps a trace of the content while it swells up; just before
+comp_186=  // it disappears it is a solid, slightly larger disc - a supernova flash around the new horizon
+comp_187=  float insideW = 1.0 - smoothstep(Rw - 0.022, Rw + 0.048, r);
+comp_188=  float white = (1.0 - inv) * (1.0 - smoothstep(0.0, 0.010, u));
+comp_189=  float blendW = inv * smoothstep(0.860, 0.965, u);
+comp_190=  float seamW = inv * smoothstep(0.78, 0.995, u);
+comp_191=  float hzIn = lerp(smoothstep(0.0, 0.045, u), 1.0, inv);
+comp_192=
+comp_193=  // the inverted circle is not a flat wash: its lens mass grows with the circle and a spherical
+comp_194=  // distortion sweeps the field toward the inner edge; both fade back to the black-phase look.
+comp_195=  // The interior is sampled at a fixed scale (no dependence on Rs), so the lens and its contrast
+comp_196=  // look the same from the first dot to full coverage.
+comp_197=  float edgeFade = saturate((1.02 * corner - Rs) / (0.08 * corner));
+comp_198=  float kE = 0.195 * aLens;
+comp_199=  float shield = max(r * r - 0.135 * 0.135 * 0.30, 0.0012);
+comp_200=  float bend = min(kE / shield, 0.93);
+comp_201=  float q = r / max(Rs, 0.0001);
+comp_202=  float2 dirS = c / max(r, 0.0001);
+comp_203=  float2 pSphere = c * 0.55 + dirS * (0.55 * pow(saturate(q), 6.0));
+comp_204=  float wS = inv * edgeFade;
+comp_205=
+comp_206=  float zoomFly = 1.0 + 0.55 * (1.0 - inv) * smoothstep(0.90, 0.99, u);
+comp_207=  float3 col = fieldCol(c, panF, zoomF * zoomFly, tm, bend, pSphere, wS);
+comp_208=  if (seamW > 0.002) {
+comp_209=    // the noise field does not repeat with the cycle: cross-fade it to its state at the cycle start
+comp_210=    float cl = 161.4;
+comp_211=    float2 panS = float2(0.040 * sin((time - cl) * 0.055), 0.032 * cos((time - cl) * 0.047 + 1.7));
+comp_212=    float zoomS = 1.0 + 0.030 * sin((time - cl) * 0.098);
+comp_213=    col = lerp(col, fieldCol(c, panS, zoomS, tm - cl * 0.026, bend, pSphere, wS), seamW);
+comp_214=  }
+comp_215=
+comp_216=  float shadow = smoothstep(Rs - 0.0035, Rs + 0.0035, r);
+comp_217=  float edge = exp(-max(r - Rs, 0.0) * 6.5);
+comp_218=  float ring = exp(-abs(r - Rs * 1.035) * 175);
+comp_219=  float ring2 = exp(-abs(r - Rs * 1.17) * 320);
+comp_220=  float rim = exp(-abs(r - Rs) * 240);
+comp_221=  // the horizon's glow and rim only belong to the disc, so they fade in after the loop seam
+comp_222=  col += hzIn * (edge * float3(0.42, 0.52, 0.95) * 0.55 * aTreb * shadow
+comp_223=    + ring * 1.45 * float3(0.62, 0.80, 1.40) * aTreb
+comp_224=    + ring2 * 0.36 * float3(0.88, 0.70, 1.05)
+comp_225=    + 0.34 * exp(-max(r - Rs, 0.0) * 3.2) * float3(0.55, 0.62, 1.00) * shadow
+comp_226=    + rim * 1.00 * float3(0.62, 0.80, 1.40) * aTreb);
+comp_227=
+comp_228=  // bubbles only belong to the black phase; the mask below cuts them at the horizon
+comp_229=  float bubOn = (1.0 - inv) * smoothstep(0.0, 0.05, u);
+comp_230=  float4 bub = bubbleLayer(c, r, Rs, corner, tc - durA, aLens, aMidF, aTreb, bubK) * bubOn;
+comp_231=  col = col * (1.0 - 0.32 * bub.a) + bub.rgb;
+comp_232=  // the filled sphere carries its own bubbles: they orbit, never fall in, and grow with it
+comp_233=  float4 orb = orbitLayer(c, Rs, corner, time, aLens, aMidF, aTreb, bubK) * inv;
+comp_234=  // the supernova lights every bubble up at once and they vanish together with it
+comp_235=  float nova = smoothstep(0.940, 0.985, u);
+comp_236=  orb.rgb = lerp(orb.rgb, float3(1.45, 1.45, 1.50) * saturate(orb.a * 2.2), nova);
+comp_237=  orb *= 1.0 - smoothstep(0.992, 1.0, u);
+comp_238=  col = col * (1.0 - 0.32 * orb.a) + orb.rgb;
+comp_239=
+comp_240=  // the two masks are complementary: the horizon cuts the interior, the inverted phase cuts the
+comp_241=  // outside. The white circle grows inside the content and is then darkened by the next cycle.
+comp_242=  float3 colC = col;
+comp_243=  col *= lerp(shadow, 1.0 - shadow, inv);
+comp_244=  float3 wCol = lerp(float3(1.10, 1.10, 1.16), colC, 0.30 * (1.0 - blendW));
+comp_245=  col = lerp(col, wCol, saturate((white + blendW) * insideW));
+comp_246=
+comp_247=  col = saturate(col);
+comp_248=  ret = col;
+comp_249=}
