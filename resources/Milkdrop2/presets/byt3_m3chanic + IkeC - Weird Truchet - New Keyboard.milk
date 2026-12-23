@@ -1,0 +1,140 @@
+MILKDROP_PRESET_VERSION=201
+PSVERSION=4
+PSVERSION_WARP=4
+PSVERSION_COMP=4
+comp_1=// byt3_m3chanic - Weird Truchet - New Keyboard / https://www.shadertoy.com/view/4ccfRn
+comp_2=// License: Creative Commons Attribution-NonCommercial-ShareAlike 3.0 Unported (Shadertoy default)
+comp_3=// Transpiled to HLSL using Milkwave
+comp_4=
+comp_5=#define tx (sin(time)*0.5+1)
+comp_6=
+comp_7=// CONV2: guarded length helpers (legacy compiler reports lenv() as division by zero)
+comp_8=float lenv(float v) { return abs(v); }
+comp_9=float lenv(float2 v) { return sqrt(max(dot(v, v), 0.000001)); }
+comp_10=float lenv(float3 v) { return sqrt(max(dot(v, v), 0.000001)); }
+comp_11=float lenv(float4 v) { return sqrt(max(dot(v, v), 0.000001)); }
+comp_12=
+comp_13=#define R           texsize.xy
+comp_14=#define T           time
+comp_15=#define M           mouse
+comp_16=
+comp_17=#define PI         3.14159265359
+comp_18=#define PI2        6.28318530718
+comp_19=
+comp_20=float2x2 rot(float a) {return float2x2(cos(a),sin(a),-sin(a),cos(a));}
+comp_21=float3 hue(float t, float f) { return f+f*cos(PI2*t*(float3(1,.75,.75)+float3(.96,.57,.12)));}
+comp_22=float hash21(float2 a) {return frac(sin(dot(a,float2(27.69,32.58)))*43758.53);}
+comp_23=float box(float2 p, float2 b) {float2 d = abs(p)-b; return lenv(max(d,0.)) + min(max(d.x,d.y),0.);}
+comp_24=static float2x2 r90;
+comp_25=static float gTk = 1.0;
+comp_26=float2 pattern(float2 p, float sc) {
+comp_27=  float2 uv_conv = p;
+comp_28=  float2 id = floor(p*sc);
+comp_29=  p = frac(p*sc)-.5;
+comp_30=
+comp_31=  float rnd = hash21(id);
+comp_32=
+comp_33=  if(rnd>.5) p = mul(r90, p);
+comp_34=  rnd=frac(rnd*32.54);
+comp_35=  if(rnd>.4) p = mul(r90, p);
+comp_36=  if(rnd>.8) p = mul(r90, p);
+comp_37=
+comp_38=  rnd=frac(rnd*47.13);
+comp_39=
+comp_40=  float tk = .075*gTk;
+comp_41=  float d = box(p-float2(.6,.7),float2(.25,.75))-.15;
+comp_42=  float l = box(p-float2(.7,.5),float2(.75,.15))-.15;
+comp_43=  float b = box(p+float2(0,.7),float2(.05,.25))-.15;
+comp_44=  float r = box(p+float2(.6,0),float2(.15,.05))-.15;
+comp_45=  d = abs(d)-tk;
+comp_46=
+comp_47=  if(rnd>.92) {
+comp_48=    d = box(p-float2(-.6,.5),float2(.25,.15))-.15;
+comp_49=    l = box(p-float2(.6,.6),float2(.25, .25))-.15;
+comp_50=    b = box(p+float2(.6,.6),float2(.25, .25))-.15;
+comp_51=    r = box(p-float2(.6,-.6),float2(.25, .25))-.15;
+comp_52=    d = abs(d)-tk;
+comp_53=
+comp_54=  }
+comp_55=
+comp_56=  else if(rnd>.6) {
+comp_57=    d = lenv(p.x-.2)-tk;
+comp_58=    l = box(p-float2(-.6,.5),float2(.25,.15))-.15;
+comp_59=    b = box(p+float2(.6,.6),float2(.25, .25))-.15;
+comp_60=    r = box(p-float2(.3,0),float2(.25,.05))-.15;
+comp_61=  }
+comp_62=
+comp_63=  l = abs(l)-tk; b = abs(b)-tk; r = abs(r)-tk;
+comp_64=
+comp_65=  float e = min(d,min(l,min(b,r)));
+comp_66=
+comp_67=  if(rnd>.6) {
+comp_68=    r = max(r,-box(p-float2(.2,.2),float2(tk*1.3, tk*1.3)));
+comp_69=    d = max(d,-box(p+float2(-.2,.2),float2(tk*1.3, tk*1.3)));
+comp_70=  }
+comp_71=
+comp_72=  else {
+comp_73=    l = max(l,-box(p-float2(.2,.2),float2(tk*1.3, tk*1.3)));
+comp_74=  }
+comp_75=
+comp_76=  d = min(d,min(l,min(b,r)));
+comp_77=
+comp_78=  return float2(d,e);
+comp_79=}
+comp_80=
+comp_81=shader_body {
+comp_82=  float4 O = 0;
+comp_83=  // CONV: source F is the pixel position, R is iResolution -> texsize; 'uv' is engine-owned
+comp_84=  float2 F  = uv*texsize.xy;
+comp_85=  float3 C = float3(.0, .0, .0);
+comp_86=  // CONV: bass drives the stroke thickness and the outline width, treble the ring hue
+comp_87=  float aTk = 1.0;
+comp_88=  float aHue = 0.0;
+comp_89=  float aOut = 0.0;
+comp_90=#ifdef vis_version
+comp_91=  float aRng = (int)vis_version == 1 ? 0.34 : 0.38;
+comp_92=  bool aStatic = (int)vis_version > 2;
+comp_93=  float aBe = smoothstep(0,2,(int)vis_version == 1 ? bass_smooth : bass_att);
+comp_94=  float aTr = (int)vis_version == 1 ? treb_smooth : treb_att;
+comp_95=  aTk = aStatic ? 1.0 : 1.0 - aRng*0.5 + aBe*aRng;
+comp_96=  aHue = aStatic ? 0.0 : (aTr - 1.0)*0.08;
+comp_97=  aOut = aStatic ? 0.0 : aBe*(0.045 + aRng*0.06);
+comp_98=  aTk = aTk*vis_intensity + vis_shift;
+comp_99=  aHue = aHue*vis_intensity;
+comp_100=  aOut = aOut*vis_intensity;
+comp_101=#else
+comp_102=  aTk = 0.9 + 0.2*smoothstep(0,2,bass_att);
+comp_103=  aHue = (treb_att - 1.0)*0.08;
+comp_104=  aOut = smoothstep(0,2,bass_att)*0.06;
+comp_105=#endif
+comp_106=  gTk = aTk;
+comp_107=  float2 uvc = (2.*F-texsize.xy)/max(texsize.x,texsize.y);
+comp_108=  r90 = rot(1.5707);
+comp_109=
+comp_110=  // CONV: right-button pointer spins the pattern; released is bit-identical
+comp_111=  float aSpin = saturate(mouse.z)*((mouse.x-0.5)*4.0 + (mouse.y-0.5)*2.0);
+comp_112=  uvc = mul(rot(T*0.10472 + aSpin), uvc);
+comp_113=  // @Shane
+comp_114=  uvc = float2(log(lenv(uvc)), atan2(uvc.y, uvc.x)*6./PI2);
+comp_115=  // Original.
+comp_116=  // uvc = float2(log(lenv(uvc)), atan2(uvc.y, uvc.x))*8./6.2831853;
+comp_117=
+comp_118=  float scale = 8.;
+comp_119=  for (int i=0;i<4;i++){
+comp_120=    float ff=(i*.05)+.2;
+comp_121=
+comp_122=    uvc.x+=T*ff;
+comp_123=
+comp_124=    float px = fwidth(uvc.x*scale);
+comp_125=    float2 d = pattern(uvc,scale);
+comp_126=    float3 clr = hue(sin(uvc.x+(i*8.))*.2+.4+aHue,(.5+i)*.15);
+comp_127=    C = lerp(C,float3(.001, .001, .001),smoothstep(px,-px,d.y-.04-aOut));
+comp_128=    C = lerp(C,clr,smoothstep(px,-px,d.x));
+comp_129=    scale *=.5;
+comp_130=  }
+comp_131=
+comp_132=  // Output to screen
+comp_133=  C = pow(C,float3(.4545, .4545, .4545));
+comp_134=  O = float4(C,1.0);
+comp_135=  ret = O;
+comp_136=}

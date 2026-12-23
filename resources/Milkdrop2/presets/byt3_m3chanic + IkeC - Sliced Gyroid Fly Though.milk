@@ -1,0 +1,148 @@
+MILKDROP_PRESET_VERSION=201
+PSVERSION=4
+PSVERSION_WARP=4
+PSVERSION_COMP=4
+comp_1=// byt3_m3chanic - Sliced Gyroid Fly Though / https://www.shadertoy.com/view/dssXzN
+comp_2=// License: Creative Commons Attribution-NonCommercial-ShareAlike 3.0 Unported License
+comp_3=// Transpiled to HLSL using Milkwave
+comp_4=
+comp_5=#define tx (sin(time)*0.5+1)
+comp_6=
+comp_7=// CONV: adding helper functions
+comp_8=float mod_conv(float x, float y) { return x - y * floor(x / y); }
+comp_9=float2 mod_conv(float2 x, float2 y) { return x - y * floor(x / y); }
+comp_10=float3 mod_conv(float3 x, float3 y) { return x - y * floor(x / y); }
+comp_11=float4 mod_conv(float4 x, float4 y) { return x - y * floor(x / y); }
+comp_12=
+comp_13=// CONV2: guarded length helpers (legacy compiler reports lenv() as division by zero)
+comp_14=float lenv(float2 v) { return sqrt(max(dot(v, v), 0.000001)); }
+comp_15=float lenv(float3 v) { return sqrt(max(dot(v, v), 0.000001)); }
+comp_16=float lenv(float4 v) { return sqrt(max(dot(v, v), 0.000001)); }
+comp_17=
+comp_18=#define R   uv
+comp_19=#define M   mouse
+comp_20=#define T   time
+comp_21=
+comp_22=#define PI  3.1415926
+comp_23=
+comp_24=float2x2 rot (float a) { return float2x2(cos(a),sin(a),-sin(a),cos(a)); }
+comp_25=float hash21(float2 a){ return frac(sin(dot(a,float2(22.34,35.34)))*483434.);}
+comp_26=
+comp_27=float2x2 trot;
+comp_28=static float glow=0.,tglow=0.;
+comp_29=static float bassFacConv=1.,trebFacConv=1.;
+comp_30=
+comp_31=static const float ofx = 1.25;
+comp_32=
+comp_33=float sdGry(float3 p, float s, float t, float b) {
+comp_34=  p *= s;
+comp_35=  return abs(dot(sin(p*ofx),cos(p.zxy))-b)/(s*ofx)-t;
+comp_36=}
+comp_37=
+comp_38=float2 map(float3 p) {
+comp_39=  float2 res =float2(1e5,1.);
+comp_40=
+comp_41=  float3 q = p;
+comp_42=  float tt = .5+.5*sin(T*.2);
+comp_43=
+comp_44=  float k = 8./dot(p,p);
+comp_45=  float invk = 1./k;
+comp_46=  p*=k;
+comp_47=
+comp_48=  p.xy = mul(p.xy, transpose(trot));
+comp_49=  p.yz += float2(-1.25, T);
+comp_50=
+comp_51=  float d = .365, mf = 1e5;
+comp_52=  float mm = .25+.25*sin(T*.75);
+comp_53=
+comp_54=  for(float j=-2.;j<2.;j++){
+comp_55=    float3 nf =p;
+comp_56=    nf.z=round(nf.z/d+j)*d;
+comp_57=    float ids = mod_conv(nf.z,2.);
+comp_58=
+comp_59=    float fd= sdGry(nf, .725, .05, .65);
+comp_60=
+comp_61=    nf.z=clamp(p.z,nf.z-d/4.,nf.z+d/4.);
+comp_62=    fd=lenv(float2(max(.0,fd), nf.z-p.z));
+comp_63=
+comp_64=    float idx = mod_conv(nf.z,5.);
+comp_65=
+comp_66=    if(idx<mm+.025&&idx>mm) tglow+=.002/(.015+fd*fd)*trebFacConv;
+comp_67=    if(ids<mm+.075&&ids>mm) glow+=.002/(.015+fd*fd)*bassFacConv;
+comp_68=
+comp_69=    mf=min(mf,fd);
+comp_70=  }
+comp_71=
+comp_72=  if(mf<res.x) res=float2(mf,3.);
+comp_73=
+comp_74=  res.x*= invk/1.35;
+comp_75=  return res;
+comp_76=}
+comp_77=
+comp_78=shader_body {
+comp_79=  float4 O = 0;
+comp_80=  glow = 0.;
+comp_81=  tglow = 0.;
+comp_82=  // AUDIO: bass drives blue light; treble drives yellow light; 3+ is static
+comp_83=#ifdef vis_version
+comp_84=  bassFacConv = (int)vis_version > 2
+comp_85=    ? saturate(1*vis_intensity+vis_shift)
+comp_86=    : saturate(smoothstep(0,2,(int)vis_version==1 ? bass_smooth : bass_att)*vis_intensity+vis_shift);
+comp_87=  trebFacConv = (int)vis_version > 2
+comp_88=    ? saturate(1*vis_intensity+vis_shift)
+comp_89=    : saturate(smoothstep(0,2,(int)vis_version==1 ? treb_smooth : treb_att)*vis_intensity+vis_shift);
+comp_90=#else
+comp_91=  bassFacConv = smoothstep(0,2,bass_att);
+comp_92=  trebFacConv = smoothstep(0,2,treb_att);
+comp_93=#endif
+comp_94=  float2 F  = uv;
+comp_95=  // CONV: Center on screen, then try some aspect correction
+comp_96=  uv = (uv*2) - 1;
+comp_97=  uv *= aspect.xy;
+comp_98=  // CONV: Adjust this to flip the output (±uv.x, ±uv.y)
+comp_99=  uv = float2(uv.x, -uv.y);
+comp_100=  // CONV: Adjust viewpoint (x,y individually or both)
+comp_101=  uv += float2(0,0) + 0;
+comp_102=  uv *= float2(1,1) * 1;
+comp_103=
+comp_104=  trot=rot(T*.072);
+comp_105=
+comp_106=  // float2 uv = (2.* F.xy-R.xy)/max(R.x,R.y);
+comp_107=  float3 ro = float3(0,0,.5);
+comp_108=  float3 rd = normalize(float3(uv, -1));
+comp_109=
+comp_110=  // CONV: right-button hold turns the camera; released is exactly the base view
+comp_111=  float mousePressed = saturate(M.z);
+comp_112=  float x = -(M.y-.5)*1.3*mousePressed;
+comp_113=  float y = -(M.x-.5)*1.3*mousePressed;
+comp_114=
+comp_115=  float2x2 rx = rot(x),ry = rot(y);
+comp_116=
+comp_117=  ro.yz = mul(ro.yz, transpose(rx)); ro.xz = mul(ro.xz, transpose(ry));
+comp_118=  rd.yz = mul(rd.yz, transpose(rx)); rd.xz = mul(rd.xz, transpose(ry));
+comp_119=
+comp_120=  float3 C = float3(0, 0, 0);
+comp_121=  float3 p = ro;
+comp_122=
+comp_123=  float d=0.,m=0.;
+comp_124=  for (int i=min(frame,0);i<164;i++){
+comp_125=    float2 t = map(p);
+comp_126=    d += i<64? t.x*.35:t.x*.75;
+comp_127=    m  = t.y;
+comp_128=    p = ro + rd * d;
+comp_129=    // CONV: replaced break with breaking condition
+comp_130=    if(t.x<d*1e-4||d>45.) i=164;
+comp_131=  }
+comp_132=
+comp_133=  float sp = .2+.2*sin(uv.x*4.1+T);
+comp_134=  float3 fog = lerp(float3(0.043,0.153,0.255),float3(0.235,0.302,0.000),clamp((uv.y+.5-sp),0.,1.));
+comp_135=
+comp_136=  C = lerp(C,float3(glow,glow*.65,glow*.15),clamp(glow,.0,.6));
+comp_137=  C = lerp(C,float3(tglow*.15,tglow*.465,tglow),clamp(tglow,.0,.8));
+comp_138=
+comp_139=  C = lerp(C,fog, 1.-exp(-20.*d*d*d));
+comp_140=
+comp_141=  C = clamp(C,float3(0, 0, 0),float3(1, 1, 1));
+comp_142=  O = float4(pow(C, float3(.4545, .4545, .4545)),1);
+comp_143=  ret = O;
+comp_144=}

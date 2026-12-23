@@ -1,0 +1,183 @@
+MILKDROP_PRESET_VERSION=201
+PSVERSION=4
+PSVERSION_WARP=4
+PSVERSION_COMP=4
+comp_1=// Kamoshika - Glowing Fibers / https://www.shadertoy.com/view/md2GWW
+comp_2=// License: Creative Commons Attribution-NonCommercial-ShareAlike 4.0 (CC BY-NC-SA 4.0)
+comp_3=// Transpiled to HLSL using Milkwave
+comp_4=
+comp_5=#define hash(x) frac(sin(x) * 5723.2622)
+comp_6=
+comp_7=#define PI 3.14159265
+comp_8=#define PI2 6.28318531
+comp_9=#define BPM 128.
+comp_10=#define NS 8
+comp_11=#define FWIDTH 0.03
+comp_12=
+comp_13=// CONV2: guarded length helpers (legacy compiler reports lenv() as division by zero)
+comp_14=float lenv(float2 v) { return sqrt(max(dot(v, v), 0.000001)); }
+comp_15=float lenv(float3 v) { return sqrt(max(dot(v, v), 0.000001)); }
+comp_16=float lenv(float4 v) { return sqrt(max(dot(v, v), 0.000001)); }
+comp_17=
+comp_18=float2x2 rotate2D(float a) {
+comp_19=  float s = sin(a);
+comp_20=  float c = cos(a);
+comp_21=  return float2x2(c, s, -s, c);
+comp_22=}
+comp_23=
+comp_24=float hash12(float2 p) {
+comp_25=  float v = dot(p, float2(1.8672, 1.3723));
+comp_26=  return hash(v);
+comp_27=}
+comp_28=
+comp_29=float perlin1d(float x) {
+comp_30=  float i = floor(x);
+comp_31=  float f = x - i;
+comp_32=  float u = f * f * (3. - 2. * f);
+comp_33=  return lerp(f * (hash(i) * 2. - 1.), (f - 1.) * (hash(i + 1.) * 2. - 1.), u);
+comp_34=}
+comp_35=
+comp_36=float fiberShape(float x, float tt) {
+comp_37=  float s = 0.03;
+comp_38=  float curve = smoothstep(0.25 - s, 0.25 + s, abs(frac(tt * 0.11) - 0.5));
+comp_39=  return perlin1d(x) * (1. - FWIDTH * 2.) * curve;
+comp_40=}
+comp_41=
+comp_42=float stepNoise(float x, float n) {
+comp_43=  float i = floor(x);
+comp_44=  float s = 0.15;
+comp_45=  float u = smoothstep(0.5 - s, 0.5 + s, frac(x));
+comp_46=  return lerp(floor(hash(i) * n), floor(hash(i + 1.) * n), u);
+comp_47=}
+comp_48=
+comp_49=shader_body {
+comp_50=  float4 fragColor = 0;
+comp_51=
+comp_52=  float2 R = texsize.xy;
+comp_53=  float2 fragCoord = uv * R;
+comp_54=  fragCoord.y = R.y - fragCoord.y;          // engine v runs down, Shadertoy fragCoord.y runs up
+comp_55=  float2 uvc = (fragCoord * 2. - R) / min(R.x, R.y);
+comp_56=  float3 col = float3(0, 0, 0);
+comp_57=
+comp_58=  // AUDIO: 1 = calm (bass_smooth), 2 = fast (bass_att), 3+ = static
+comp_59=  #ifdef vis_version
+comp_60=    float aRng = (int)vis_version == 1 ? 0.34 : 0.38;
+comp_61=    float aFac = (int)vis_version > 2 ? 1*vis_intensity+vis_shift
+comp_62=      : (1.0 - aRng*0.5 + smoothstep(0,2,(int)vis_version == 1 ? bass_smooth : bass_att)*aRng) * vis_intensity + vis_shift;
+comp_63=  #else
+comp_64=    float aFac = (1.0 - 0.15) + smoothstep(0,2,bass_att)*0.30;
+comp_65=  #endif
+comp_66=  float aDev = aFac - 1.0;
+comp_67=
+comp_68=  float wFib = FWIDTH * (1. + aDev * 0.25);   // AUDIO: the fibers thicken slightly with the level
+comp_69=  float aLvl = saturate(aDev * 3.0);          // 0 at the track average, % of fibers lit rises on peaks
+comp_70=
+comp_71=  for (float j = 0.; j < float(NS); j++) {
+comp_72=    float tm = time * 0.5;   // CONV: 0.5x playback speed
+comp_73=    float2 seed = fragCoord + frac(tm) * 500. + j * sqrt(983.);
+comp_74=
+comp_75=    tm += hash12(seed) * 0.05;
+comp_76=
+comp_77=    float Time = tm * BPM / 60. * 0.5;
+comp_78=
+comp_79=    float3 ro = float3(0, 1, -Time);
+comp_80=    float3 ta = float3(0, -0.5, -Time - 0.5);
+comp_81=
+comp_82=    // CONV: holding the mouse button turns the camera, pointer X = yaw, pointer Y = pitch
+comp_83=    float yawM   = (mouse.x - 0.5) * 1.2 * saturate(mouse.z);
+comp_84=    float pitchM = (mouse.y - 0.5) * 0.55 * saturate(mouse.z);
+comp_85=    float3 relM = ta - ro;
+comp_86=    relM.xz = mul(relM.xz, transpose(rotate2D(yawM)));
+comp_87=    relM.yz = mul(relM.yz, transpose(rotate2D(pitchM)));
+comp_88=    ta = ro + relM;
+comp_89=
+comp_90=    ro.x += (stepNoise(ro.z, 5.) - 2.) * 0.5;
+comp_91=    ro.y += stepNoise(ro.z - 500., 5.) * 0.5;
+comp_92=
+comp_93=    float3 dir = normalize(ta - ro);
+comp_94=    float3 side = normalize(cross(dir, float3(0, 1, 0)));
+comp_95=    float3 up = normalize(cross(side, dir));
+comp_96=
+comp_97=    float fov = 40.;
+comp_98=    fov += (stepNoise(ro.z - 1000., 2.) * 2. - 1.) * 20.;
+comp_99=    float3 rd = normalize(uvc.x * side + uvc.y * up + dir / tan(fov / 360. * PI));
+comp_100=
+comp_101=    float L = lenv(ta - ro);
+comp_102=    float3 fp = ro + rd * L;
+comp_103=    float3 ros = ro;
+comp_104=    float r = sqrt(hash12(seed * 1.1));
+comp_105=    float theta = hash12(seed * 1.2) * PI2;
+comp_106=    ros.xy += r * float2(cos(theta), sin(theta)) * L * 0.05;
+comp_107=    float3 rds = normalize(fp - ros);
+comp_108=
+comp_109=    bool hit = false;
+comp_110=    float t = 0.;
+comp_111=    float2 p = float2(0, 0);
+comp_112=    float2 ID = float2(0, 0);
+comp_113=    float rf = 0.;
+comp_114=    float angle = 0.;
+comp_115=
+comp_116=    // Raycasting to the fibers (50 planes)
+comp_117=    for (float i = 0.; i < 50.; i++) {
+comp_118=      t = -(ros.y + i * 0.05) / rds.y;
+comp_119=      p = ros.xz + t * rds.xz;
+comp_120=      p.x += hash(i) * 500.;
+comp_121=      angle = i * 2.3;
+comp_122=      p = mul(p, transpose(rotate2D(angle)));
+comp_123=
+comp_124=      ID = float2(i, floor(p.x));
+comp_125=
+comp_126=      p.x = frac(p.x) - 0.5;
+comp_127=      p.y += hash12(ID) * 500.;
+comp_128=      rf = fiberShape(p.y, tm);
+comp_129=      p.x -= rf;
+comp_130=
+comp_131=      if (t > 0. && abs(p.x) < wFib) {
+comp_132=        hit = true;
+comp_133=        i = 50.;
+comp_134=      }
+comp_135=    }
+comp_136=
+comp_137=    if (hit) {
+comp_138=      float3 add = float3(1, 1, 1);
+comp_139=
+comp_140=      float3 lightDir = normalize(float3(-5, 2, -2));
+comp_141=      float3 normal = normalize(float3(p.x, sqrt(max(wFib * wFib - p.x * p.x, 0.)), 0));
+comp_142=
+comp_143=      float e = 1e-4;
+comp_144=      float grad = (fiberShape(p.y + e, tm) - rf) / e;
+comp_145=      normal.xz = mul(normal.xz, transpose(rotate2D(-angle + atan(grad))));
+comp_146=
+comp_147=      float diff = max(dot(normal, lightDir), 0.);
+comp_148=      float spec = pow(max(dot(reflect(lightDir, normal), rds), 0.), 20.);
+comp_149=      float m = 0.5;
+comp_150=      float lp = 3.;
+comp_151=      add *= lerp(diff, spec, m) * lp + 0.2;
+comp_152=
+comp_153=      // Streaming light
+comp_154=      p.y = frac(p.y * 0.03 - tm * 0.2) - 0.5;
+comp_155=      add += smoothstep(0.01, 0., abs(p.y)) * 3.;
+comp_156=
+comp_157=      // Flickering light
+comp_158=      float T = tm + hash12(ID);
+comp_159=      add += step(hash12(ID * 1.1 + floor(T)), 0.05) * step(frac(T * 3.), 0.8) * 3.;
+comp_160=
+comp_161=      // Black fog
+comp_162=      add *= exp(-t * t * 0.1 - ID.x * ID.x * 0.001);
+comp_163=
+comp_164=      // AUDIO: individual fibers light up on beats - each fiber has its own threshold, so the
+comp_165=      // louder the band the more of them switch on
+comp_166=      float litR = hash12(ID);
+comp_167=      float litF = saturate((aLvl - litR) * 4.0);
+comp_168=      add *= (1. + litF * 2.0);
+comp_169=
+comp_170=      col += add;
+comp_171=    }
+comp_172=  }
+comp_173=
+comp_174=  col /= float(NS);
+comp_175=  col = pow(col, float3(1. / 2.2, 1. / 2.2, 1. / 2.2));
+comp_176=  fragColor = float4(col, 1);
+comp_177=  ret = fragColor;
+comp_178=}
+comp_179=

@@ -1,0 +1,170 @@
+MILKDROP_PRESET_VERSION=201
+PSVERSION=4
+PSVERSION_WARP=4
+PSVERSION_COMP=4
+comp_1=// ChunderFPV - Eye of Phi / https://www.shadertoy.com/view/7stfzB
+comp_2=// License: Creative Commons Attribution-NonCommercial-ShareAlike 3.0 (Shadertoy default)
+comp_3=// Transpiled to HLSL using Milkwave
+comp_4=
+comp_5=#define tx (sin(time)*0.5+1)
+comp_6=
+comp_7=// CONV: adding helper functions
+comp_8=float mod_conv(float x, float y) { return x - y * floor(x / y); }
+comp_9=float2 mod_conv(float2 x, float2 y) { return x - y * floor(x / y); }
+comp_10=float3 mod_conv(float3 x, float3 y) { return x - y * floor(x / y); }
+comp_11=float4 mod_conv(float4 x, float4 y) { return x - y * floor(x / y); }
+comp_12=
+comp_13=// CONV2: guarded length helpers (legacy compiler reports lenv() as division by zero)
+comp_14=float lenv(float2 v) { return sqrt(max(dot(v, v), 0.000001)); }
+comp_15=float lenv(float3 v) { return sqrt(max(dot(v, v), 0.000001)); }
+comp_16=float lenv(float4 v) { return sqrt(max(dot(v, v), 0.000001)); }
+comp_17=
+comp_18=#define SCALE 8.0
+comp_19=#define R texsize.xy
+comp_20=#define PI radians(180.0)
+comp_21=#define TAU (PI*2.0)
+comp_22=#define CS(a) float2(cos(a), sin(a))
+comp_23=#define PT(u,r) smoothstep(0.0, r, r-lenv(u))
+comp_24=
+comp_25=float3 gm(float3 c, float n, float t, float w, float d, bool i)
+comp_26={
+comp_27=  float g = min(abs(n), 1.0/abs(n));
+comp_28=  float s = abs(sin(n*PI-t));
+comp_29=  if (i) s = min(s, abs(sin(PI/n+t)));
+comp_30=  return (1.0-pow(abs(s), w))*c*pow(g, d)*6.0;
+comp_31=}
+comp_32=
+comp_33=float ds(float2 u, float e, float n, float w, float h, float ro)
+comp_34={
+comp_35=  float ur = lenv(u);
+comp_36=  // unit radius
+comp_37=  float sr = pow(ur, e);
+comp_38=  // spiral radius
+comp_39=  float a = round(sr)*n*TAU;
+comp_40=  // arc
+comp_41=  float2 xy = CS(a+ro)*ur;
+comp_42=  // xy coords
+comp_43=  float l = PT(u-xy, w);
+comp_44=  // line
+comp_45=  float s = mod_conv(sr+0.5, 1.0);
+comp_46=  // gradient smooth
+comp_47=  s = min(s, 1.0-s);
+comp_48=  // darken filter
+comp_49=  return l*s*h;
+comp_50=}
+comp_51=
+comp_52=shader_body {
+comp_53=  float4 RGBA = 0;
+comp_54=  float2 XY  = uv;
+comp_55=  // CONV: engine uv is [0,1] across the canvas, the source XY is in pixels
+comp_56=  float2 size = R;
+comp_57=  float2 XYp = XY*size;
+comp_58=
+comp_59=  float t = time/PI*2.0;
+comp_60=  float4 m = mouse; m.xy = m.xy*2.0-1.0;
+comp_61=  // CONV: with no button held a slow virtual pointer drifts inside 0.3..0.7 (normalized)
+comp_62=  float2 drift = float2(0.4*sin(time*0.141), 0.4*sin(time*0.087+1.7));
+comp_63=  float2 mp = (m.z > 0.0) ? m.xy : drift;
+comp_64=  float mx = clamp(mp.x, -0.95, 0.95);
+comp_65=  float my = clamp(mp.y, -0.95, 0.95);
+comp_66=  // ±1x, ±1y
+comp_67=  t += my*SCALE;
+comp_68=  // move time_conv with mouse y
+comp_69=  float z = pow(1.0-abs(my), sign(my));
+comp_70=  // zoom (+)
+comp_71=  float e = pow(1.0-abs(mx), -sign(mx));
+comp_72=  // screen exponent (+)
+comp_73=  float se = e*-sign(my);
+comp_74=  // spiral exponent
+comp_75=  float3 bg = float3(0, 0, 0);
+comp_76=  // black background
+comp_77=
+comp_78=  float aa = 3.0;
+comp_79=  // anti-aliasing
+comp_80=  float aWidth = 1.0;
+comp_81=  float aRay = 1.0;
+comp_82=#ifdef vis_version
+comp_83=  float aRng = (int)vis_version == 1 ? 0.55 : 0.58;
+comp_84=  float aBe = smoothstep(0,2,(int)vis_version == 1 ? bass_smooth : bass_att);
+comp_85=  bool aStatic = (int)vis_version > 2;
+comp_86=  aWidth = aStatic ? 1.0 : 1.0 - aRng*0.5 + aBe*aRng;
+comp_87=  aRay = aStatic ? 1.0 : 0.35 + aBe*1.3;
+comp_88=  // bass thickens the straight beams
+comp_89=  aWidth = aWidth*vis_intensity + vis_shift;
+comp_90=  aRay = aRay*vis_intensity + vis_shift;
+comp_91=#else
+comp_92=  aWidth = 0.9 + 0.2*smoothstep(0,2,bass_att);
+comp_93=  aRay = 0.35 + 1.3*smoothstep(0,2,bass_att);
+comp_94=#endif
+comp_95=  float w = 0.1 * aWidth;
+comp_96=  float wRay = w * aRay;
+comp_97=
+comp_98=  for (float j = 0.0; j < aa; j++)
+comp_99=  for (float k = 0.0; k < aa; k++)
+comp_100=  {
+comp_101=    float3 c = float3(0, 0, 0);
+comp_102=    float2 o = float2(j, k)/aa;
+comp_103=    // CONV: 'uv' is reserved by the engine; uvc carries the source's uv
+comp_104=    float2 uvc = (XYp-0.5*size+o)/size.y*SCALE*z; // apply cartesian, scale and zoom
+comp_105=    uvc.y = -uvc.y; // engine v runs downwards, gl_FragCoord.y upwards
+comp_106=    uvc = exp(log(abs(uvc))*e)*sign(uvc); // warp screen space with exponent
+comp_107=
+comp_108=    float px = lenv(fwidth(uvc));
+comp_109=    // pixel width
+comp_110=    float x = uvc.x;
+comp_111=    // every pixel on x
+comp_112=    float y = uvc.y;
+comp_113=    // every pixel on y
+comp_114=    float l = lenv(uvc);
+comp_115=    // hypot of xy: sqrt(x*x+y*y)
+comp_116=
+comp_117=    float mc = (x*x+y*y-1.0)/y;
+comp_118=    // metallic circle at xy
+comp_119=    float g = min(abs(mc), 1.0/abs(mc));
+comp_120=    // gradient
+comp_121=    float3 gold = float3(1.0, 0.6, 0.0)*g*l;
+comp_122=    float3 blue = float3(0.3, 0.5, 0.9)*(1.0-g);
+comp_123=    float3 rgb = max(gold, blue);
+comp_124=
+comp_125=    float d = 0.4;
+comp_126=    // shadow depth
+comp_127=    c = max(c, gm(rgb, mc, -t, w, d, false));
+comp_128=    // metallic
+comp_129=    c = max(c, gm(rgb, abs(y/x)*sign(y), -t, wRay, d, false));
+comp_130=    // tangent
+comp_131=    c = max(c, gm(rgb, (x*x)/(y*y)*sign(y), -t, wRay, d, false));
+comp_132=    // sqrt cotangent
+comp_133=    c = max(c, gm(rgb, (x*x)+(y*y), t, w, d, true));
+comp_134=    // sqrt circles
+comp_135=
+comp_136=    c += rgb*ds(uvc, se, t/TAU, px*2.0, 2.0, 0.0);
+comp_137=    // spiral 1a
+comp_138=    c += rgb*ds(uvc, se, t/TAU, px*2.0, 2.0, PI);
+comp_139=    // spiral 1b
+comp_140=    c += rgb*ds(uvc, -se, t/TAU, px*2.0, 2.0, 0.0);
+comp_141=    // spiral 2a
+comp_142=    c += rgb*ds(uvc, -se, t/TAU, px*2.0, 2.0, PI);
+comp_143=    // spiral 2b
+comp_144=    c = max(c, 0.0);
+comp_145=    // clear negative color
+comp_146=
+comp_147=    c += pow(max(1.0-l, 0.0), 3.0/z);
+comp_148=    // center glow
+comp_149=
+comp_150=    if (m.z > 0.0)
+comp_151=    // display grid on click
+comp_152=    {
+comp_153=      float2 xyg = abs(frac(uvc+0.5)-0.5)/px;
+comp_154=      // xy grid
+comp_155=      c.gb += 0.2*(1.0-min(min(xyg.x, xyg.y), 1.0));
+comp_156=    }
+comp_157=
+comp_158=    bg += c;
+comp_159=  }
+comp_160=
+comp_161=  bg /= aa*aa;
+comp_162=  bg *= sqrt(bg)*1.5;
+comp_163=
+comp_164=  RGBA = float4(bg, 1.0);
+comp_165=  ret = RGBA;
+comp_166=}
