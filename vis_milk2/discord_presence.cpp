@@ -245,7 +245,7 @@ namespace
             state += separator;
             state += stats;
         }
-        return "{\"type\":0,\"name\":" + Quote(ApplicationName) +
+        return "{\"type\":3,\"name\":" + Quote(ApplicationName) +
             ",\"details\":" + Quote(details) + ",\"details_url\":" + Quote(Website) +
             ",\"state\":" + Quote(state) + ",\"timestamps\":{\"start\":" + std::to_string(start) +
             "},\"assets\":{\"large_image\":" + Quote(Artwork) + ",\"large_url\":" + Quote(Website) +
