@@ -21,13 +21,27 @@ v2:
 - [ ] DirectX 11 migration (if possible)
 - More to come...
 
+v1.7 (Codename: The new horizon of visuals):
+- [ ] New shader buffers: Common, Buffer A, B, C, D along with `.milk3` file format
+- [ ] break, asymmetric returns, [loop], [fastopt] support (DirectX 9 HLSL isn't capable to read)
+- [ ] Shadertoy-style syntax support
+- [ ] 3D waves and shapes with full Z-axis support
+- [ ] Search bar on preset list: search any presets based on your typing (an idea I had 3-4 years ago)
+- [ ] Syntax highlighting on init, per-frame, per-vertex and shader code
+- [ ] Wave thickness option: controls thickness on custom waves and simple waveform (0 to 50; 0 is classic)
+- [ ] Choose where the custom waveform/shape wants to draw: normal, background (like v1.05 beta), buffer A, B, C, D, comp and top
+- [ ] New custom shapes/waves loading UI, easy to choose
+- [ ] New BPM detection and audio analysis variables (see MilkDrop 3's changelog)
+- [ ] New UI, mouse friendly, easy to interact
+
 v1.6.1+:
 - [ ] [Cockos/WDL EEL2](https://github.com/justinfrankel/WDL/tree/main/WDL%2Feel2) evaluation library integration (probably replacing projectM-eval or having both) ([see doc](https://www.cockos.com/EEL2/)) [NOT PLANNED]
 - [ ] Window-Independent Spout Output (https://github.com/IkeC/Milkwave/commit/946698de0341e1cde4c61e4380116629282f39e0) (CAN'T DO)
 
-v1.6:
+v1.6 (Codename: The eye candy of DOOM):
 - [x] An hybrid transition shaders and normal transitions; people can write some custom transitions using HLSL with .fx, .hlsl or .bdtrans format (choose only one) from BeatDrop Resources/transitions folder and loads it on next preset, else the MilkDrop's built-in ones. Should be in 3 modes: HLSL, Normal and Hybrid
 - [ ] Visual recording with SHIFT + X
+- [ ] Desktop Mode rework: keep in primary monitor, choose monitors, stretch monitors
 - [x] Webcam support: enable/disable with `W` hotkey and has three layers: deep (without burn), deep (with burn) and top (with 50% webcam renderer)
 - [ ] Offer free watermark and watermarkless downloads to GH releases and itch.io (not out yet). Watermark version should be on GH releases + itch.io and should offer the watermarkless version after paying from itch.io
 - [x] A detailed crash log screen that lets you see what happened and send logs
