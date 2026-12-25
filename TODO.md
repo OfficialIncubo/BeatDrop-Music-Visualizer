@@ -42,6 +42,7 @@ v1.6 (Codename: The eye candy of DOOM):
 - [x] An hybrid transition shaders and normal transitions; people can write some custom transitions using HLSL with .fx, .hlsl or .bdtrans format (choose only one) from BeatDrop Resources/transitions folder and loads it on next preset, else the MilkDrop's built-in ones. Should be in 3 modes: HLSL, Normal and Hybrid
 - [ ] Visual recording with SHIFT + X
 - [ ] Desktop Mode rework: keep in primary monitor, choose monitors, stretch monitors
+- [ ] Rendering fixes: shader blur offset, custom shapes/waves coordinate placement
 - [x] Webcam support: enable/disable with `W` hotkey and has three layers: deep (without burn), deep (with burn) and top (with 50% webcam renderer)
 - [ ] Offer free watermark and watermarkless downloads to GH releases and itch.io (not out yet). Watermark version should be on GH releases + itch.io and should offer the watermarkless version after paying from itch.io
 - [x] A detailed crash log screen that lets you see what happened and send logs
