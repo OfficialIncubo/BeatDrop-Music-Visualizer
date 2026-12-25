@@ -1,10 +1,10 @@
 MILKDROP_PRESET_VERSION=201
-PSVERSION=3
-PSVERSION_WARP=2
+PSVERSION=4
+PSVERSION_WARP=4
 PSVERSION_COMP=3
 [preset00]
-FFTAttack=0.500
-FFTDecay=0.500
+FFTAttack=0.300
+FFTDecay=0.700
 fRating=5.000
 fGammaAdj=1.460
 fDecay=0.935
@@ -24,7 +24,7 @@ bBrighten=1
 bDarken=1
 bSolarize=0
 bInvert=0
-fWaveAlpha=0.000
+fWaveAlpha=0.001
 fWaveScale=0.625
 fWaveSmoothing=0.900
 fWaveParam=0.000
@@ -35,12 +35,12 @@ fWarpScale=0.010
 fZoomExponent=1.00000
 fShader=1.000
 zoom=1.00000
-rot=0.00000
-cx=0.500
+rot=-0.02000
+cx=0.530
 cy=0.500
 dx=0.00000
 dy=0.00000
-warp=0.00000
+warp=0.01000
 sx=1.00000
 sy=1.00000
 wave_r=0.000
@@ -114,84 +114,85 @@ warp_22=`    float2 fragCoord = uv_orig * texsize.xy;
 warp_23=`
 warp_24=`    // Use normalized 0-1 coordinates
 warp_25=`    uv = fragCoord.xy / texsize.xy;
-warp_26=`
-warp_27=`    float3 color = float3(0.0, 0.0, 0.0);
-warp_28=`
-warp_29=`    // Calculate bar width including spacing to fill the screen
-warp_30=`    float total_unit = 1.0 / num_bars;
-warp_31=`    float actual_bar_width = total_unit - bar_spacing;
-warp_32=`
-warp_33=`    // FFT range: skip first 5% and last 15% to avoid extremes
-warp_34=`    float fft_start = 0.05;
-warp_35=`    float fft_end = 0.85;
-warp_36=`    float fft_range = fft_end - fft_start;
-warp_37=`
-warp_38=`    // Block height calculations
-warp_39=`    float block_unit = 1.0 / num_blocks;
-warp_40=`    float block_height = block_unit - block_spacing;
-warp_41=`    float bar_index = floor(uv.x / total_unit);
-warp_42=`    float bar_x_start = bar_index * total_unit + bar_spacing * 0.5;
-warp_43=`    float bar_x_end   = bar_x_start + actual_bar_width;
-warp_44=`
-warp_45=`    float inside_bar =
-warp_46=`        step(bar_x_start, uv.x) *
-warp_47=`        step(uv.x, bar_x_end);
-warp_48=`
-warp_49=`    // Map bar index to FFT range (avoiding extremes)
-warp_50=`    float fft_pos = fft_start + (bar_index / num_bars) * fft_range;
-warp_51=`
-warp_52=`    // Get FFT value and scale it
-warp_53=`    float fft_val = get_fft(fft_pos);
-warp_54=`    float bar_h = fft_val * bar_height_scale;
-warp_55=`
-warp_56=`    float num_lit_blocks = bar_h * num_blocks;
-warp_57=`    float block_index = floor(uv.y / block_unit);
-warp_58=`    float block_y_start = block_index * block_unit + block_spacing * 0.5;
-warp_59=`    float block_y_end   = block_y_start + block_height;
-warp_60=`
-warp_61=`    float inside_block =
-warp_62=`        step(block_y_start, uv.y) *
-warp_63=`        step(uv.y, block_y_end);
-warp_64=`
-warp_65=`    // Check if this block should be lit (from bottom up)
-warp_66=`    float block_lit = step(block_index, num_lit_blocks - 1.0);
-warp_67=`
-warp_68=`    float mask = inside_bar * inside_block * block_lit;
-warp_69=`
-warp_70=`    // ---------------------------------------------------------
-warp_71=`    // Color based on HEIGHT - dark green to bright green gradient
-warp_72=`    // ---------------------------------------------------------
-warp_73=`
-warp_74=`    float height_ratio = block_index / num_blocks;
-warp_75=`
-warp_76=`    // Define green color stops from dark to bright
-warp_77=`    float3 dark_green    = float3(0.0, 0.3, 0.2);   // Very dark teal-green
-warp_78=`    float3 medium_green  = float3(0.1, 0.6, 0.3);   // Medium green
-warp_79=`    float3 bright_green  = float3(0.4, 1.0, 0.4);   // Bright lime green
-warp_80=`    float3 super_bright  = float3(0.9, 1.0, 0.9);   // Very bright green (top)
-warp_81=`
-warp_82=`    // Branchless gradient selection
-warp_83=`    float3 col1 = lerp(dark_green,   medium_green, saturate(height_ratio / 0.33));
-warp_84=`    float3 col2 = lerp(medium_green, bright_green, saturate((height_ratio - 0.33) / 0.33));
-warp_85=`    float3 col3 = lerp(bright_green, super_bright, saturate((height_ratio - 0.66) / 0.34));
-warp_86=`
-warp_87=`    float region1 = 1.0 - step(0.33, height_ratio);
-warp_88=`    float region2 = step(0.33, height_ratio) * (1.0 - step(0.66, height_ratio));
-warp_89=`    float region3 = step(0.66, height_ratio);
-warp_90=`
-warp_91=`    float3 block_color =
-warp_92=`        col1 * region1 +
-warp_93=`        col2 * region2 +
-warp_94=`        col3 * region3;
-warp_95=`
-warp_96=`    color = block_color * mask;
-warp_97=`
-warp_98=`    // Apply gamma correction only to the colored bars
-warp_99=`    color = pow(color, float3(1.0 / 2.2, 1.0 / 2.2, 1.0 / 2.2));
-warp_100=`
-warp_101=`    float4 fragColor = float4(color, 1.0);
-warp_102=`    ret = fragColor;
-warp_103=`}
+warp_26=`    uv.x = 1.0 - uv.x;   // horizontal flip (low frequencies on the right)
+warp_27=`
+warp_28=`    float3 color = float3(0.0, 0.0, 0.0);
+warp_29=`
+warp_30=`    // Calculate bar width including spacing to fill the screen
+warp_31=`    float total_unit = 1.0 / num_bars;
+warp_32=`    float actual_bar_width = total_unit - bar_spacing;
+warp_33=`
+warp_34=`    // FFT range: skip first and last to avoid extremes
+warp_35=`    float fft_start = 0.10;
+warp_36=`    float fft_end = 0.70;
+warp_37=`    float fft_range = fft_end - fft_start;
+warp_38=`
+warp_39=`    // Block height calculations
+warp_40=`    float block_unit = 1.0 / num_blocks;
+warp_41=`    float block_height = block_unit - block_spacing;
+warp_42=`    float bar_index = floor(uv.x / total_unit);
+warp_43=`    float bar_x_start = bar_index * total_unit + bar_spacing * 0.5;
+warp_44=`    float bar_x_end   = bar_x_start + actual_bar_width;
+warp_45=`
+warp_46=`    float inside_bar =
+warp_47=`        step(bar_x_start, uv.x) *
+warp_48=`        step(uv.x, bar_x_end);
+warp_49=`
+warp_50=`    // Map bar index to FFT range (avoiding extremes)
+warp_51=`    float fft_pos = fft_start + (bar_index / num_bars) * fft_range;
+warp_52=`
+warp_53=`    // Get FFT value and scale it
+warp_54=`    float fft_val = get_fft(fft_pos);
+warp_55=`    float bar_h = fft_val * bar_height_scale;
+warp_56=`
+warp_57=`    float num_lit_blocks = bar_h * num_blocks;
+warp_58=`    float block_index = floor(uv.y / block_unit);
+warp_59=`    float block_y_start = block_index * block_unit + block_spacing * 0.5;
+warp_60=`    float block_y_end   = block_y_start + block_height;
+warp_61=`
+warp_62=`    float inside_block =
+warp_63=`        step(block_y_start, uv.y) *
+warp_64=`        step(uv.y, block_y_end);
+warp_65=`
+warp_66=`    // Check if this block should be lit (from bottom up)
+warp_67=`    float block_lit = step(block_index, num_lit_blocks - 1.0);
+warp_68=`
+warp_69=`    float mask = inside_bar * inside_block * block_lit;
+warp_70=`
+warp_71=`    // ---------------------------------------------------------
+warp_72=`    // Color based on HEIGHT - dark green to bright green gradient
+warp_73=`    // ---------------------------------------------------------
+warp_74=`
+warp_75=`    float height_ratio = block_index / num_blocks;
+warp_76=`
+warp_77=`    // Define green color stops from dark to bright
+warp_78=`    float3 dark_green    = float3(0.0, 0.3, 0.2);   // Very dark teal-green
+warp_79=`    float3 medium_green  = float3(0.1, 0.6, 0.3);   // Medium green
+warp_80=`    float3 bright_green  = float3(0.4, 1.0, 0.4);   // Bright lime green
+warp_81=`    float3 super_bright  = float3(0.9, 1.0, 0.9);   // Very bright green (top)
+warp_82=`
+warp_83=`    // Branchless gradient selection
+warp_84=`    float3 col1 = lerp(dark_green,   medium_green, saturate(height_ratio / 0.33));
+warp_85=`    float3 col2 = lerp(medium_green, bright_green, saturate((height_ratio - 0.33) / 0.33));
+warp_86=`    float3 col3 = lerp(bright_green, super_bright, saturate((height_ratio - 0.66) / 0.34));
+warp_87=`
+warp_88=`    float region1 = 1.0 - step(0.33, height_ratio);
+warp_89=`    float region2 = step(0.33, height_ratio) * (1.0 - step(0.66, height_ratio));
+warp_90=`    float region3 = step(0.66, height_ratio);
+warp_91=`
+warp_92=`    float3 block_color =
+warp_93=`        col1 * region1 +
+warp_94=`        col2 * region2 +
+warp_95=`        col3 * region3;
+warp_96=`
+warp_97=`    color = block_color * mask;
+warp_98=`
+warp_99=`    // Apply gamma correction only to the colored bars
+warp_100=`    color = pow(color, float3(1.0 / 2.2, 1.0 / 2.2, 1.0 / 2.2));
+warp_101=`
+warp_102=`    float4 fragColor = float4(color, 1.0);
+warp_103=`    ret = fragColor;
+warp_104=`}
 comp_1=`sampler sampler_pw_noise_lq;
 comp_2=`float3 ret1;
 comp_3=`float2 zz, uv0, uv1,uv2,uv3,uv4;

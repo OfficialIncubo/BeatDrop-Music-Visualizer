@@ -1,7 +1,7 @@
 MILKDROP_PRESET_VERSION=201
 PSVERSION=4
 PSVERSION_WARP=4
-PSVERSION_COMP=2
+PSVERSION_COMP=3
 [preset00]
 FFTAttack=0.500
 FFTDecay=0.600
@@ -24,7 +24,7 @@ bBrighten=1
 bDarken=1
 bSolarize=0
 bInvert=0
-fWaveAlpha=0.000
+fWaveAlpha=0.001
 fWaveScale=0.625
 fWaveSmoothing=0.900
 fWaveParam=0.000
@@ -35,12 +35,12 @@ fWarpScale=0.010
 fZoomExponent=1.00000
 fShader=1.000
 zoom=1.00000
-rot=0.00000
-cx=0.500
+rot=-0.02000
+cx=0.530
 cy=0.500
 dx=0.00000
 dy=0.00000
-warp=0.00000
+warp=0.01000
 sx=1.00000
 sy=1.00000
 wave_r=0.000
@@ -102,90 +102,94 @@ warp_10=`#define BAR_COLOR_G 0.8
 warp_11=`#define BAR_COLOR_B 1.0
 warp_12=`#define GLOW_INTENSITY 0.0
 warp_13=`#define SMOOTHING 0.15
-warp_14=`
-warp_15=`float2 hash22(float2 p)
-warp_16=`{
-warp_17=`    float3 p3 = frac(float3(p.xyx) * float3(0.1031, 0.1030, 0.0973));
-warp_18=`    p3 += dot(p3, p3.yzx + 33.33);
-warp_19=`    return frac((p3.xx + p3.yz) * p3.zy);
-warp_20=`}
-warp_21=`
-warp_22=`float smooth_fft(float pos)
-warp_23=`{
-warp_24=`    float base = get_fft(pos);
-warp_25=`    float neighbor1 = get_fft(pos + 0.01);
-warp_26=`    float neighbor2 = get_fft(pos - 0.01);
-warp_27=`    return (base + neighbor1 + neighbor2) / 3.0;
-warp_28=`}
-warp_29=`
-warp_30=`float get_bar_height(float index)
-warp_31=`{
-warp_32=`    float fft_pos = index / float(NUM_BARS);
-warp_33=`    float raw_fft = smooth_fft(fft_pos);
-warp_34=`    return pow(raw_fft, 0.7) * 2.5;
-warp_35=`}
-warp_36=`
-warp_37=`float rect(float2 uv2, float2 pos, float2 size)
-warp_38=`{
-warp_39=`    float2 d = abs(uv2 - pos) - size * 0.5;
-warp_40=`    return 1.0 - step(0.0, max(d.x, d.y));
-warp_41=`}
-warp_42=`
-warp_43=`float glow_rect(float2 uv3, float2 pos, float2 size, float glow)
-warp_44=`{
-warp_45=`    float2 d = abs(uv3 - pos) - size * 0.5;
-warp_46=`    float dist = length(max(d, 0.0)) + min(max(d.x, d.y), 0.0);
-warp_47=`    return exp(-dist * glow);
-warp_48=`}
-warp_49=` shader_body
-warp_50=`{
-warp_51=`    uv = uv_orig;
-warp_52=`
-warp_53=`    float3 color = float3(0.0, 0.0, 0.0);
-warp_54=`
-warp_55=`    // ---- AUTO WIDTH (fills entire screen) ----
-warp_56=`    float spacing = BAR_SPACING;
-warp_57=`    float total_spacing = (NUM_BARS - 1) * spacing;
+warp_14=`#define FFT_START 0.02
+warp_15=`#define FFT_END   0.70
+warp_16=`
+warp_17=`float2 hash22(float2 p)
+warp_18=`{
+warp_19=`    float3 p3 = frac(float3(p.xyx) * float3(0.1031, 0.1030, 0.0973));
+warp_20=`    p3 += dot(p3, p3.yzx + 33.33);
+warp_21=`    return frac((p3.xx + p3.yz) * p3.zy);
+warp_22=`}
+warp_23=`
+warp_24=`float smooth_fft(float pos)
+warp_25=`{
+warp_26=`    float base = get_fft(pos);
+warp_27=`    float neighbor1 = get_fft(pos + 0.01);
+warp_28=`    float neighbor2 = get_fft(pos - 0.01);
+warp_29=`    return (base + neighbor1 + neighbor2) / 3.0;
+warp_30=`}
+warp_31=`
+warp_32=`float get_bar_height(float index)
+warp_33=`{
+warp_34=`    float t = index / float(NUM_BARS - 1);          // 0..1 across the bars
+warp_35=`    float fft_pos = lerp(FFT_START, FFT_END, t);    // 0.05..0.8
+warp_36=`    float raw_fft = smooth_fft(fft_pos);
+warp_37=`    return pow(raw_fft, 0.7) * 2.5;
+warp_38=`}
+warp_39=`
+warp_40=`float rect(float2 uv2, float2 pos, float2 size)
+warp_41=`{
+warp_42=`    float2 d = abs(uv2 - pos) - size * 0.5;
+warp_43=`    return 1.0 - step(0.0, max(d.x, d.y));
+warp_44=`}
+warp_45=`
+warp_46=`float glow_rect(float2 uv3, float2 pos, float2 size, float glow)
+warp_47=`{
+warp_48=`    float2 d = abs(uv3 - pos) - size * 0.5;
+warp_49=`    float dist = length(max(d, 0.0)) + min(max(d.x, d.y), 0.0);
+warp_50=`    return exp(-dist * glow);
+warp_51=`}
+warp_52=` shader_body
+warp_53=`{
+warp_54=`    uv = uv_orig;
+warp_55=`
+warp_56=`    float3 color = float3(0.0, 0.0, 0.0);
+warp_57=`    uv.x = 1.0 - uv.x;   // horizontal flip (low frequencies on the right)
 warp_58=`
-warp_59=`    float bar_width = (1.0 - total_spacing) / NUM_BARS;
-warp_60=`
-warp_61=`    for(int i = 0; i < NUM_BARS; i++)
-warp_62=`    {
-warp_63=`        float fi = float(i);
+warp_59=`    // ---- AUTO WIDTH (fills entire screen) ----
+warp_60=`    float spacing = BAR_SPACING;
+warp_61=`    float total_spacing = (NUM_BARS - 1) * spacing;
+warp_62=`
+warp_63=`    float bar_width = (1.0 - total_spacing) / NUM_BARS;
 warp_64=`
-warp_65=`        // perfectly packed from x=0 to x=1
-warp_66=`        float bar_x = fi * (bar_width + spacing) + bar_width * 0.5;
-warp_67=`
-warp_68=`        // ---- CONTROL HEIGHT HERE ----
-warp_69=`        float fft_val = get_bar_height(fi);
-warp_70=`
-warp_71=`        // reduce vertical scale (was too tall)
-warp_72=`        float bar_h = saturate(fft_val * 0.6);
-warp_73=`
-warp_74=`        // grow from bottom
-warp_75=`        float2 bar_pos  = float2(bar_x, bar_h * 0.25);
-warp_76=`        float2 bar_size = float2(bar_width, bar_h);
+warp_65=`    for(int i = 0; i < NUM_BARS; i++)
+warp_66=`    {
+warp_67=`        float fi = float(i);
+warp_68=`
+warp_69=`        // perfectly packed from x=0 to x=1
+warp_70=`        float bar_x = fi * (bar_width + spacing) + bar_width * 0.5;
+warp_71=`
+warp_72=`        // ---- CONTROL HEIGHT HERE ----
+warp_73=`        float fft_val = get_bar_height(fi);
+warp_74=`
+warp_75=`        // reduce vertical scale (was too tall)
+warp_76=`        float bar_h = saturate(fft_val * 0.6);
 warp_77=`
-warp_78=`        float bar  = rect(uv, bar_pos, bar_size);
-warp_79=`        float glow = glow_rect(uv, bar_pos, bar_size, 10.0);
-warp_80=`
-warp_81=`        float3 bar_color = float3(
-warp_82=`            BAR_COLOR_R + fft_val * 0.4,
-warp_83=`            BAR_COLOR_G - fft_val * 0.3,
-warp_84=`            BAR_COLOR_B
-warp_85=`        );
-warp_86=`
-warp_87=`        color += bar * bar_color;
-warp_88=`        color += glow * bar_color * GLOW_INTENSITY;
-warp_89=`    }
+warp_78=`        // grow from bottom
+warp_79=`        float2 bar_pos  = float2(bar_x, bar_h * 0.25);
+warp_80=`        float2 bar_size = float2(bar_width, bar_h);
+warp_81=`
+warp_82=`        float bar  = rect(uv, bar_pos, bar_size);
+warp_83=`        float glow = glow_rect(uv, bar_pos, bar_size, 10.0);
+warp_84=`
+warp_85=`        float3 bar_color = float3(
+warp_86=`            BAR_COLOR_R + fft_val * 0.4,
+warp_87=`            BAR_COLOR_G - fft_val * 0.3,
+warp_88=`            BAR_COLOR_B
+warp_89=`        );
 warp_90=`
-warp_91=`    float beat = get_fft(0.1) + get_fft(0.2);
-warp_92=`    color += float3(beat * 0.08, beat * 0.08, beat * 0.08);
-warp_93=`
-warp_94=`    ret = float4(color, 1.0);
-warp_95=`}
-warp_96=`
+warp_91=`        color += bar * bar_color;
+warp_92=`        color += glow * bar_color * GLOW_INTENSITY;
+warp_93=`    }
+warp_94=`
+warp_95=`    float beat = get_fft(0.1) + get_fft(0.2);
+warp_96=`    color += float3(beat * 0.08, beat * 0.08, beat * 0.08);
 warp_97=`
+warp_98=`    ret = float4(color, 1.0);
+warp_99=`}
+warp_100=`
+warp_101=`
 comp_1=`shader_body
 comp_2=`{
 comp_3=`//MilkDrop3 Flip Mode:

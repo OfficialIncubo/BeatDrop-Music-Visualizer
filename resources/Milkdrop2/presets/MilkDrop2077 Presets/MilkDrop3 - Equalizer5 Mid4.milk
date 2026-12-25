@@ -1,7 +1,7 @@
 MILKDROP_PRESET_VERSION=201
 PSVERSION=4
 PSVERSION_WARP=4
-PSVERSION_COMP=2
+PSVERSION_COMP=4
 [preset00]
 FFTAttack=0.500
 FFTDecay=0.500
@@ -24,7 +24,7 @@ bBrighten=1
 bDarken=1
 bSolarize=0
 bInvert=0
-fWaveAlpha=0.000
+fWaveAlpha=0.001
 fWaveScale=0.625
 fWaveSmoothing=0.900
 fWaveParam=0.000
@@ -35,12 +35,12 @@ fWarpScale=0.010
 fZoomExponent=1.00000
 fShader=1.000
 zoom=1.00000
-rot=0.00000
-cx=0.500
+rot=-0.02000
+cx=0.530
 cy=0.500
 dx=0.00000
 dy=0.00000
-warp=0.00000
+warp=0.01000
 sx=1.00000
 sy=1.00000
 wave_r=0.000
@@ -111,7 +111,7 @@ warp_19=`    float2 fragCoord = uv_orig * texsize.xy;
 warp_20=`
 warp_21=`    // Use normalized 0-1 coordinates
 warp_22=`    uv = fragCoord.xy / texsize.xy;
-warp_23=`
+warp_23=`    uv.x = 1.0 - uv.x;   // horizontal flip (low frequencies on the right) 
 warp_24=`    float3 color = float3(0.0, 0.0, 0.0);
 warp_25=`
 warp_26=`    // Calculate bar width including spacing to fill the screen
@@ -119,8 +119,8 @@ warp_27=`    float total_unit = 1.0 / num_bars;
 warp_28=`    float actual_bar_width = total_unit - bar_spacing;
 warp_29=`
 warp_30=`    // FFT range: skip first 5% and last 15% to avoid extremes
-warp_31=`    float fft_start = 0.05;
-warp_32=`    float fft_end = 0.85;
+warp_31=`    float fft_start = 0.02;
+warp_32=`    float fft_end = 0.75;
 warp_33=`    float fft_range = fft_end - fft_start;
 warp_34=`
 warp_35=`    // Render each bar
