@@ -1,0 +1,222 @@
+MILKDROP_PRESET_VERSION=201
+PSVERSION=4
+PSVERSION_WARP=4
+PSVERSION_COMP=4
+[preset00]
+fRating=5.000000
+fGammaAdj=1.000000
+fDecay=1.000000
+fWaveAlpha=0.000000
+bTexWrap=0
+bDarkenCenter=0
+b1ed=0.000000
+nMotionVectorsX=0.000000
+nMotionVectorsY=0.000000
+mv_a=0.000000
+ob_size=0.000000
+ib_size=0.000000
+fZoomExponent=1.000000
+zoom=1.000000
+warp=0.000000
+per_frame_1=dt = 1/max(1, fps);
+per_frame_2=age = age + dt;
+per_frame_3=kick = max(kick*exp(-9*dt), min(1, max(0, bass - 1.08)*1.45));
+per_frame_4=snare = max(snare*exp(-7*dt), min(1, max(0, mid - 1.12)*1.6));
+per_frame_5=air = max(air*exp(-13*dt), min(1, max(0, treb - 0.92)*1.2));
+per_frame_6=q1 = kick;
+per_frame_7=q2 = min(1, max(0, bass_att*0.64));
+per_frame_8=q3 = snare;
+per_frame_9=q4 = air;
+per_frame_10=q5 = age;
+per_frame_11=q6 = dt*60;
+per_frame_12=q7 = min(1, max(0, (age - 0.08)*10));
+per_frame_13=crawl = crawl + dt*(0.5 + 1.2*q2 + 1.6*q1);
+per_frame_14=drift = drift + dt*(0.16 + 0.12*q2 + 0.3*q1);
+per_frame_15=cool = max(0, cool - dt);
+per_frame_16=hit = above(q1, 0.38)*equal(cool, 0);
+per_frame_17=cool = if(hit, 0.3, cool);
+per_frame_18=count = count + hit;
+per_frame_19=turn = count%3;
+per_frame_20=// Three groups of two arcs take turns. A strike reseeds its group and sends a new front along it.
+per_frame_21=hita = hit*equal(turn, 0);
+per_frame_22=hitb = hit*equal(turn, 1);
+per_frame_23=hitc = hit*equal(turn, 2);
+per_frame_24=ambient = 0.3 + 0.36*q2;
+per_frame_25=powa = max(if(hita, 1, powa*exp(-3.4*dt)), ambient*(0.55 + 0.45*sin(age*1.9)));
+per_frame_26=powb = max(if(hitb, 1, powb*exp(-3.4*dt)), ambient*(0.55 + 0.45*sin(age*1.9 + 2.1)));
+per_frame_27=powc = max(if(hitc, 1, powc*exp(-3.4*dt)), ambient*(0.55 + 0.45*sin(age*1.9 + 4.2)));
+per_frame_28=fronta = if(hita, 0, min(2, fronta + 9*dt));
+per_frame_29=frontb = if(hitb, 0, min(2, frontb + 9*dt));
+per_frame_30=frontc = if(hitc, 0, min(2, frontc + 9*dt));
+per_frame_31=seeda = if(hita, count*7.31 % 97, seeda);
+per_frame_32=seedb = if(hitb, count*7.31 % 97, seedb);
+per_frame_33=seedc = if(hitc, count*7.31 % 97, seedc);
+per_frame_34=// A snare throws discharges off the outer nodes, past the edges of the picture.
+per_frame_35=shot = above(q3, 0.35)*equal(rest, 0);
+per_frame_36=rest = if(shot, 0.3, max(0, rest - dt));
+per_frame_37=powd = max(if(shot, 1, powd*exp(-4.5*dt)), 0.5*ambient);
+per_frame_38=seedd = if(shot, (seedd + 5.77) % 89, seedd);
+per_frame_39=frontd = if(shot, 0, min(2, frontd + 8*dt));
+per_frame_40=q27 = powd;
+per_frame_41=q28 = seedd;
+per_frame_42=q29 = frontd;
+per_frame_43=q8 = crawl;
+per_frame_44=q9 = drift;
+per_frame_45=q10 = -0.58 + 0.13*sin(drift*1.3);
+per_frame_46=q11 = -0.1 + 0.27*sin(drift*0.9 + 1);
+per_frame_47=q12 = -0.24 + 0.17*sin(drift*0.8 + 2);
+per_frame_48=q13 = 0.31 + 0.11*cos(drift*1.1);
+per_frame_49=q14 = 0.2 + 0.17*cos(drift*0.7);
+per_frame_50=q15 = -0.3 + 0.11*sin(drift*1.2 + 4);
+per_frame_51=q16 = 0.6 + 0.13*sin(drift*0.75 + 3);
+per_frame_52=q17 = 0.12 + 0.27*cos(drift*0.95 + 2);
+per_frame_53=q18 = seeda;
+per_frame_54=q19 = seedb;
+per_frame_55=q20 = seedc;
+per_frame_56=q21 = powa;
+per_frame_57=q22 = powb;
+per_frame_58=q23 = powc;
+per_frame_59=q24 = fronta;
+per_frame_60=q25 = frontb;
+per_frame_61=q26 = frontc;
+per_frame_62=zoom = 1.0012 + 0.004*q1;
+per_pixel_1=dx = 0.0007*sin(9*y + q9*3) + 0.0004*sin(23*y - q9*5);
+per_pixel_2=dy = -0.0006 + 0.0007*cos(8*x - q9*2.6) + 0.0004*cos(21*x + q9*4);
+warp_1=`float hash(float n)
+warp_2=`{
+warp_3=`  return frac(sin(n*127.1)*43758.5453);
+warp_4=`}
+warp_5=`// A straight run between random heights. Returns the height and its slope.
+warp_6=`float2 kink(float x, float seed)
+warp_7=`{
+warp_8=`  float cell = floor(x);
+warp_9=`  float from = hash(cell + seed);
+warp_10=`  float to = hash(cell + 1.0 + seed);
+warp_11=`  return float2(lerp(from, to, x - cell) - 0.5, to - from);
+warp_12=`}
+warp_13=`// Four sizes of kink crawl at their own speeds, so a burning arc never repeats a shape.
+warp_14=`float2 course(float s, float seed, float crawl)
+warp_15=`{
+warp_16=`  float2 a = kink(s*3.0 + crawl*0.12, seed);
+warp_17=`  float2 b = kink(s*8.0 - crawl*0.4, seed + 31.0);
+warp_18=`  float2 c = kink(s*23.0 + crawl*1.7, seed + 57.0);
+warp_19=`  float2 d = kink(s*61.0 - crawl*3.0, seed + 83.0);
+warp_20=`  float height = 0.27*a.x + 0.15*b.x + 0.060*c.x + 0.022*d.x;
+warp_21=`  float slope = 0.81*a.y + 1.20*b.y + 1.38*c.y + 1.34*d.y;
+warp_22=`  return float2(height, slope);
+warp_23=`}
+warp_24=`// x: hot core, y: halo. Lengths are in picture heights.
+warp_25=`float2 stroke(float s, float y, float seed, float crawl, float size, float front, float thick)
+warp_26=`{
+warp_27=`  float2 result = float2(0.0, 0.0);
+warp_28=`  if (s > -0.02 && s < 1.02) {
+warp_29=`    float ends = min(1.0, 7.0*min(max(s, 0.0), max(1.0 - s, 0.0)));
+warp_30=`    float2 way = course(s, seed, crawl);
+warp_31=`    float slope = way.y*ends;
+warp_32=`    float away = abs(y - way.x*ends)*size/sqrt(1.0 + min(slope*slope, 6.0));
+warp_33=`    float grown = 1.0 - smoothstep(front - 0.12, front, s);
+warp_34=`    float tip = exp(-abs(s - front)*16.0)*grown;
+warp_35=`    float core = exp(-away*away/(thick*thick));
+warp_36=`    result = float2(core*(1.0 + tip), 0.006/(away + 0.006))*grown;
+warp_37=`  }
+warp_38=`  return result;
+warp_39=`}
+warp_40=`float2 arc(float2 p, float2 from, float2 to, float power, float seed, float front, float crawl)
+warp_41=`{
+warp_42=`  float2 span = to - from;
+warp_43=`  float size = max(length(span), 0.05);
+warp_44=`  float2 along = span/size;
+warp_45=`  float2 offset = p - from;
+warp_46=`  float s = dot(offset, along)/size;
+warp_47=`  float y = dot(offset, float2(-along.y, along.x))/size;
+warp_48=`  float2 light = float2(0.0, 0.0);
+warp_49=`  if (power > 0.02 && abs(y) < 0.7 && s > -0.3 && s < 1.3) {
+warp_50=`    float fine = max(0.0012, 0.75*texsize.w);
+warp_51=`    light = stroke(s, y, seed, crawl, size, front, fine*(1.0 + 0.7*power));
+warp_52=`    for (int i = 0; i < (int)(4.0 + saturate(-q6)); i++) {
+warp_53=`      float key = seed + 11.3*float(i) + 5.0;
+warp_54=`      float root = 0.10 + 0.21*float(i) + 0.13*hash(key);
+warp_55=`      float side = (hash(key + 1.0) > 0.5) ? 1.0 : -1.0;
+warp_56=`      float turn = side*(0.42 + 0.5*hash(key + 2.0));
+warp_57=`      float reach = 0.24 + 0.26*hash(key + 3.0);
+warp_58=`      float ends = min(1.0, 7.0*min(root, 1.0 - root));
+warp_59=`      float2 local = float2(s - root, y - course(root, seed, crawl).x*ends);
+warp_60=`      float cs = cos(turn);
+warp_61=`      float sn = sin(turn);
+warp_62=`      float2 q = float2(local.x*cs + local.y*sn, local.y*cs - local.x*sn)/reach;
+warp_63=`      float grow = (front - root)*2.2;
+warp_64=`      // A fork is thin and dies before its parent.
+warp_65=`      float life = saturate(power*2.0 - 0.1 - 0.5*hash(key + 4.0));
+warp_66=`      light += stroke(q.x, q.y, key + 40.0, crawl, size*reach, grow, fine)*life*(1.0 - 0.6*saturate(q.x));
+warp_67=`      float twist = -side*(0.5 + 0.4*hash(key + 6.0));
+warp_68=`      float knot = 0.4 + 0.2*hash(key + 7.0);
+warp_69=`      float2 twig = q - float2(knot, course(knot, key + 40.0, crawl).x);
+warp_70=`      float ct = cos(twist);
+warp_71=`      float st = sin(twist);
+warp_72=`      twig = float2(twig.x*ct + twig.y*st, twig.y*ct - twig.x*st)/0.55;
+warp_73=`      light += stroke(twig.x, twig.y, key + 71.0, crawl, size*reach*0.55, (grow - knot)*2.0, fine*0.85)*life*(1.0 - 0.8*saturate(twig.x))*0.8;
+warp_74=`    }
+warp_75=`    light *= power;
+warp_76=`  }
+warp_77=`  return light;
+warp_78=`}
+warp_79=`shader_body
+warp_80=`{
+warp_81=`  // q1..q4 follow kick, bass, snare and treble. q5 counts seconds and q6 counts 60 Hz steps.
+warp_82=`  // q7 rejects inherited pixels for 80 ms, then brings feedback up over 100 ms.
+warp_83=`  // Red holds the burning channel, green the air it heated, blue the discharge around the nodes.
+warp_84=`  float2 p = (uv_orig - 0.5)*aspect.xy/min(aspect.x, aspect.y);
+warp_85=`  float2 a = float2(q10, q11);
+warp_86=`  float2 b = float2(q12, q13);
+warp_87=`  float2 c = float2(q14, q15);
+warp_88=`  float2 d = float2(q16, q17);
+warp_89=`  float2 light = 0.0;
+warp_90=`  for (int j = 0; j < (int)(10.0 + saturate(-q6)); j++) {
+warp_91=`    float2 aa = a; float2 bb = c; float pw = q21; float sd = q18; float fr = q24;
+warp_92=`    if (j == 0) { aa = a; bb = c; pw = q21; sd = q18; fr = q24; }
+warp_93=`    if (j == 1) { aa = b; bb = d; pw = q21; sd = q18 + 13.0; fr = q24; }
+warp_94=`    if (j == 2) { aa = a; bb = b; pw = q22; sd = q19; fr = q25; }
+warp_95=`    if (j == 3) { aa = c; bb = d; pw = q22; sd = q19 + 13.0; fr = q25; }
+warp_96=`    if (j == 4) { aa = c; bb = b; pw = q23; sd = q20; fr = q26; }
+warp_97=`    if (j == 5) { aa = d; bb = a; pw = q23; sd = q20 + 13.0; fr = q26; }
+warp_98=`    if (j == 6) { aa = a; bb = float2(a.x - 0.75, a.y + 0.6*sin(q28)); pw = q27; sd = q28; fr = q29; }
+warp_99=`    if (j == 7) { aa = d; bb = float2(d.x + 0.75, d.y + 0.6*sin(q28 + 2.0)); pw = q27; sd = q28 + 13.0; fr = q29; }
+warp_100=`    if (j == 8) { aa = b; bb = float2(b.x + 0.5*sin(q28 + 4.0), b.y + 0.7); pw = q27; sd = q28 + 26.0; fr = q29; }
+warp_101=`    if (j == 9) { aa = c; bb = float2(c.x + 0.5*sin(q28 + 1.0), c.y - 0.7); pw = q27; sd = q28 + 39.0; fr = q29; }
+warp_102=`    light += arc(p, aa, bb, pw, sd, fr, q8);
+warp_103=`  }
+warp_104=`  float2 na = p - a;
+warp_105=`  float2 nb = p - b;
+warp_106=`  float2 nc = p - c;
+warp_107=`  float2 nd = p - d;
+warp_108=`  float4 near = float4(dot(na, na), dot(nb, nb), dot(nc, nc), dot(nd, nd));
+warp_109=`  float node = dot(exp(-near*26000.0), float4(1.0, 1.0, 1.0, 1.0));
+warp_110=`  float3 fresh = float3(saturate(light.x), saturate(0.55*light.y + 0.4*light.x), saturate(node));
+warp_111=`  float3 old = GetPixel(uv);
+warp_112=`  float3 trail = old*pow(float3(0.48, 0.94, 0.70), q6) - 0.0021;
+warp_113=`  ret = max(fresh, trail*q7);
+warp_114=`}
+comp_1=`shader_body
+comp_2=`{
+comp_3=`  float2 p = (uv - 0.5)*aspect.xy/min(aspect.x, aspect.y);
+comp_4=`  float3 now = GetPixel(uv);
+comp_5=`  float3 near = GetBlur1(uv);
+comp_6=`  float3 haze = GetBlur2(uv);
+comp_7=`  float3 far = GetBlur3(uv);
+comp_8=`  // Slow smoke only shows where the discharge lights it.
+comp_9=`  float2 slide = float2(q9*0.02, -q9*0.013);
+comp_10=`  float smoke = tex2D(sampler_noise_hq, p*0.11 + slide).x;
+comp_11=`  smoke = 0.62*smoke + 0.38*tex2D(sampler_noise_hq, p*0.29 - slide*1.7 + smoke*0.09).y;
+comp_12=`  float wisp = tex2D(sampler_noise_hq, p*0.75 + float2(smoke, -smoke)*0.35 + slide).z;
+comp_13=`  wisp = 0.6*wisp + 0.4*tex2D(sampler_noise_hq, p*1.9 - float2(wisp, smoke)*0.2 - slide).x;
+comp_14=`  smoke = smoothstep(0.30, 0.75, 0.6*smoke + 0.4*wisp);
+comp_15=`  float core = now.r;
+comp_16=`  float heat = now.g;
+comp_17=`  float3 light = float3(0.80, 0.93, 1.0)*(core*core*2.6 + 0.4*core);
+comp_18=`  light += float3(0.20, 0.36, 1.0)*(near.r*1.5 + heat*heat*0.9);
+comp_19=`  light += float3(0.38, 0.10, 1.0)*haze.g*haze.g*1.9;
+comp_20=`  // A strike lights the smoke from inside.
+comp_21=`  light += float3(0.27, 0.06, 0.80)*far.g*(0.05 + 1.9*smoke*smoke)*(0.8 + 1.3*q1);
+comp_22=`  light += float3(0.65, 0.80, 1.0)*(now.b*2.0 + near.b*1.6);
+comp_23=`  ret = 1.0 - exp(-light);
+comp_24=`}

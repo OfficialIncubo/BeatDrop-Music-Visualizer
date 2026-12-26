@@ -1,0 +1,221 @@
+MILKDROP_PRESET_VERSION=201
+PSVERSION=4
+PSVERSION_WARP=4
+PSVERSION_COMP=3
+[preset00]
+fRating=5.000000
+fGammaAdj=1.000000
+fDecay=1.000000
+fWaveAlpha=0.000000
+bTexWrap=0
+bDarkenCenter=0
+b1ed=0.000000
+nMotionVectorsX=0.000000
+nMotionVectorsY=0.000000
+mv_a=0.000000
+ob_size=0.000000
+ib_size=0.000000
+fZoomExponent=1.000000
+zoom=1.000000
+warp=0.000000
+per_frame_1=dt = 1/max(1, fps);
+per_frame_2=age = age + dt;
+per_frame_3=kick = max(kick*exp(-9*dt), min(1, max(0, bass - 1.08)*1.45));
+per_frame_4=snare = max(snare*exp(-7*dt), min(1, max(0, mid - 1.12)*1.6));
+per_frame_5=air = max(air*exp(-13*dt), min(1, max(0, treb - 0.92)*1.2));
+per_frame_6=q1 = kick;
+per_frame_7=q2 = min(1, max(0, bass_att*0.64));
+per_frame_8=q3 = snare;
+per_frame_9=q4 = air;
+per_frame_10=q5 = age;
+per_frame_11=q6 = dt*60;
+per_frame_12=q7 = min(1, max(0, (age - 0.08)*10));
+per_frame_13=// Every kick starts a stroke of the bells. Without kicks they keep a slow stroke of their own.
+per_frame_14=wait = wait + dt;
+per_frame_15=stroke = above(q1, 0.38)*above(wait, 0.55) + above(wait, 2.6);
+per_frame_16=wait = if(stroke, 0, wait);
+per_frame_17=// The squeeze closes fast and opens slowly.
+per_frame_18=squeeze = squeeze + (exp(-5*wait)*min(1, 14*wait)*1.5 - squeeze)*min(1, dt*16);
+per_frame_19=thrust = thrust + (squeeze - thrust)*min(1, dt*3);
+per_frame_20=swim = swim + dt*(0.022 + 0.11*thrust + 0.012*q2);
+per_frame_21=sway = sway + dt*(0.55 + 0.5*q2 + 0.6*thrust);
+per_frame_22=late = late + (squeeze - late)*min(1, dt*7);
+per_frame_23=// The largest one stays in the picture. A stroke lifts it, then it sinks back.
+per_frame_24=q14 = 0.46*sin(swim*1.9 - 0.7);
+per_frame_25=q15 = -0.09 + 0.10*sin(swim*3.1 + 1) - 0.10*thrust;
+per_frame_26=q16 = 0.16*sin(swim*2.3 + 2) + 0.05*sin(sway*0.4);
+per_frame_27=q8 = swim;
+per_frame_28=q9 = sway;
+per_frame_29=q10 = squeeze;
+per_frame_30=q11 = late;
+per_frame_31=q12 = thrust;
+per_frame_32=glow = glow + (q1 - glow)*min(1, dt*9);
+per_frame_33=q13 = glow;
+per_frame_34=zoom = 1.0;
+per_frame_35=q32 = time;
+per_pixel_1=dy = 0.0009 + 0.0012*q12;
+per_pixel_2=dx = 0.0004*sin(6*y + q9);
+warp_1=`float hash(float n)
+warp_2=`{
+warp_3=`  return frac(sin(n*91.7)*43758.5453);
+warp_4=`}
+warp_5=`// One jellyfish: rgb is its light, a is how much it covers what lies behind.
+warp_6=`float4 jelly(float2 p, float2 home, float size, float lean, float key, float squeeze, float sway, float3 tint, float3 heart)
+warp_7=`{
+warp_8=`  float2 d = p - home;
+warp_9=`  float cs = cos(lean);
+warp_10=`  float sn = sin(lean);
+warp_11=`  // Up is positive here. The bell spans one unit to each side.
+warp_12=`  float2 q = float2(d.x*cs + d.y*sn, d.x*sn - d.y*cs)/size;
+warp_13=`  float4 result = float4(0.0, 0.0, 0.0, 0.0);
+warp_14=`  if (abs(q.x) < 2.0 && q.y > -7.0 && q.y < 1.4) {
+warp_15=`    float pixel = 1.2*texsize.w/size;
+warp_16=`    float wide = 1.0 - 0.27*squeeze;
+warp_17=`    float tall = 0.80 + 0.24*squeeze;
+warp_18=`    // The dome curls in below its widest line, more so during a stroke.
+warp_19=`    float level = q.y/tall;
+warp_20=`    float under = saturate(-level/0.42);
+warp_21=`    float reach = (level > 0.0) ? sqrt(saturate(1.0 - level*level)) : 1.0 - (0.16 + 0.30*squeeze)*under*under;
+warp_22=`    float girth = wide*max(reach, 0.0001);
+warp_23=`    float across = q.x/girth;
+warp_24=`    float rimWave = 0.035*sin(9.0*across + sway*1.7 + key) + 0.02*sin(23.0*across - sway);
+warp_25=`    float lower = smoothstep(-0.40 - pixel, -0.40 + pixel*2.0, level + rimWave);
+warp_26=`    float inside = smoothstep(1.0 + pixel, 1.0 - pixel*2.0, abs(across))*lower*step(level, 1.0);
+warp_27=`    if (inside > 0.0) {
+warp_28=`      float face = sqrt(saturate(1.0 - across*across));
+warp_29=`      float lift = saturate(level);
+warp_30=`      float facing = face*sqrt(saturate(1.0 - 0.75*lift*lift));
+warp_31=`      float edge = 1.0 - facing;
+warp_32=`      float longitude = asin(clamp(across, -0.999, 0.999));
+warp_33=`      // Radial canals, front and back of the glass.
+warp_34=`      float width = 0.9;
+warp_35=`      float canal = pow(0.5 + 0.5*cos(longitude*16.0 + 0.4*sin(sway + key)), 14.0);
+warp_36=`      float back = pow(0.5 + 0.5*cos(longitude*16.0 + 2.4), 24.0);
+warp_37=`      float fade = smoothstep(-0.35, 0.2, level)*(1.0 - smoothstep(0.55, 0.98, level));
+warp_38=`      float frill = smoothstep(-0.12, -0.40, level + rimWave);
+warp_39=`      float pleat = 0.5 + 0.5*sin(longitude*44.0 + 2.0*sin(sway*1.3));
+warp_40=`      float shell = 0.07 + 0.95*edge*edge*edge + 0.30*edge;
+warp_41=`      float veins = (0.42*canal + 0.16*back)*fade*(0.35 + 0.65*face);
+warp_42=`      float lines = 0.10*pow(0.5 + 0.5*sin(level*34.0 - sway*2.0), 6.0)*fade;
+warp_43=`          // A ruffled crown of light turns inside the glass: its near side hangs lower than its far side.
+warp_44=`      float around = clamp(across*wide/0.50, -0.9999, 0.9999);
+warp_45=`      float bow = sqrt(1.0 - around*around);
+warp_46=`      float along = asin(around);
+warp_47=`      float turn = sway*0.45 + key;
+warp_48=`      float close1 = level - 0.20 + 0.10*bow - bow*(0.030*sin(along*12.0 + turn) + 0.012*sin(along*23.0 - turn*1.7));
+warp_49=`      float distant = level - 0.20 - 0.10*bow - bow*0.026*sin(along*12.0 - turn + 1.0);
+warp_50=`      float crown = step(abs(across*wide), 0.50)*smoothstep(0.0, 0.80, bow);
+warp_51=`      float organ = (exp(-close1*close1*900.0) + 0.45*exp(-abs(close1)*17.0) + 0.22*exp(-distant*distant*900.0) + 0.2*exp(-abs(distant)*17.0))*crown;
+warp_52=`      float core = exp(-(across*across*5.0 + (level - 0.22)*(level - 0.22)*9.0));
+warp_53=`      float3 light = tint*(shell + veins + lines + frill*(0.25 + 0.55*pleat*pleat));
+warp_54=`      light = light*(1.0 - 0.6*saturate(organ)) + heart*(organ*1.05 + core*0.26);
+warp_55=`      light += float3(0.75, 0.95, 1.0)*(0.55*pow(saturate(1.0 - length(float2(across + 0.42, level - 0.62))*2.6), 2.0));
+warp_56=`      result = float4(light*inside, inside*(0.40 + 0.35*edge));
+warp_57=`    }
+warp_58=`    // Tentacles hang from the rim and trail behind the stroke.
+warp_59=`    float depth = -0.34*tall - q.y;
+warp_60=`    if (depth > -0.05) {
+warp_61=`      float drop = max(depth, 0.0);
+warp_62=`      float threads = 0.0;
+warp_63=`      for (int i = 0; i < 11; i++) {
+warp_64=`        float n = float(i);
+warp_65=`        float seat = (n - 5.0)/5.0;
+warp_66=`        float own = hash(n + key);
+warp_67=`        float root = sin(seat*1.45)*wide*(0.86 - 0.28*squeeze);
+warp_68=`        float extent = 3.0 + 3.0*own;
+warp_69=`        float swing = (0.10 + 0.05*drop)*sin(drop*(1.5 + 0.5*own) - sway*1.5 + own*6.0 + seat)*min(1.0, drop*1.6);
+warp_70=`        float curl = 0.035*sin(drop*6.5 - sway*2.6 + own*20.0)*min(1.0, drop);
+warp_71=`        float flare = seat*(0.16*drop*exp(-drop*0.55)) - seat*0.10*drop*0.4;
+warp_72=`        float away = q.x - root - swing - curl - flare;
+warp_73=`        float thin = max(0.012, 1.1*pixel);
+warp_74=`        float beads = 0.55 + 0.45*sin(drop*26.0 + own*40.0 + sway*1.2);
+warp_75=`        float life = saturate(1.0 - drop/extent);
+warp_76=`        threads += (exp(-away*away/(thin*thin))*(0.35 + 0.65*beads) + 0.10*exp(-away*away*260.0))*life*(0.45 + 0.55*own);
+warp_77=`      }
+warp_78=`      float hang = smoothstep(-0.05, 0.05, depth);
+warp_79=`      result.rgb += tint*threads*0.62*hang*(1.0 - 0.6*result.a);
+warp_80=`      // Two ruffled arms in the middle.
+warp_81=`      for (int j = 0; j < 3; j++) {
+warp_82=`        float m = float(j) - 1.0;
+warp_83=`        float sweep = m*0.13 + (0.06 + 0.07*drop)*sin(drop*1.7 - sway*1.25 + m*1.9 + key);
+warp_84=`        float body = 0.17*saturate(1.0 - drop/3.3)*(0.75 + 0.25*sin(drop*8.0 - sway*2.0 + m));
+warp_85=`        float side = (q.x - sweep)/max(body, 0.001);
+warp_86=`        float ruffle = 0.5 + 0.5*sin(side*5.0 + 2.6*sin(drop*9.0 - sway*2.2 + m*2.0) + drop*13.0);
+warp_87=`        float cover = smoothstep(1.0, 0.75, abs(side))*step(0.002, body)*hang;
+warp_88=`        float lace = 0.16 + 0.55*ruffle*ruffle + 0.7*pow(saturate(abs(side)), 5.0);
+warp_89=`        result.rgb += lerp(heart*0.55 + float3(0.10, 0.03, 0.42), tint*float3(0.9, 0.55, 1.0), saturate(0.15 + 0.4*drop))*lace*cover*0.42*saturate(1.15 - drop/3.3)*(1.0 - 0.5*result.a);
+warp_90=`      }
+warp_91=`    }
+warp_92=`  }
+warp_93=`  return result;
+warp_94=`}
+warp_95=`// A rise that starts below the picture and ends above it, once per turn.
+warp_96=`float2 path(float turn, float x, float span, float key)
+warp_97=`{
+warp_98=`  float lap = floor(turn);
+warp_99=`  float place = frac(turn);
+warp_100=`  return float2(x + 0.22*(hash(lap + key) - 0.5) + 0.04*sin(place*9.0 + key), 0.5 + span*0.30 - place*(1.0 + span));
+warp_101=`}
+warp_102=`shader_body
+warp_103=`{
+warp_104=`  // q1..q4 follow kick, bass, snare and treble. q5 counts seconds and q6 counts 60 Hz steps.
+warp_105=`  // q7 rejects inherited pixels for 80 ms, then brings feedback up over 100 ms.
+warp_106=`  float2 p = (uv_orig - 0.5)*aspect.xy/min(aspect.x, aspect.y);
+warp_107=`  float wideness = 0.5*aspect.x/min(aspect.x, aspect.y);
+warp_108=`  float3 light = float3(0.0, 0.0, 0.0);
+warp_109=`  float3 cyan = float3(0.10, 0.72, 1.0);
+warp_110=`  float3 blue = float3(0.16, 0.36, 1.0);
+warp_111=`  float3 rose = float3(1.0, 0.22, 0.55);
+warp_112=`  float3 amber = float3(1.0, 0.46, 0.20);
+warp_113=`  float shine = 0.75 + 0.55*q13;
+warp_114=`  float4 a = jelly(p, path(q8*0.55 + 0.45, -0.72*wideness, 0.9, 3.0), 0.060, 0.18, 3.0, q11, q9 + 2.0, blue, rose);
+warp_115=`  light = a.rgb*0.40;
+warp_116=`  float4 b = jelly(p, path(q8*0.62 + 0.92, 0.30*wideness, 1.0, 7.0), 0.078, -0.14, 7.0, q11, q9 + 4.0, blue, rose);
+warp_117=`  light = light*(1.0 - b.a) + b.rgb*0.52;
+warp_118=`  float4 c = jelly(p, path(q8*0.8 + 0.30, 0.66*wideness, 1.3, 11.0), 0.125, 0.12*sin(q9*0.3), 11.0, q11, q9 + 1.0, cyan, rose);
+warp_119=`  light = light*(1.0 - c.a) + c.rgb*0.8;
+warp_120=`  float4 e = jelly(p, path(q8*0.9 + 0.98, -0.62*wideness, 1.4, 23.0), 0.105, 0.14*sin(q9*0.27 + 2.0), 23.0, q11, q9 + 5.0, blue, rose);
+warp_121=`  light = light*(1.0 - e.a) + e.rgb*0.75;
+warp_122=`  float4 d = jelly(p, float2(q14*wideness, q15), 0.215, q16, 19.0, q10, q9, cyan, amber);
+warp_123=`  light = light*(1.0 - d.a) + d.rgb;
+warp_124=`  float3 fresh = sqrt(saturate(light*shine*0.72));
+warp_125=`  float3 old = GetPixel(uv);
+warp_126=`  float keep = pow(0.42, q6);
+warp_127=`  ret = lerp(fresh, max(old - 0.0021, 0.0), keep*q7);
+warp_128=`}
+comp_1=`shader_body
+comp_2=`{
+comp_3=`  float lag = clamp(time - q32, -0.034, 0.0);
+comp_4=`  float2 p = (uv - 0.5)*aspect.xy/min(aspect.x, aspect.y);
+comp_5=`  float3 now = GetPixel(uv);
+comp_6=`  float3 near = GetBlur1(uv);
+comp_7=`  float3 wide = GetBlur2(uv);
+comp_8=`  float3 far = GetBlur3(uv);
+comp_9=`  // Water: lit from above, black below. Shafts sway through it.
+comp_10=`  float up = saturate(0.55 - p.y);
+comp_11=`  float slant = p.x + 0.35*p.y;
+comp_12=`  float shaft = tex2D(sampler_noise_hq, float2(slant*0.10 + q9*0.004, q9*0.003)).x;
+comp_13=`  shaft += 0.5*tex2D(sampler_noise_hq, float2(slant*0.31 - q9*0.007, 0.4)).y;
+comp_14=`  shaft = smoothstep(0.55, 1.15, shaft);
+comp_15=`  float murk = tex2D(sampler_noise_hq, p*0.09 + float2(q9*0.003, q8*0.05)).z;
+comp_16=`  float3 light = float3(0.004, 0.030, 0.085)*up*up*(0.55 + 0.9*murk);
+comp_17=`  light += float3(0.003, 0.014, 0.036)*murk*murk;
+comp_18=`  light += float3(0.010, 0.10, 0.19)*shaft*up*up*up*0.9;
+comp_19=`  // Plankton drifts in three depths. A gleam comes with the highs.
+comp_20=`  for (int i = 0; i < 3; i++) {
+comp_21=`    float n = float(i);
+comp_22=`    float grid = 7.0 + 6.0*n;
+comp_23=`    float2 field = p*grid + float2(0.35*sin(q9*0.21 + n), q8*(9.0 - 2.0*n)) + n*17.3;
+comp_24=`    float2 cell = floor(field);
+comp_25=`    float4 dice = frac(sin(float4(dot(cell, float2(127.1, 311.7)), dot(cell, float2(269.5, 183.3)), dot(cell, float2(419.2, 371.9)), dot(cell, float2(97.3, 157.1))))*43758.5453);
+comp_26=`    float2 away = frac(field) - 0.5 - 0.36*(dice.xy - 0.5)*2.0;
+comp_27=`    float size = 0.030 + 0.045*dice.z*dice.z;
+comp_28=`    float mote = exp(-dot(away, away)/(size*size));
+comp_29=`    float beat = 0.35 + 0.65*pow(0.5 + 0.5*sin(q9*(0.8 + dice.w) + dice.w*40.0), 3.0);
+comp_30=`    light += lerp(float3(0.10, 0.45, 0.70), float3(0.55, 0.95, 0.85), dice.w)*mote*step(0.58, dice.z)*beat*(0.30 + 0.75*q4)*(1.0 - 0.22*n);
+comp_31=`  }
+comp_32=`  light += now*now*1.35;
+comp_33=`  light += near*near*0.45 + wide*wide*0.55;
+comp_34=`  light += far*far*float3(0.5, 0.8, 1.0)*(0.55 + 0.7*q13);
+comp_35=`  ret = 1.0 - exp(-light*1.35);
+comp_36=`}

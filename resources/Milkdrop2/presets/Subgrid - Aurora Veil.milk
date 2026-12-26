@@ -1,0 +1,93 @@
+MILKDROP_PRESET_VERSION=201
+PSVERSION=3
+PSVERSION_WARP=3
+PSVERSION_COMP=3
+[preset00]
+fRating=5.000000
+fGammaAdj=1.000000
+fDecay=1.000000
+fWaveAlpha=0.000000
+bTexWrap=0
+bDarkenCenter=0
+b1ed=0.000000
+nMotionVectorsX=0.000000
+nMotionVectorsY=0.000000
+mv_a=0.000000
+ob_size=0.000000
+ib_size=0.000000
+fZoomExponent=1.000000
+zoom=1.000000
+warp=0.000000
+per_frame_1=dt = 1/max(1, fps);
+per_frame_2=age = age + dt;
+per_frame_3=kick = max(kick*exp(-9*dt), min(1, max(0, bass - 1.08)*1.45));
+per_frame_4=snare = max(snare*exp(-7*dt), min(1, max(0, mid - 1.12)*1.6));
+per_frame_5=air = max(air*exp(-13*dt), min(1, max(0, treb - 0.92)*1.2));
+per_frame_6=q1 = kick;
+per_frame_7=q2 = min(1, max(0, bass_att*0.64));
+per_frame_8=q3 = snare;
+per_frame_9=q4 = air;
+per_frame_10=q5 = age;
+per_frame_11=q6 = dt*60;
+per_frame_12=q7 = min(1, max(0, (age - 0.08)*10));
+per_frame_13=breeze = breeze + (0.19 + 0.12*q2 + 0.07*q1)*dt;
+per_frame_14=lift = lift + dt*(q1 - lift)*3.1;
+per_frame_15=q8 = breeze;
+per_frame_16=q9 = lift;
+per_frame_17=dx = 0.00032*cos(q8*0.62);
+per_pixel_1=dy = 0.00023*sin(6*x + q8);
+per_pixel_2=dx = dx + 0.00038*sin(7*y - q8*1.4);
+warp_1=`shader_body
+warp_2=`{
+warp_3=`  // q1..q4 follow kick, bass, snare and treble. q5 counts seconds and q6 counts 60 Hz steps.
+warp_4=`  // q7 rejects inherited pixels for 80 ms, then brings feedback up over 100 ms.
+warp_5=`  // More than half an 8-bit code per tick prevents trails sticking at high frame rates.
+warp_6=`  float fadeStep = 0.0021;
+warp_7=`  // The two ridges hang from different heights. Rays shear as they rise, with finer filaments inside.
+warp_8=`  float horizon = 0.691;
+warp_9=`  float height = horizon - uv_orig.y;
+warp_10=`  float x = (uv_orig.x - 0.5)*aspect.x/aspect.y;
+warp_11=`  float wind = q8*0.05;
+warp_12=`  float column = x + height*(0.27*x + 0.079*sin(4.8*x - q8)) - 0.093*sin(1.8*x + q8*0.68);
+warp_13=`  float3 folds = tex2D(sampler_noise_hq, float2(column*0.157 + wind, q8*0.017)).rgb;
+warp_14=`  float3 fibers = tex2D(sampler_noise_hq, float2(column*0.77 + 0.098*folds.x - wind, height*0.035 + wind)).rgb;
+warp_15=`  float3 fine = tex2D(sampler_noise_mq, float2(column*2.8 + 0.13*fibers.x, 0.06*height - 0.43*wind)).rgb;
+warp_16=`  float base = 0.157 + 0.067*sin(4.3*column - q8*0.89) + 0.056*cos(7.7*column + q8*1.1) + 0.082*folds.x + 0.029*fibers.y;
+warp_17=`  float back = 0.19 + 0.096*sin(3.9*column + 0.63*q8) + 0.109*folds.z + 0.019*fibers.x;
+warp_18=`  float rise = height - base + 0.023*q9;
+warp_19=`  float farRise = height - back;
+warp_20=`  float ray = (0.46 + 0.76*fibers.x)*(0.67 + 0.53*fine.r + 0.26*q4*fine.g);
+warp_21=`  float skirt = smoothstep(-0.026, 0.012, rise)*exp(-max(rise, 0.0)/(0.092 + 0.129*folds.y + 0.038*q2));
+warp_22=`  float tail = smoothstep(-0.019, 0.016, farRise)*exp(-max(farRise, 0.0)*6.0);
+warp_23=`  float crest = exp(-abs(rise)*94.0);
+warp_24=`  float3 fresh = float3((skirt + 0.37*crest)*ray*(0.22 + 0.93*folds.z), tail*fibers.z*(0.53 + 0.64*fine.b), skirt*ray*smoothstep(0.052, 0.36, rise));
+warp_25=`  float3 previous = GetPixel(uv) - fadeStep;
+warp_26=`  ret = lerp(fresh, previous, pow(0.84, q6)*q7);
+warp_27=`}
+comp_1=`shader_body
+comp_2=`{
+comp_3=`  // Reflect only the sky. The water breaks up into short horizontal ripples towards the camera.
+comp_4=`  float horizon = 0.691;
+comp_5=`  float depth = max(0.0, uv.y - horizon);
+comp_6=`  float2 p = (uv - 0.5)*aspect.xy/aspect.y;
+comp_7=`  float2 slope = float2(p.x*0.42, depth*4.7 - q8*0.31);
+comp_8=`  float2 wave = tex2D(sampler_noise_hq, slope).xy - 0.5;
+comp_9=`  float2 chop = tex2D(sampler_noise_mq, slope*float2(1.6, 2.8) + wave*0.066).xy - 0.5;
+comp_10=`  float2 mirror = float2(uv.x, horizon - abs(uv.y - horizon));
+comp_11=`  mirror.y -= depth*0.26;
+comp_12=`  mirror += depth*float2((wave.x + chop.x)*0.045*aspect.y/aspect.x, wave.y*0.18 + chop.y*0.25);
+comp_13=`  float3 beam = GetPixel(mirror);
+comp_14=`  float3 glow = GetBlur1(mirror)*0.35 + GetBlur2(mirror)*0.41;
+comp_15=`  float3 silk = beam + glow;
+comp_16=`  float3 jade = float3(0.037, 0.94, 0.52)*(0.88 + 0.32*q9);
+comp_17=`  float3 violet = float3(0.41, 0.12, 0.92)*(0.63 + q3*0.16);
+comp_18=`  float3 light = jade*silk.r + float3(0.055, 0.39, 0.61)*silk.g + violet*silk.b;
+comp_19=`  float shore = smoothstep(0.004, 0.072, abs(uv.y - horizon));
+comp_20=`  float water = smoothstep(0.0, texsize.w*1.6, depth);
+comp_21=`  float reflection = (0.51 + 0.24*chop.x + 0.15*wave.y)*exp(-1.82*depth);
+comp_22=`  float3 sky = float3(0.036, 0.055, 0.16)*exp(-abs(uv.y - horizon)*5.7);
+comp_23=`  float star = tex2D(sampler_noise_lq, p*2.16).r;
+comp_24=`  float pin = smoothstep(0.881, 0.99, star)*smoothstep(0.03, 0.48, horizon - uv.y);
+comp_25=`  light += sky + pin*float3(0.47, 0.64, 0.88)*(0.75 + q4*0.36);
+comp_26=`  ret = (1.0 - exp(-light))*shore*lerp(1.0, reflection, water);
+comp_27=`}

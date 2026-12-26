@@ -1,0 +1,129 @@
+MILKDROP_PRESET_VERSION=201
+PSVERSION=3
+PSVERSION_WARP=3
+PSVERSION_COMP=3
+[preset00]
+fRating=5.000000
+fGammaAdj=1.000000
+fDecay=1.000000
+fWaveAlpha=0.000000
+bTexWrap=0
+bDarkenCenter=0
+b1ed=0.000000
+nMotionVectorsX=0.000000
+nMotionVectorsY=0.000000
+mv_a=0.000000
+ob_size=0.000000
+ib_size=0.000000
+fZoomExponent=1.000000
+zoom=1.000000
+warp=0.000000
+per_frame_1=dt = 1/max(1, fps);
+per_frame_2=age = age + dt;
+per_frame_3=kick = max(kick*exp(-9*dt), min(1, max(0, bass - 1.08)*1.45));
+per_frame_4=snare = max(snare*exp(-7*dt), min(1, max(0, mid - 1.12)*1.6));
+per_frame_5=air = max(air*exp(-13*dt), min(1, max(0, treb - 0.92)*1.2));
+per_frame_6=q1 = kick;
+per_frame_7=q2 = min(1, max(0, bass_att*0.64));
+per_frame_8=q3 = snare;
+per_frame_9=q4 = air;
+per_frame_10=q5 = age;
+per_frame_11=q6 = dt*60;
+per_frame_12=q7 = min(1, max(0, (age - 0.08)*10));
+per_frame_13=flow = flow + (0.42 + 0.47*q2 + 0.43*q3)*dt;
+per_frame_14=cool = max(0, cool - dt);
+per_frame_15=hit = above(q1, 0.38)*equal(cool, 0);
+per_frame_16=cool = if(hit, 0.44, cool);
+per_frame_17=ripple = if(hit, 0, ripple + dt);
+per_frame_18=strength = if(hit, q1, strength);
+per_frame_19=q8 = flow;
+per_frame_20=q9 = min(1.4, ripple*1.12);
+per_frame_21=q10 = strength;
+per_frame_22=zoom = 1.0018 + 0.002*q1;
+per_pixel_1=rot = 0.003*sin(4*rad - q8*0.57);
+per_pixel_2=dx = 0.00085*sin(8*y + q8);
+per_pixel_3=dy = 0.00073*cos(11*x - q8*0.8);
+warp_1=`shader_body
+warp_2=`{
+warp_3=`  // q1..q4 follow kick, bass, snare and treble. q5 counts seconds and q6 counts 60 Hz steps.
+warp_4=`  // q7 rejects inherited pixels for 80 ms, then brings feedback up over 100 ms.
+warp_5=`  // A low-frequency displacement bends the surface without putting noise in the normals.
+warp_6=`  float2 p = (uv_orig - 0.5)*aspect.xy/min(aspect.x, aspect.y);
+warp_7=`  float radius = length(p);
+warp_8=`  float2 bend = float2(cos(5.1*p.y + q8*0.93), sin(4.3*p.x - q8*0.48));
+warp_9=`  float2 river = p + bend*0.172;
+warp_10=`  float trough = 6.1*river.x + sin(8.0*river.y - q8*0.31) + q8*0.83;
+warp_11=`  float swell = 7.3*river.y + 1.25*cos(5.5*river.x + q8*0.34) - q8*0.72;
+warp_12=`  float grain = sin(2.3*swell + 1.6*trough + 0.83*sin(3.7*trough - q8));
+warp_13=`  // The packet disperses as it travels. Its trailing ripples lose energy first.
+warp_14=`  float wave = radius - q9;
+warp_15=`  float packet = q10*exp(-wave*wave*148.0 - 1.85*q9)*smoothstep(0.0, 0.08, radius);
+warp_16=`  float ring = sin(wave*(56.0 - 11.0*q9))*packet;
+warp_17=`  float surface = 0.50 + 0.185*sin(trough) + 0.158*cos(swell) + 0.042*grain + 0.084*ring;
+warp_18=`  // Diffuse the stored height by up to one texel on steep slopes before another advection.
+warp_19=`  float2 dx = float2(texsize.z, 0.0);
+warp_20=`  float2 dy = float2(0.0, texsize.w);
+warp_21=`  float3 around = GetPixel(uv + dx) + GetPixel(uv - dx) + GetPixel(uv + dy) + GetPixel(uv - dy);
+warp_22=`  float steep = length(float2(ddx(surface), ddy(surface)))*min(texsize.x, texsize.y);
+warp_23=`  float3 history = lerp(GetPixel(uv), around*0.25, min(0.8, q6*(0.26 + 0.41*smoothstep(0.6, 3.1, steep))));
+warp_24=`  // Octal digits at multiples of 32/255 round almost exactly in both byte and half storage.
+warp_25=`  // Keep decoding linear so the mesh can interpolate across a carry between digits.
+warp_26=`  float3 weights = float3(255.0/256.0, 255.0/2048.0, 1.0/64.0);
+warp_27=`  float level = lerp(surface, dot(history, weights), q7*pow(0.81, q6));
+warp_28=`  float coarse = min(level, 0.99999)*8.0;
+warp_29=`  float fine = frac(coarse)*8.0;
+warp_30=`  float digit = 32.0/255.0;
+warp_31=`  ret = float3(floor(coarse)*digit, floor(fine)*digit, frac(fine));
+warp_32=`}
+comp_1=`shader_body
+comp_2=`{
+comp_3=`  // Read 3.5 pixels to either side at 1080p, keeping the same footprint in the scene.
+comp_4=`  float scale = min(aspect.x, aspect.y);
+comp_5=`  float spacing = max(3.5/1080.0, 2.0/min(texsize.x, texsize.y));
+comp_6=`  float2 dx = float2(spacing*scale/aspect.x, 0.0);
+comp_7=`  float2 dy = float2(0.0, spacing*scale/aspect.y);
+comp_8=`  // Keep the complete stencil on the surface, even at the outermost pixel.
+comp_9=`  float2 probe = (uv - 0.5)*(1.0 - 2.0*spacing - max(texsize.z, texsize.w)) + 0.5;
+comp_10=`  float3 weights = float3(255.0/256.0, 255.0/2048.0, 1.0/64.0);
+comp_11=`  float slopeX = dot(GetPixel(probe + dx) - GetPixel(probe - dx), weights);
+comp_12=`  float slopeY = dot(GetPixel(probe + dy) - GetPixel(probe - dy), weights);
+comp_13=`  // A Sobel stencil suppresses quantisation sparkle along narrow highlights.
+comp_14=`  float upperLeft = dot(GetPixel(probe - dx - dy), weights);
+comp_15=`  float upperRight = dot(GetPixel(probe + dx - dy), weights);
+comp_16=`  float lowerLeft = dot(GetPixel(probe - dx + dy), weights);
+comp_17=`  float lowerRight = dot(GetPixel(probe + dx + dy), weights);
+comp_18=`  slopeX = 0.5*slopeX + 0.25*(upperRight + lowerRight - upperLeft - lowerLeft);
+comp_19=`  slopeY = 0.5*slopeY + 0.25*(lowerLeft + lowerRight - upperLeft - upperRight);
+comp_20=`  float3 center = GetPixel(probe);
+comp_21=`  float height = dot(center, weights);
+comp_22=`  float3 normal = normalize(float3(-slopeX, -slopeY, spacing*(4.6 - 0.95*q2)));
+comp_23=`  float3 ray = normal*(2.0*normal.z) - float3(0.0, 0.0, 1.0);
+comp_24=`  float offset = ray.y + 0.24*ray.x - 0.51 + 0.16*sin(q5*0.42);
+comp_25=`  float box = abs(offset);
+comp_26=`  // Use signed distances for derivatives. An absolute value would hide a crossing between pixels.
+comp_27=`  float strip = ray.x - 0.38*ray.y + 0.61 - 0.18*sin(q8*0.53);
+comp_28=`  float bank = ray.y - 0.17*ray.x + 0.74;
+comp_29=`  // A Gaussian half-width of 1.3 pixels keeps the full width at half maximum above two pixels.
+comp_30=`  float3 distances = float3(offset, strip, bank);
+comp_31=`  float3 gx = ddx(distances);
+comp_32=`  float3 gy = ddy(distances);
+comp_33=`  float3 footprint = 1.3*sqrt(gx*gx + gy*gy);
+comp_34=`  float3 widths = sqrt(float3(1.0/2700.0, 1.0/230.0, 1.0/930.0) + footprint*footprint);
+comp_35=`  float3 position = distances/widths;
+comp_36=`  float3 bands = exp(-position*position);
+comp_37=`  float shoulder = max(0.02, footprint.x);
+comp_38=`  float key = (0.65*exp(-box*box*14.0) + 1.38*(1.0 - smoothstep(0.065 - shoulder, 0.065 + shoulder, box)))*smoothstep(-0.61, 0.6, ray.z);
+comp_39=`  float glint = bands.x*sqrt(0.019245/widths.x);
+comp_40=`  float hot = bands.y*(1.05 + 1.35*q4)*smoothstep(-0.42, 0.44, ray.y);
+comp_41=`  float copper = (exp(-bank*bank*47.0) + 1.53*bands.z)*smoothstep(-0.55, 0.62, ray.x);
+comp_42=`  float rim = pow(saturate(1.0 - normal.z), 2.0);
+comp_43=`  float3 light = float3(0.19, 0.55, 1.0)*key + float3(0.64, 0.85, 1.0)*hot;
+comp_44=`  light += float3(0.58, 0.76, 1.0)*glint*key;
+comp_45=`  light += float3(1.0, 0.33, 0.089)*copper*(0.89 + 0.42*q3);
+comp_46=`  // The cool reflection rides the broad envelope, without tracing every crest.
+comp_47=`  float radius = length((probe - 0.5)*aspect.xy/scale);
+comp_48=`  float wave = radius - q9;
+comp_49=`  float haze = q10*exp(-wave*wave*90.0 - 1.85*q9)*smoothstep(0.0, 0.08, radius);
+comp_50=`  light += float3(0.1, 0.31, 0.68)*(0.076*height + rim + haze*0.39);
+comp_51=`  ret = (1.0 - exp(-light))*smoothstep(0.02, 0.45, height);
+comp_52=`}

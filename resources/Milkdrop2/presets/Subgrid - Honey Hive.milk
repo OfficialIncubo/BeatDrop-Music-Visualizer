@@ -1,0 +1,179 @@
+MILKDROP_PRESET_VERSION=201
+PSVERSION=4
+PSVERSION_WARP=4
+PSVERSION_COMP=3
+[preset00]
+fRating=5.000000
+fGammaAdj=1.000000
+fDecay=1.000000
+fWaveAlpha=0.000000
+bTexWrap=0
+bDarkenCenter=0
+b1ed=0.000000
+nMotionVectorsX=0.000000
+nMotionVectorsY=0.000000
+mv_a=0.000000
+ob_size=0.000000
+ib_size=0.000000
+fZoomExponent=1.000000
+zoom=1.000000
+warp=0.000000
+per_frame_1=dt = 1/max(1, fps);
+per_frame_2=age = age + dt;
+per_frame_3=kick = max(kick*exp(-9*dt), min(1, max(0, bass - 1.08)*1.45));
+per_frame_4=snare = max(snare*exp(-7*dt), min(1, max(0, mid - 1.12)*1.6));
+per_frame_5=air = max(air*exp(-13*dt), min(1, max(0, treb - 0.92)*1.2));
+per_frame_6=q1 = kick;
+per_frame_7=q2 = min(1, max(0, bass_att*0.64));
+per_frame_8=q3 = snare;
+per_frame_9=q4 = air;
+per_frame_10=q5 = age;
+per_frame_11=q6 = dt*60;
+per_frame_12=q7 = min(1, max(0, (age - 0.08)*10));
+per_frame_13=cool = max(0, cool - dt);
+per_frame_14=hit = above(q1, 0.34)*equal(cool, 0) + above(quiet, 5);
+per_frame_15=hit = above(hit, 0);
+per_frame_16=quiet = if(hit, 0, quiet + dt);
+per_frame_17=cool = if(hit, 0.24, cool);
+per_frame_18=wave = if(hit, 0, wave + dt);
+per_frame_19=power = if(hit, max(q1, 0.45), power);
+per_frame_20=sx1 = if(hit, -0.45 + rand(100)*0.009, sx1);
+per_frame_21=sy1 = if(hit, -0.3 + rand(100)*0.006, sy1);
+per_frame_22=push = q1*3.4*sin(age*2.1) + (min(1.5, bass) - 0.8)*1.1*sin(age*3.7);
+per_frame_23=va = va + dt*(push - 26*ta - 1.5*va);
+per_frame_24=ta = min(0.5, max(-0.5, ta + dt*va));
+per_frame_25=vb = vb + dt*(push - 47*tb - 1.7*vb);
+per_frame_26=tb = min(0.5, max(-0.5, tb + dt*vb));
+per_frame_27=flow = flow + dt*(0.7 + 0.9*q2);
+per_frame_28=panx = panx + 0.022*dt;
+per_frame_29=pany = pany + 0.013*dt*sin(age*0.05);
+per_frame_30=swell = swell + dt*(q1 - swell)*8;
+per_frame_31=q8 = panx;
+per_frame_32=q9 = pany;
+per_frame_33=q10 = ta + 0.018*sin(age*1.3);
+per_frame_34=q11 = tb + 0.018*sin(age*1.7 + 1);
+per_frame_35=q12 = 0.02 + wave*1.7;
+per_frame_36=q13 = power*exp(-1.1*wave);
+per_frame_37=q14 = sx1;
+per_frame_38=q15 = sy1;
+per_frame_39=q16 = flow;
+per_frame_40=q17 = swell;
+per_frame_41=wide = max(aspectx, aspecty);
+per_frame_42=dx = -0.022*dt/wide;
+per_frame_43=dy = -0.013*sin(age*0.05)*dt/wide;
+per_pixel_1=dx = dx*(1 - 0.5*rad*rad);
+warp_1=`float4 hash4(float2 cell)
+warp_2=`{
+warp_3=`  float4 salt = frac(cell.xyxy*float4(0.1031, 0.1030, 0.0973, 0.1099));
+warp_4=`  salt += dot(salt, salt.wzxy + 33.33);
+warp_5=`  return frac((salt.xxyz + salt.yzzw)*salt.zywx);
+warp_6=`}
+warp_7=`shader_body
+warp_8=`{
+warp_9=`  // q1..q4 follow kick, bass, snare and treble. q5 counts seconds and q6 counts 60 Hz steps.
+warp_10=`  // q7 rejects inherited pixels for 80 ms, then brings feedback up over 100 ms.
+warp_11=`  float2 p = (uv_orig - 0.5)*aspect.xy/min(aspect.x, aspect.y);
+warp_12=`  // The wall bends away towards the sides, so the cells crowd together there.
+warp_13=`  float curve = 1.0 + 0.3*p.x*p.x + 0.08*p.y*p.y;
+warp_14=`  float2 wall = p*curve;
+warp_15=`  float cells = 5.2;
+warp_16=`  float2 g = (wall + float2(q8, q9))*cells + 60.0;
+warp_17=`  float pixel = cells*curve/min(texsize.x, texsize.y);
+warp_18=`  float2 period = float2(1.0, 1.7320508);
+warp_19=`  float2 a = fmod(g, period) - 0.5*period;
+warp_20=`  float2 b = fmod(g - 0.5*period, period) - 0.5*period;
+warp_21=`  float2 c = dot(a, a) < dot(b, b) ? a : b;
+warp_22=`  float2 id = floor((g - c)*float2(2.0, 1.1547005) + 0.5);
+warp_23=`  float2 spot = (g - c - 60.0)/cells - float2(q8, q9);
+warp_24=`  float4 salt = hash4(id + 3.0);
+warp_25=`  float2 axisB = float2(0.5, 0.8660254);
+warp_26=`  float2 axisC = float2(-0.5, 0.8660254);
+warp_27=`  float hexagon = max(abs(c.x), max(abs(dot(c, axisB)), abs(dot(c, axisC))));
+warp_28=`  float rim = 0.5 - hexagon;
+warp_29=`  // Follow the line of sight into the six-sided tube until it meets a wall or the floor.
+warp_30=`  float2 view = -wall*0.62 + float2(0.0, 0.05);
+warp_31=`  float inner = 0.5 - 0.055;
+warp_32=`  float3 along = float3(view.x, dot(view, axisB), dot(view, axisC));
+warp_33=`  float3 here = float3(c.x, dot(c, axisB), dot(c, axisC));
+warp_34=`  float3 speed = abs(along) + 0.0001;
+warp_35=`  float3 hits = (inner - here*sign(along))/speed;
+warp_36=`  float hit = min(hits.x, min(hits.y, hits.z));
+warp_37=`  float slant = hit == hits.x ? speed.x : (hit == hits.y ? speed.y : speed.z);
+warp_38=`  float3 facing = hit == hits.x ? float3(sign(along.x), 0.0, speed.x) : (hit == hits.y ? float3(sign(along.y)*axisB, speed.y) : float3(sign(along.z)*axisC, speed.z));
+warp_39=`  float depth = 0.95;
+warp_40=`  float onWall = smoothstep(-1.0, 1.0, (depth - hit)*slant/pixel);
+warp_41=`  float reach = clamp(hit, 0.0, depth);
+warp_42=`  float2 place = c + view*reach;
+warp_43=`  float deep = reach/depth;
+warp_44=`  // The lamp wanders behind the comb. A kick sends a ring of light over the cells, one cell at a time.
+warp_45=`  float2 lamp = float2(0.5*sin(q5*0.13 + 0.6), 0.22*cos(q5*0.17));
+warp_46=`  float far = dot(spot - lamp, spot - lamp);
+warp_47=`  float glow = 0.05 + 0.62*exp(-4.2*far)*(0.75 + 0.5*q2) + 0.1*salt.w*salt.w;
+warp_48=`  float ring = length(spot - float2(q14, q15)) - q12;
+warp_49=`  float front = q13*(ring > 0.0 ? exp(-ring*ring*260.0) : exp(ring*4.2));
+warp_50=`  float light = glow + 1.15*front*(0.55 + 0.45*salt.z);
+warp_51=`  float3 smear = tex2D(sampler_noise_hq, g*0.075).rgb;
+warp_52=`  float3 fibre = tex2D(sampler_noise_mq, g*0.11 + smear.xy*0.05).rgb;
+warp_53=`  // Wax lets orange through and gets redder where it is thick.
+warp_54=`  float3 wax = lerp(float3(0.62, 0.12, 0.008), float3(1.0, 0.5, 0.1), 0.25 + 0.6*fibre.x);
+warp_55=`  float grade = 0.5 + 0.5*dot(facing.xy, float2(-0.35, -0.94));
+warp_56=`  float3 tube = wax*light*(0.16 + 0.95*deep*deep)*(0.35 + 0.85*grade);
+warp_57=`  // The floor of a cell is three rhombs that meet in the middle.
+warp_58=`  float legs = place.y > 0.0 ? abs(place.x) : min(abs(dot(place, float2(0.5, 0.8660254))), abs(dot(place, float2(-0.5, 0.8660254))));
+warp_59=`  float seam = exp(-legs*legs*900.0);
+warp_60=`  float pool = 1.0 - smoothstep(0.0, 0.52, length(place));
+warp_61=`  float3 base = wax*light*(0.25 + 0.95*pool)*(0.7 + 0.5*fibre.y) + float3(1.0, 0.42, 0.06)*light*seam*0.35;
+warp_62=`  float3 cell = lerp(base, tube, onWall);
+warp_63=`  // Honey. Each cell has its own level and swings on one of two springs.
+warp_64=`  float full = step(0.36, salt.x);
+warp_65=`  float swing = lerp(q10, q11, salt.y)*(0.7 + 0.6*salt.z);
+warp_66=`  float level = lerp(0.3, -0.42, salt.y) + swing*c.x*2.5 + 0.014*sin(c.x*13.0 + q16*2.2 + salt.z*6.28)*(0.4 + q2);
+warp_67=`  float below = c.y - level;
+warp_68=`  float wet = full*smoothstep(-1.2*pixel, 1.2*pixel, below);
+warp_69=`  float3 swirl = tex2D(sampler_noise_hq, c*0.16 + salt.zw + float2(0.0, -0.011*q16)).rgb;
+warp_70=`  float3 thread = tex2D(sampler_noise_hq, c*float2(0.17, 0.11) + swirl.xy*0.075 + salt.xy).rgb;
+warp_71=`  float thick = saturate(0.25 + 1.1*below + 0.45*(swirl.x - 0.45));
+warp_72=`  float3 amber = lerp(float3(1.0, 0.47, 0.035), float3(0.86, 0.14, 0.002), thick);
+warp_73=`  float core = exp(-3.2*dot(c + view*0.35, c + view*0.35));
+warp_74=`  float3 honey = amber*light*(0.45 + 1.5*core)*(0.7 + 0.75*thread.y*thread.y);
+warp_75=`  float2 pip = frac(c*3.2 + float2(salt.z, -0.09*q16 + salt.w)) - 0.5;
+warp_76=`  float4 grit = hash4(floor(c*3.2 + float2(salt.z, -0.09*q16 + salt.w)) + id*7.0 + 11.0);
+warp_77=`  float bubble = length(pip - 0.5*(grit.xy - 0.5)) - 0.05 - 0.09*grit.z;
+warp_78=`  float ringlet = exp(-bubble*bubble*1400.0)*step(0.72, grit.w);
+warp_79=`  honey += float3(1.0, 0.7, 0.25)*ringlet*light*(0.35 + 0.9*q4);
+warp_80=`  // The skin of the honey catches light along the glass-like edge.
+warp_81=`  float skin = exp(-below*below*2600.0);
+warp_82=`  honey += float3(1.0, 0.74, 0.3)*skin*(0.1 + 1.1*light);
+warp_83=`  // A soft window reflection lies on the front of the honey and slides with the swing.
+warp_84=`  float2 glance = float2(c.x + 0.2 + 0.5*swing, c.y - max(level, -0.3) - 0.13);
+warp_85=`  glance = float2(glance.x + 0.25*glance.y, glance.y)*float2(13.0, 17.0);
+warp_86=`  float window = exp(-pow(dot(glance, glance), 2.0)*0.35);
+warp_87=`  honey += float3(1.0, 0.83, 0.5)*window*(0.06 + 0.42*light)*(0.8 + 0.6*q4);
+warp_88=`  float side = smoothstep(0.03, 0.15, rim);
+warp_89=`  honey *= 0.4 + 0.6*side;
+warp_90=`  cell = lerp(cell, honey, wet);
+warp_91=`  // A few cells wear a wax lid.
+warp_92=`  float lid = step(0.88, salt.w)*step(salt.x, 0.5);
+warp_93=`  float dome = 1.0 - smoothstep(0.0, 0.46, length(c));
+warp_94=`  float3 cover = wax*light*(0.34 + 0.5*dome + 0.22*(fibre.z - 0.4) + 0.25*(smear.y - 0.4))*(0.75 + 0.35*dot(c, float2(-0.7, -1.4)));
+warp_95=`  cell = lerp(cell, max(cover, 0.0), lid);
+warp_96=`  // The rim of the comb: rounded, lit through from its own cells and grazed by a cold light in front.
+warp_97=`  float width = 0.05 + 0.014*(fibre.x - 0.5);
+warp_98=`  float comb = 1.0 - smoothstep(width - 1.5*pixel, width + 1.5*pixel, rim);
+warp_99=`  float round = saturate(rim/width);
+warp_100=`  float2 out2 = abs(c.x) >= hexagon - 0.0001 ? float2(sign(c.x), 0.0) : (abs(dot(c, axisB)) >= hexagon - 0.0001 ? sign(dot(c, axisB))*axisB : sign(dot(c, axisC))*axisC);
+warp_101=`  float tilt = dot(out2, float2(0.5, 0.86))*round;
+warp_102=`  float3 edge = float3(1.0, 0.43, 0.05)*(0.07 + 1.1*light)*(0.55 + 0.35*fibre.y)*(1.0 - 0.45*round);
+warp_103=`  edge += float3(0.07, 0.34, 0.62)*pow(saturate(0.5 + 0.6*tilt), 4.0)*(0.24 + 0.5*q3)*(0.4 + fibre.z);
+warp_104=`  float3 fresh = lerp(cell, edge, comb);
+warp_105=`  ret = lerp(fresh*0.62, GetPixel(uv), 0.42*q7*min(1.0, q6));
+warp_106=`}
+comp_1=`shader_body
+comp_2=`{
+comp_3=`  float3 comb = GetPixel(uv);
+comp_4=`  float3 halo = GetBlur1(uv)*0.3 + GetBlur2(uv)*0.45 + GetBlur3(uv)*0.35;
+comp_5=`  float2 p = (uv - 0.5)*aspect.xy/min(aspect.x, aspect.y);
+comp_6=`  float3 light = comb*2.6 + halo*0.2 + halo*halo*float3(1.5, 0.9, 0.5)*(1.0 + q17);
+comp_7=`  light *= 1.0 - 0.6*smoothstep(0.35, 1.15, length(p));
+comp_8=`  ret = 1.0 - exp(-light*(1.0 + 0.15*q17));
+comp_9=`}

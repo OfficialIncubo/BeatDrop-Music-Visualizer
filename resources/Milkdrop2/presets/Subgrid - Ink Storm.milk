@@ -1,0 +1,94 @@
+MILKDROP_PRESET_VERSION=201
+PSVERSION=3
+PSVERSION_WARP=3
+PSVERSION_COMP=3
+[preset00]
+fRating=5.000000
+fGammaAdj=1.000000
+fDecay=1.000000
+fWaveAlpha=0.000000
+bTexWrap=0
+bDarkenCenter=0
+b1ed=0.000000
+nMotionVectorsX=0.000000
+nMotionVectorsY=0.000000
+mv_a=0.000000
+ob_size=0.000000
+ib_size=0.000000
+fZoomExponent=1.000000
+zoom=1.000000
+warp=0.000000
+per_frame_1=dt = 1/max(1, fps);
+per_frame_2=age = age + dt;
+per_frame_3=kick = max(kick*exp(-9*dt), min(1, max(0, bass - 1.08)*1.45));
+per_frame_4=snare = max(snare*exp(-7*dt), min(1, max(0, mid - 1.12)*1.6));
+per_frame_5=air = max(air*exp(-13*dt), min(1, max(0, treb - 0.92)*1.2));
+per_frame_6=q1 = kick;
+per_frame_7=q2 = min(1, max(0, bass_att*0.64));
+per_frame_8=q3 = snare;
+per_frame_9=q4 = air;
+per_frame_10=q5 = age;
+per_frame_11=q6 = dt*60;
+per_frame_12=q7 = min(1, max(0, (age - 0.08)*10));
+per_frame_13=flow = flow + dt*(0.26 + 0.31*q2 + 0.21*q1);
+per_frame_14=tint = tint + dt*(0.34 + q3*4);
+per_frame_15=q8 = flow;
+per_frame_16=q9 = tint;
+per_frame_17=zoom = 1.001 + q1*0.004;
+per_frame_18=rot = 0.0025 + 0.002*q2;
+per_pixel_1=dx = 0.0014*sin(10*y + q8*1.8) + 0.0011*cos(17*y - q8);
+per_pixel_2=dy = 0.0015*cos(11*x - q8) - 0.0009*sin(21*x + 2*q8);
+per_pixel_3=rot = rot + 0.006*sin(9*rad - q8);
+warp_1=`shader_body
+warp_2=`{
+warp_3=`  // q1..q4 follow kick, bass, snare and treble. q5 counts seconds and q6 counts 60 Hz steps.
+warp_4=`  // q7 rejects inherited pixels for 80 ms, then brings feedback up over 100 ms.
+warp_5=`  // More than half an 8-bit code per tick prevents trails sticking at high frame rates.
+warp_6=`  float fadeStep = 0.0021;
+warp_7=`  // Rotate the gradient of a noise potential. The current rolls the pigment without draining into sinks.
+warp_8=`  float shortSide = min(aspect.x, aspect.y);
+warp_9=`  float2 p = (uv_orig - 0.5)*aspect.xy/shortSide;
+warp_10=`  float2 slide = float2(q8*0.027, -q8*0.019);
+warp_11=`  float2 field = p*0.28 + slide;
+warp_12=`  float2 dx = float2(0.0044, 0.0);
+warp_13=`  float2 dy = float2(0.0, 0.0044);
+warp_14=`  float gx = tex2D(sampler_noise_hq, field + dx).x - tex2D(sampler_noise_hq, field - dx).x;
+warp_15=`  float gy = tex2D(sampler_noise_hq, field + dy).x - tex2D(sampler_noise_hq, field - dy).x;
+warp_16=`  float2 spin = float2(gy, -gx)*(0.009 + 0.007*q2 + 0.006*q1);
+warp_17=`  float2 source = uv + spin*shortSide*q6/aspect.xy;
+warp_18=`  // A little diffusion between filaments softens the ridges left by discrete injections.
+warp_19=`  float2 sx = float2(texsize.z, 0.0);
+warp_20=`  float2 sy = float2(0.0, texsize.w);
+warp_21=`  float3 diffuse = GetPixel(source - sx) + GetPixel(source + sx) + GetPixel(source - sy) + GetPixel(source + sy);
+warp_22=`  float3 dye = lerp(GetPixel(source), diffuse*0.25, min(0.48, 0.29*q6));
+warp_23=`  float3 cloud = tex2D(sampler_noise_hq, p*0.115 - slide).rgb;
+warp_24=`  float3 eddy = tex2D(sampler_noise_hq, field*1.63 + cloud.xy*0.085).rgb;
+warp_25=`  float fold = 6.3*p.y + 2.0*sin(5.6*p.x + q8) + 2.8*(cloud.y - 0.5) + 0.64*(eddy.x - 0.5);
+warp_26=`  float ribbon = abs(sin(fold - 0.66*q8));
+warp_27=`  float vein = abs(sin(1.7*fold + 4.2*p.x + cloud.z*3.1 + q8));
+warp_28=`  float hinge = smoothstep(0.32, 0.73, cloud.x + 0.24*(eddy.g - 0.5));
+warp_29=`  float sheet = (0.19*exp(-ribbon*4.0) + 0.79*exp(-ribbon*ribbon*745.0))*hinge;
+warp_30=`  float filament = exp(-vein*38.0)*(1.0 - hinge);
+warp_31=`  float pour = exp(-vein*vein*81.0)*smoothstep(0.4, 0.86, eddy.z);
+warp_32=`  float3 fresh = float3(sheet, filament*0.79, pour*(0.19 + q3*0.81));
+warp_33=`  float3 trail = dye*pow(0.971, q6) - fadeStep;
+warp_34=`  ret = max(fresh, trail*q7);
+warp_35=`}
+comp_1=`shader_body
+comp_2=`{
+comp_3=`  float3 pigment = GetPixel(uv);
+comp_4=`  float3 mist = GetBlur1(uv);
+comp_5=`  float3 stain = GetBlur2(uv);
+comp_6=`  float2 dx = float2(texsize.z, 0.0);
+comp_7=`  float2 dy = float2(0.0, texsize.w);
+comp_8=`  float3 edgeX = abs(GetPixel(uv + dx) - GetPixel(uv - dx));
+comp_9=`  float3 edgeY = abs(GetPixel(uv + dy) - GetPixel(uv - dy));
+comp_10=`  float3 rim = (edgeX + edgeY)*(0.64 + 0.27*q4) + 1.65*abs(pigment - mist);
+comp_11=`  float3 ink = pigment*0.22 + rim + mist*0.16 + stain*0.14;
+comp_12=`  float3 lapis = float3(0.063, 0.23, 1.0);
+comp_13=`  float3 cyan = float3(0.028, 0.87, 0.97);
+comp_14=`  float3 dye = lerp(float3(0.82, 0.048, 0.42), float3(1.0, 0.24, 0.059), 0.5 + 0.5*sin(q9));
+comp_15=`  float3 light = lapis*ink.r + cyan*ink.g + dye*ink.b*(1.2 + q3);
+comp_16=`  light += float3(0.32, 0.63, 1.0)*rim.r*rim.r;
+comp_17=`  ret = 1.0 - exp(-light);
+comp_18=`}

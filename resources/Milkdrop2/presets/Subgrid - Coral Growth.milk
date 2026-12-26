@@ -1,0 +1,138 @@
+MILKDROP_PRESET_VERSION=201
+PSVERSION=3
+PSVERSION_WARP=3
+PSVERSION_COMP=3
+[preset00]
+fRating=5.000000
+fGammaAdj=1.000000
+fDecay=1.000000
+fWaveAlpha=0.000000
+bTexWrap=0
+bDarkenCenter=0
+b1ed=0.000000
+nMotionVectorsX=0.000000
+nMotionVectorsY=0.000000
+mv_a=0.000000
+ob_size=0.000000
+ib_size=0.000000
+fZoomExponent=1.000000
+zoom=1.000000
+warp=0.000000
+per_frame_1=dt = 1/max(1, fps);
+per_frame_2=age = age + dt;
+per_frame_3=kick = max(kick*exp(-9*dt), min(1, max(0, bass - 1.08)*1.45));
+per_frame_4=snare = max(snare*exp(-7*dt), min(1, max(0, mid - 1.12)*1.6));
+per_frame_5=air = max(air*exp(-13*dt), min(1, max(0, treb - 0.92)*1.2));
+per_frame_6=q1 = kick;
+per_frame_7=q2 = min(1, max(0, bass_att*0.64));
+per_frame_8=q3 = snare;
+per_frame_9=q4 = air;
+per_frame_10=q5 = age;
+per_frame_11=q6 = dt*60;
+per_frame_12=q7 = min(1, max(0, (age - 0.08)*10));
+per_frame_13=growth = growth + (0.17 + 0.14*q2 + 0.26*q3)*dt;
+per_frame_14=since = since + dt;
+per_frame_15=onset = above(bass, 1.30)*above(bass - bass_att, 0.40 + 0.08*above(since, 1.30));
+per_frame_16=hit = onset*above(2.3*bass + 0.5, mid)*above(2.6*bass, treb)*above(since, 0.19);
+per_frame_17=flood = hit*above(since, 1.30);
+per_frame_18=since = if(hit, 0, since);
+per_frame_19=first = below(age, 1.5*dt);
+per_frame_20=launch = min(1, hit + first + above(reach, 1.06));
+per_frame_21=echo = if(launch, reach, min(1.6, echo + dt*tailrate));
+per_frame_22=tailrate = if(launch, pace, tailrate);
+per_frame_23=tailgain = if(launch, vigor, tailgain);
+per_frame_24=pace = if(launch, if(flood, 3.75, if(hit, 1.09 + 0.26*q1, if(first, 1.05, 0.48))), pace);
+per_frame_25=vigor = if(launch, if(flood, 1.38, if(hit, 0.94 + 0.12*q1, 0.86)), vigor);
+per_frame_26=reach = if(launch, 0, reach + dt*pace);
+per_frame_27=q8 = growth;
+per_frame_28=q9 = reach;
+per_frame_29=q10 = vigor;
+per_frame_30=q11 = echo;
+per_frame_31=q12 = tailgain;
+per_frame_32=q13 = pace;
+per_frame_33=zoom = 1.0008 + 0.002*q1;
+per_pixel_1=dx = 0.00039*sin(16*y + 2.4*q8) + 0.00021*cos(23*x - 2*q8);
+per_pixel_2=dy = 0.00036*cos(13*x - 2.2*q8) - 0.00019*sin(26*y + 2*q8);
+per_pixel_3=rot = 0.0014*sin(5*rad - q8);
+warp_1=`shader_body
+warp_2=`{
+warp_3=`  // q1..q4 follow kick, bass, snare and treble. q5 counts seconds and q6 counts 60 Hz steps.
+warp_4=`  // q7 cuts inherited feedback for 80 ms. The red channel carries the living colony.
+warp_5=`  float2 p = (uv_orig - 0.5)*aspect.xy;
+warp_6=`  float radius = 2.0*length(p)/length(aspect.xy);
+warp_7=`  float core = 1.0 - smoothstep(0.08, 0.67, radius);
+warp_8=`  float2 drift = float2(q8*0.022, -q8*0.016);
+warp_9=`  float2 bed = p*(1.0 - 0.38*core);
+warp_10=`  float3 water = tex2D(sampler_noise_hq, bed*0.21 + drift).rgb;
+warp_11=`  float3 grain = tex2D(sampler_noise_hq, bed*0.71 - drift + 0.061*water.yz).rgb;
+warp_12=`  float3 buds = tex2D(sampler_noise_mq, bed*0.97 + 0.047*water.xy + drift).rgb;
+warp_13=`  // q9 and q11 track successive bass onsets. q10 and q12 carry their strength, q13 the new speed.
+warp_14=`  // Distance is in fractions of the diagonal radius. A drop crosses it in 267 ms.
+warp_15=`  // Keep the previous wave moving when a second kick arrives before it reaches the corners.
+warp_16=`  float rough = 0.135*(water.x - 0.5) + 0.055*(grain.y - 0.5) + 0.024*(buds.b - 0.5);
+warp_17=`  float path = radius + smoothstep(0.0, 0.18, radius)*rough;
+warp_18=`  float width = 0.061 + 0.031*grain.z + 0.044*smoothstep(1.55, 3.20, q13);
+warp_19=`  float head = (path - q9)/width;
+warp_20=`  float tail = (path - q11)/0.074;
+warp_21=`  float tide = max(q10*exp(-head*head), q12*exp(-tail*tail));
+warp_22=`  float scour = max(q10*exp(-2.0*(head - 1.18)*(head - 1.18)), q12*exp(-2.0*(tail - 1.18)*(tail - 1.18)));
+warp_23=`  float nursery = exp(-radius*radius*93.0)*(0.61 + 0.18*cos(10.0*radius - 2.3*q8) + 0.32*q1);
+warp_24=`  float crest = saturate(tide + nursery);
+warp_25=`  // Broaden both diffusion radii at the source so branches divide into smaller tips outside.
+warp_26=`  float3 field = GetPixel(uv);
+warp_27=`  float small = GetBlur1(uv).r;
+warp_28=`  float medium = GetBlur2(uv).r;
+warp_29=`  float large = GetBlur3(uv).r;
+warp_30=`  float nearMean = lerp(small, medium, 0.54*core);
+warp_31=`  float farMean = lerp(medium, large, 0.92*core);
+warp_32=`  float food = smoothstep(0.28, 0.70, 0.59*water.g + 0.41*grain.r);
+warp_33=`  float seed = smoothstep(0.45, 0.87, buds.x + 0.15*(water.b - 0.5));
+warp_34=`  float target = 0.085 + food*0.33 + crest*(0.21 + 0.10*q2);
+warp_35=`  float reaction = 1.51*(nearMean - farMean) + 0.56*(nearMean - field.r) + 0.57*(target - farMean);
+warp_36=`  float feed = crest*seed*(0.22 + 0.48*food) + 0.028*seed*food;
+warp_37=`  float change = 0.27*reaction + feed - 0.54*scour*field.r - 0.031*(1.0 - food);
+warp_38=`  float density = lerp(seed*(0.28 + 0.72*food), saturate(field.r + q6*change), q7);
+warp_39=`  // Green remembers the last growing front. Blue carries its emission into the blur chain.
+warp_40=`  float birth = saturate(crest*(0.78 + 0.33*grain.b) + 0.29*max(0.0, change));
+warp_41=`  float youth = max(birth, q7*field.g*pow(0.943, q6) - 0.0021);
+warp_42=`  float glow = density*smoothstep(0.39, 0.98, youth)*(0.62 + 0.38*grain.z);
+warp_43=`  ret = float3(density, youth, glow);
+warp_44=`}
+comp_1=`shader_body
+comp_2=`{
+comp_3=`  float3 field = GetPixel(uv);
+comp_4=`  float3 soft = GetBlur1(uv);
+comp_5=`  float3 cloud = GetBlur2(uv);
+comp_6=`  float3 wash = GetBlur3(uv);
+comp_7=`  // One broad light to the upper left, softened over the whole colony.
+comp_8=`  float2 side = texsize.zw*float2(5.0, 3.2);
+comp_9=`  float lightSide = GetBlur1(uv + side).r - GetBlur1(uv - side).r;
+comp_10=`  float ridge = saturate(0.54 + 1.31*(soft.r - cloud.r) + 0.62*lightSide);
+comp_11=`  float body = smoothstep(0.04, 0.97, field.r);
+comp_12=`  float youth = field.g;
+comp_13=`  float2 p = (uv - 0.5)*aspect.xy;
+comp_14=`  float3 flecks = tex2D(sampler_noise_hq, p*1.92 + float2(q8*0.04, 0.0)).rgb;
+comp_15=`  float2 pearl = tex2D(sampler_noise_mq, p*4.3 + flecks.xy*0.014).rg;
+comp_16=`  float pin = smoothstep(0.81, 0.99, pearl.x)*smoothstep(0.61, 0.97, pearl.y);
+comp_17=`  // The glow outlives the advancing edge, cooling through magenta into deep teal.
+comp_18=`  float3 shadow = float3(0.004, 0.143, 0.168);
+comp_19=`  float3 purple = float3(0.245, 0.028, 0.61);
+comp_20=`  float3 magenta = float3(0.94, 0.025, 0.38);
+comp_21=`  float3 coral = float3(1.0, 0.124, 0.062);
+comp_22=`  float3 gold = float3(1.0, 0.74, 0.27);
+comp_23=`  float3 pigment = lerp(shadow, purple, smoothstep(0.045, 0.35, youth));
+comp_24=`  pigment = lerp(pigment, magenta, smoothstep(0.30, 0.62, youth));
+comp_25=`  pigment = lerp(pigment, coral, smoothstep(0.56, 0.84, youth));
+comp_26=`  float tips = smoothstep(0.77, 1.07, youth + 0.19*(flecks.g - 0.5) + 0.12*(ridge - 0.54));
+comp_27=`  pigment = lerp(pigment, gold, tips*0.92);
+comp_28=`  float pulse = 0.79 + 0.47*q1 + 0.23*q3;
+comp_29=`  // Break the reflected light into wet patches on the ridges and pinpoints on the growing tips.
+comp_30=`  float pooled = 0.75*soft.r + 0.25*field.r - 0.56*cloud.r;
+comp_31=`  float wet = smoothstep(0.33, 0.72, pooled + 0.19*lightSide)*smoothstep(0.39, 0.94, flecks.r);
+comp_32=`  float spark = pin*q4*smoothstep(0.50, 0.96, ridge)*smoothstep(0.32, 0.74, youth);
+comp_33=`  float3 light = pigment*body*(0.27 + 0.78*ridge)*(0.29 + 1.80*youth*youth)*pulse;
+comp_34=`  light += float3(1.0, 0.74, 0.41)*(wet*1.11 + spark*3.6)*body*youth*youth;
+comp_35=`  light += coral*(0.33*soft.b + 0.43*cloud.b + 0.43*wash.b)*pulse;
+comp_36=`  light += purple*soft.r*youth*0.13;
+comp_37=`  ret = 1.0 - exp(-light);
+comp_38=`}

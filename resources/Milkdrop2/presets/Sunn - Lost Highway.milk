@@ -1,0 +1,305 @@
+MILKDROP_PRESET_VERSION=201
+PSVERSION=4
+PSVERSION_WARP=3
+PSVERSION_COMP=4
+[preset00]
+fRating=5.000000
+fGammaAdj=1.000
+fDecay=0.960
+fVideoEchoZoom=1.000
+fVideoEchoAlpha=0.000
+nVideoEchoOrientation=0
+nWaveMode=0
+bAdditiveWaves=0
+bWaveDots=0
+bWaveThick=0
+bModWaveAlphaByVolume=0
+bMaximizeWaveColor=0
+bTexWrap=1
+bDarkenCenter=0
+bRedBlueStereo=0
+bBrighten=0
+bDarken=0
+bSolarize=0
+bInvert=0
+fWaveAlpha=0.000
+fWaveScale=1.000
+fWaveSmoothing=0.750
+fWaveParam=0.000
+fModWaveAlphaStart=0.750
+fModWaveAlphaEnd=0.950
+fWarpAnimSpeed=1.000
+fWarpScale=1.000
+fZoomExponent=1.00000
+fShader=0.000
+zoom=1.00000
+rot=0.00000
+cx=0.500
+cy=0.500
+dx=0.00000
+dy=0.00000
+warp=0.00000
+sx=1.00000
+sy=1.00000
+wave_r=0.500
+wave_g=0.500
+wave_b=0.500
+wave_x=0.500
+wave_y=0.500
+ob_size=0.010
+ob_r=0.000
+ob_g=0.000
+ob_b=0.000
+ob_a=0.000
+ib_size=0.010
+ib_r=0.000
+ib_g=0.000
+ib_b=0.000
+ib_a=0.000
+nMotionVectorsX=12.000
+nMotionVectorsY=9.000
+mv_dx=0.000
+mv_dy=0.000
+mv_l=0.900
+mv_r=1.000
+mv_g=1.000
+mv_b=1.000
+mv_a=0.000
+b1n=0.000
+b2n=0.000
+b3n=0.000
+b1x=1.000
+b2x=1.000
+b3x=1.000
+b1ed=0.250
+wavecode_0_enabled=0
+wavecode_1_enabled=0
+wavecode_2_enabled=0
+wavecode_3_enabled=0
+shapecode_0_enabled=0
+shapecode_1_enabled=0
+shapecode_2_enabled=0
+shapecode_3_enabled=0
+per_frame_init_1=bps = 1.60;
+per_frame_init_2=tempo_active = 0.0;
+per_frame_init_3=road_speed = 0.42;
+per_frame_init_4=dash_pos = 0.0;
+per_frame_init_5=last_spawn = -1;
+per_frame_init_6=d0 = 0.24;
+per_frame_init_7=d1 = 0.24;
+per_frame_init_8=d2 = 0.24;
+per_frame_init_9=d3 = 0.24;
+per_frame_init_10=d4 = 0.24;
+per_frame_init_11=d5 = 0.24;
+per_frame_init_12=d6 = 0.24;
+per_frame_init_13=d7 = 0.24;
+per_frame_init_14=ribbon_len = 0.25;
+per_frame_init_15=k_t0 = -10.0;
+per_frame_init_16=bass_avg = 1.0;
+per_frame_init_17=mid_avg = 1.0;
+per_frame_init_18=treb_avg = 1.0;
+per_frame_1=fps_s = max(15.0, fps);
+per_frame_2=dec_med = max(0.0, 1.0 - 0.08 * 30.0 / fps_s);
+per_frame_3=dec_slow = max(0.0, 1.0 - 0.02 * 30.0 / fps_s);
+per_frame_4=bass_avg = bass_avg * dec_slow + bass * (1.0 - dec_slow);
+per_frame_5=mid_avg = mid_avg * dec_slow + mid * (1.0 - dec_slow);
+per_frame_6=treb_avg = treb_avg * dec_slow + treb * (1.0 - dec_slow);
+per_frame_7=kick_hit = min(1, above(bass, 1.28 * max(0.35, bass_avg)) + above(mid, 1.48 * max(0.40, mid_avg))) * above(time, k_t0 + 0.22);
+per_frame_8=dt_beat = time - k_t0;
+per_frame_9=in_tempo_win = kick_hit * above(dt_beat, 0.28) * below(dt_beat, 1.35);
+per_frame_10=bps = if(in_tempo_win, bps * 0.80 + (1.0 / dt_beat) * 0.20, bps);
+per_frame_11=tempo_active = if(in_tempo_win, 1.0, if(kick_hit, min(1.0, tempo_active + 0.35), if(above(dt_beat, 1.4), tempo_active * pow(0.68, 1.0 / fps_s), tempo_active)));
+per_frame_12=k_t0 = if(kick_hit, time, k_t0);
+per_frame_13=energy = energy * dec_med + (1.0 - dec_med) * min(1.0, max(0.0, (bass_att + mid_att + treb_att) / 3.2 - 0.10));
+per_frame_14=target_bps = 0.42 + (min(3.20, max(0.65, bps)) - 0.42) * tempo_active;
+per_frame_15=target_speed = target_bps * (0.88 + 0.28 * energy);
+per_frame_16=road_speed = road_speed + (target_speed - road_speed) * min(1.0, 1.0 / fps_s);
+per_frame_17=dash_pos = dash_pos + road_speed * 0.352 / fps_s;
+per_frame_18=dash_pos = dash_pos - 800.0 * above(dash_pos, 800.0);
+per_frame_19=sustain_raw = min(1.0, max(0.0, (bass_att * 0.55 + mid_att * 0.45 - 0.55) * 0.85));
+per_frame_20=ribbon_k = if(above(sustain_raw, ribbon_len), min(1.0, 4.0 / fps_s), min(1.0, 1.33 / fps_s));
+per_frame_21=ribbon_len = ribbon_len + (sustain_raw - ribbon_len) * ribbon_k;
+per_frame_22=spawn_id = int(floor(dash_pos)) + 3;
+per_frame_23=spawn_slot = spawn_id % 8;
+per_frame_24=is_new = 1 - equal(spawn_id, last_spawn);
+per_frame_25=new_duty = 0.14 + 0.68 * ribbon_len;
+per_frame_26=d0 = if(is_new * equal(spawn_slot, 0), new_duty, d0);
+per_frame_27=d1 = if(is_new * equal(spawn_slot, 1), new_duty, d1);
+per_frame_28=d2 = if(is_new * equal(spawn_slot, 2), new_duty, d2);
+per_frame_29=d3 = if(is_new * equal(spawn_slot, 3), new_duty, d3);
+per_frame_30=d4 = if(is_new * equal(spawn_slot, 4), new_duty, d4);
+per_frame_31=d5 = if(is_new * equal(spawn_slot, 5), new_duty, d5);
+per_frame_32=d6 = if(is_new * equal(spawn_slot, 6), new_duty, d6);
+per_frame_33=d7 = if(is_new * equal(spawn_slot, 7), new_duty, d7);
+per_frame_34=last_spawn = spawn_id;
+per_frame_35=beat_pulse = max(beat_pulse * pow(0.76, 30.0 / fps_s), if(kick_hit, min(0.85, 0.42 + (bass - bass_avg) * 0.35), max(0.0, (bass_att - 1.05) * 0.22)));
+per_frame_36=high_spark = max(high_spark * pow(0.65, 30.0 / fps_s), min(1.0, max(0.0, (treb - treb_avg * 1.02) * 1.35 + max(0.0, treb_att - 0.85) * 0.45)));
+per_frame_37=sway_phase = sway_phase + (0.28 + 0.22 * road_speed) / fps_s;
+per_frame_38=sway = sin(sway_phase * 0.62) * 0.055 + sin(sway_phase * 0.27) * 0.030;
+per_frame_39=curve = sin(sway_phase * 0.19) * 0.45 + sin(sway_phase * 0.08) * 0.25;
+per_frame_40=grain_step = int(time * 24.0);
+per_frame_41=zoom = 1.000;
+per_frame_42=rot = 0.000;
+per_frame_43=warp = 0.000;
+per_frame_44=dx = 0.000;
+per_frame_45=dy = 0.000;
+per_frame_46=q10 = beat_pulse;
+per_frame_47=q11 = energy;
+per_frame_48=q12 = high_spark;
+per_frame_49=q13 = dash_pos;
+per_frame_50=q14 = ribbon_len;
+per_frame_51=q15 = min(1.0, max(0.0, (road_speed - 0.45) / 2.2));
+per_frame_52=q16 = sway;
+per_frame_53=q17 = curve;
+per_frame_54=q18 = grain_step;
+per_frame_55=q20 = d0;
+per_frame_56=q21 = d1;
+per_frame_57=q22 = d2;
+per_frame_58=q23 = d3;
+per_frame_59=q24 = d4;
+per_frame_60=q25 = d5;
+per_frame_61=q26 = d6;
+per_frame_62=q27 = d7;
+warp_1=`shader_body
+warp_2=`{
+warp_3=`    float horizon_y = 0.62 + 0.0008 * q10;
+warp_4=`    float dy = uv_orig.y - horizon_y;
+warp_5=`    float3 col = float3(0.0, 0.0, 0.0);
+warp_6=`    if (dy > 0.001)
+warp_7=`    {
+warp_8=`        float2 vp = float2(0.5, horizon_y);
+warp_9=`        float2 ray = uv_orig - vp;
+warp_10=`        float advect = 0.004 + 0.010 * q15;
+warp_11=`        float2 prev_uv = vp + ray * (1.0 - advect);
+warp_12=`        float decay = 0.12 + 0.18 * q15;
+warp_13=`        float3 prev = GetPixel(prev_uv) * decay;
+warp_14=`
+warp_15=`        float z = 0.24 / dy;
+warp_16=`        float x_road = (uv_orig.x - 0.5) * aspect.x * z - q16 * 0.24 - q17 * 0.006 * z * z;
+warp_17=`        float dash_freq = 0.11;
+warp_18=`        float z_dash = z * dash_freq + q13;
+warp_19=`        float z_world = z_dash / dash_freq;
+warp_20=`        float aa_x = max(0.003, z * texsize.z * 1.5);
+warp_21=`        float line_x = smoothstep(0.036 + aa_x, max(0.0, 0.036 - aa_x), abs(x_road));
+warp_22=`
+warp_23=`        float dash_id = floor(z_dash);
+warp_24=`        float dash_phase = frac(z_dash);
+warp_25=`        float s = floor(frac(dash_id * 0.125 + 0.001) * 8.0);
+warp_26=`        float duty = q27;
+warp_27=`        if (s < 0.5) duty = q20;
+warp_28=`        else if (s < 1.5) duty = q21;
+warp_29=`        else if (s < 2.5) duty = q22;
+warp_30=`        else if (s < 3.5) duty = q23;
+warp_31=`        else if (s < 4.5) duty = q24;
+warp_32=`        else if (s < 5.5) duty = q25;
+warp_33=`        else if (s < 6.5) duty = q26;
+warp_34=`        float aa_z = clamp(dash_freq * (z * z / 0.24) * texsize.w * 1.4, 0.0012, 0.030);
+warp_35=`        float dash = smoothstep(duty * 0.5 + aa_z, max(0.0, duty * 0.5 - aa_z), abs(dash_phase - 0.5));
+warp_36=`
+warp_37=`        float beam_reach = 3.2 + 2.4 * q11 + 0.7 * q10;
+warp_38=`        float hood_fade = smoothstep(0.18, 0.58, z);
+warp_39=`        float dist_fade = exp(-z / max(0.8, beam_reach * 0.65)) * hood_fade * smoothstep(14.0, 4.5, z);
+warp_40=`        float retro = exp(-z * 0.22) * 0.34 * smoothstep(22.0, 6.0, z);
+warp_41=`        float stripe_w = line_x * dash * saturate(dist_fade + retro);
+warp_42=`
+warp_43=`        float3 stripe_col = lerp(float3(0.82, 0.38, 0.06), float3(0.96, 0.56, 0.12), saturate(line_x * 0.75)) * stripe_w * 0.85;
+warp_44=`        col = max(prev, stripe_col);
+warp_45=`    }
+warp_46=`    ret = saturate(col);
+warp_47=`}
+comp_1=`shader_body
+comp_2=`{
+comp_3=`    float horizon_y = 0.62 + 0.0008 * q10;
+comp_4=`    float dy = uv.y - horizon_y;
+comp_5=`    float3 col = float3(0.0, 0.0, 0.0);
+comp_6=`    float road_mask = 0.0;
+comp_7=`
+comp_8=`    if (dy > 0.001)
+comp_9=`    {
+comp_10=`        road_mask = smoothstep(0.001, 0.012, dy);
+comp_11=`        float z = 0.24 / dy;
+comp_12=`        float x_road = (uv.x - 0.5) * aspect.x * z - q16 * 0.24 - q17 * 0.006 * z * z;
+comp_13=`        float dash_freq = 0.11;
+comp_14=`        float z_dash = z * dash_freq + q13;
+comp_15=`        float z_world = z_dash / dash_freq;
+comp_16=`
+comp_17=`        float aa_fade = 1.0 / (1.0 + z * z * 0.08);
+comp_18=`        float streak_a = tex2D(sampler_noise_hq, float2(x_road * 3.4, z_world * 0.14)).x;
+comp_19=`        float streak_b = tex2D(sampler_noise_hq, float2(x_road * 7.8, z_world * 0.34)).y;
+comp_20=`        float fine_grit = tex2D(sampler_noise_hq, float2(x_road * 14.0, z_world * 2.2)).z;
+comp_21=`        float asphalt = lerp(0.50, streak_a * 0.50 + streak_b * 0.32 + fine_grit * 0.18, aa_fade);
+comp_22=`        float surf = 0.42 + asphalt * 0.95;
+comp_23=`
+comp_24=`        float road_edge = smoothstep(1.75, 0.65, abs(x_road));
+comp_25=`
+comp_26=`        float lx_c = -0.34 - 0.05 * z;
+comp_27=`        float w_l = 0.20 + z * 0.08;
+comp_28=`        float rx_c = 0.36 + 0.06 * z;
+comp_29=`        float w_r = 0.22 + z * 0.09;
+comp_30=`        float cone_l = exp(-pow((x_road - lx_c) / w_l, 2.0) * 1.85) * 0.85;
+comp_31=`        float cone_r = exp(-pow((x_road - rx_c) / w_r, 2.0) * 1.65) * 1.15;
+comp_32=`
+comp_33=`        float beam_reach = 3.2 + 2.4 * q11 + 0.7 * q10;
+comp_34=`        float hood_fade = smoothstep(0.18, 0.58, z);
+comp_35=`        float fall_l = exp(-z / max(0.8, beam_reach * 0.44)) * hood_fade;
+comp_36=`        float fall_r = exp(-z / max(0.8, beam_reach * 0.54)) * hood_fade;
+comp_37=`        float trough = 1.0 - 0.62 * exp(-x_road * x_road * 11.0) * smoothstep(2.8, 0.6, z);
+comp_38=`        float horizon_cut = smoothstep(14.0, 4.5, z);
+comp_39=`        float beam = (cone_l * fall_l + cone_r * fall_r) * trough * horizon_cut * (0.95 + 0.14 * q10 + 0.12 * q11);
+comp_40=`
+comp_41=`        float sp1 = tex2D(sampler_noise_hq, float2(x_road * 16.0, z_world * 5.5)).x;
+comp_42=`        float sp2 = tex2D(sampler_noise_hq, float2(x_road * 29.0 + 0.37, z_world * 9.2)).y;
+comp_43=`        float grit_spark = smoothstep(0.76, 0.98, sp1 * sp2 * 1.38) * aa_fade * road_edge;
+comp_44=`
+comp_45=`        float3 asphalt_col = float3(0.34, 0.21, 0.13) * beam * surf * road_edge;
+comp_46=`        asphalt_col += float3(0.92, 0.94, 0.98) * grit_spark * beam * (0.04 + 0.42 * q12);
+comp_47=`
+comp_48=`        float edge_n = (tex2D(sampler_noise_hq, float2(0.35, z_world * 0.32)).x - 0.5) * 0.0045 + (tex2D(sampler_noise_hq, float2(1.7, z_world * 1.4)).y - 0.5) * 0.0022;
+comp_49=`        float x_paint = abs(x_road + edge_n * aa_fade);
+comp_50=`        float aa_x = max(0.003, z * texsize.z * 1.5);
+comp_51=`        float line_x = smoothstep(0.036 + aa_x, max(0.0, 0.036 - aa_x), x_paint);
+comp_52=`        float core_x = saturate(1.0 - pow(x_paint / 0.036, 2.0));
+comp_53=`
+comp_54=`        float dash_id = floor(z_dash);
+comp_55=`        float dash_phase = frac(z_dash);
+comp_56=`        float s = floor(frac(dash_id * 0.125 + 0.001) * 8.0);
+comp_57=`        float duty = q27;
+comp_58=`        if (s < 0.5) duty = q20;
+comp_59=`        else if (s < 1.5) duty = q21;
+comp_60=`        else if (s < 2.5) duty = q22;
+comp_61=`        else if (s < 3.5) duty = q23;
+comp_62=`        else if (s < 4.5) duty = q24;
+comp_63=`        else if (s < 5.5) duty = q25;
+comp_64=`        else if (s < 6.5) duty = q26;
+comp_65=`        float end_n = (tex2D(sampler_noise_hq, float2(x_road * 8.0, z_world * 0.45)).z - 0.5) * 0.0025 * aa_fade;
+comp_66=`        float aa_z = clamp(dash_freq * (z * z / 0.24) * texsize.w * 1.4, 0.0012, 0.030);
+comp_67=`        float dash = smoothstep(duty * 0.5 + aa_z, max(0.0, duty * 0.5 - aa_z), abs(dash_phase - 0.5 + end_n));
+comp_68=`
+comp_69=`        float wear_patch = smoothstep(0.24, 0.62, tex2D(sampler_noise_hq, float2(x_road * 3.5, z_world * 0.24)).x);
+comp_70=`        float crack_n = tex2D(sampler_noise_hq, float2(x_road * 1.2, z_world * 0.72)).y;
+comp_71=`        float crack = 1.0 - 0.78 * smoothstep(0.84, 0.93, crack_n) * aa_fade;
+comp_72=`        float paint_wear = lerp(0.88, (0.48 + 0.58 * wear_patch) * crack * (0.62 + 0.55 * asphalt), aa_fade);
+comp_73=`
+comp_74=`        float retro = exp(-z * 0.22) * 0.34 * smoothstep(22.0, 6.0, z);
+comp_75=`        float stripe_lit = saturate(max(beam * 1.35, 0.38 * exp(-z / max(0.8, beam_reach * 0.65)) * horizon_cut) + retro);
+comp_76=`        float halo = exp(-abs(x_road) * 18.0) * dash * stripe_lit * 0.22;
+comp_77=`        float3 stripe_col = lerp(float3(0.82, 0.38, 0.06), float3(0.96, 0.56, 0.12), core_x) * line_x * dash * paint_wear * stripe_lit * 1.15;
+comp_78=`        stripe_col += float3(0.95, 0.48, 0.08) * halo;
+comp_79=`        stripe_col += float3(0.95, 0.96, 0.98) * grit_spark * line_x * dash * stripe_lit * (0.03 + 0.28 * q12);
+comp_80=`
+comp_81=`        float3 trail = GetPixel(uv) * (0.03 + 0.07 * q15);
+comp_82=`        col = (asphalt_col + stripe_col + trail) * road_mask;
+comp_83=`
+comp_84=`        float2 g_off = float2(frac(q18 * 0.371), frac(q18 * 0.619));
+comp_85=`        float grain = tex2D(sampler_noise_lq, uv * texsize.xy * texsize_noise_lq.zw + g_off).x - 0.5;
+comp_86=`        col += grain * 0.018 * road_mask * smoothstep(0.003, 0.12, max(col.r, max(col.g, col.b)));
+comp_87=`    }
+comp_88=`
+comp_89=`    float2 v_uv = (uv - 0.5) * float2(1.15, 1.05);
+comp_90=`    float vig = saturate(1.0 - dot(v_uv, v_uv) * 0.82);
+comp_91=`    col *= vig;
+comp_92=`
+comp_93=`    col = col / (1.0 + col * 0.38);
+comp_94=`    col = saturate(col);
+comp_95=`    ret = col;
+comp_96=`}

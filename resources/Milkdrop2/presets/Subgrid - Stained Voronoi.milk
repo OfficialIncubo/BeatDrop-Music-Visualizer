@@ -1,0 +1,191 @@
+MILKDROP_PRESET_VERSION=201
+PSVERSION=4
+PSVERSION_WARP=4
+PSVERSION_COMP=3
+[preset00]
+fRating=5.000000
+fGammaAdj=1.000000
+fDecay=1.000000
+fWaveAlpha=0.000000
+bTexWrap=0
+bDarkenCenter=0
+b1ed=0.000000
+nMotionVectorsX=0.000000
+nMotionVectorsY=0.000000
+mv_a=0.000000
+ob_size=0.000000
+ib_size=0.000000
+fZoomExponent=1.000000
+zoom=1.000000
+warp=0.000000
+per_frame_1=dt = 1/max(1, fps);
+per_frame_2=age = age + dt;
+per_frame_3=kick = max(kick*exp(-9*dt), min(1, max(0, bass - 1.08)*1.45));
+per_frame_4=snare = max(snare*exp(-7*dt), min(1, max(0, mid - 1.12)*1.6));
+per_frame_5=air = max(air*exp(-13*dt), min(1, max(0, treb - 0.92)*1.2));
+per_frame_6=q1 = kick;
+per_frame_7=q2 = min(1, max(0, bass_att*0.64));
+per_frame_8=q3 = snare;
+per_frame_9=q4 = air;
+per_frame_10=q5 = age;
+per_frame_11=q6 = dt*60;
+per_frame_12=q7 = min(1, max(0, (age - 0.08)*10));
+per_frame_13=since = since + dt;
+per_frame_14=beat = above(q1, 0.36)*above(since, 0.2) + above(q3, 0.4)*above(since, 0.15) + above(since, 1.5);
+per_frame_15=hit = above(beat, 0);
+per_frame_16=agec = if(hit, ageb, agec + dt);
+per_frame_17=powc = if(hit, powb, powc);
+per_frame_18=ageb = if(hit, since, ageb + dt);
+per_frame_19=powb = if(hit, powa, powb);
+per_frame_20=powa = if(hit, max(0.5, max(q1, q3)), powa);
+per_frame_21=since = if(hit, 0, since);
+per_frame_22=count = if(hit, count + 1 - 997*above(count, 995), count);
+per_frame_23=drift = drift + dt*(0.16 + 0.2*q2 + 0.35*q1);
+per_frame_24=split = split + dt*(0.2 + 0.18*q2 + 0.5*q3);
+per_frame_25=panx = panx + dt*0.05*cos(age*0.043);
+per_frame_26=pany = pany + dt*0.05*sin(age*0.031 + 0.6);
+per_frame_27=turn = 0.35*sin(age*0.021);
+per_frame_28=swell = swell + dt*(q1 - swell)*8;
+per_frame_29=q8 = panx;
+per_frame_30=q9 = pany;
+per_frame_31=q10 = drift;
+per_frame_32=q11 = split;
+per_frame_33=q12 = count;
+per_frame_34=q13 = since;
+per_frame_35=q14 = ageb;
+per_frame_36=q15 = agec;
+per_frame_37=q16 = powa;
+per_frame_38=q17 = powb;
+per_frame_39=q18 = powc;
+per_frame_40=q19 = turn;
+per_frame_41=q20 = swell;
+per_frame_42=rot = -0.35*0.021*cos(age*0.021)*dt;
+per_frame_43=wide = max(aspectx, aspecty);
+per_frame_44=dx = -(cos(turn)*0.05*cos(age*0.043) - sin(turn)*0.05*sin(age*0.031 + 0.6))*dt/wide;
+per_frame_45=dy = -(sin(turn)*0.05*cos(age*0.043) + cos(turn)*0.05*sin(age*0.031 + 0.6))*dt/wide;
+per_pixel_1=zoom = 1 + 0.0006*q1*sin(6*rad - q5);
+warp_1=`float4 hash4(float2 cell)
+warp_2=`{
+warp_3=`  float4 salt = frac(cell.xyxy*float4(0.1031, 0.1030, 0.0973, 0.1099));
+warp_4=`  salt += dot(salt, salt.wzxy + 33.33);
+warp_5=`  return frac((salt.xxyz + salt.yzzw)*salt.zywx);
+warp_6=`}
+warp_7=`float3 glassColour(float pick)
+warp_8=`{
+warp_9=`  // Mostly sapphire and teal. Ruby and amber stay rare so they read as accents.
+warp_10=`  float3 colour = lerp(float3(0.018, 0.07, 0.86), float3(0.0, 0.34, 0.78), smoothstep(0.0, 0.3, pick));
+warp_11=`  colour = lerp(colour, float3(0.0, 0.56, 0.36), smoothstep(0.52, 0.522, pick));
+warp_12=`  colour = lerp(colour, float3(0.33, 0.025, 0.74), smoothstep(0.62, 0.622, pick));
+warp_13=`  colour = lerp(colour, float3(0.9, 0.012, 0.075), smoothstep(0.81, 0.812, pick));
+warp_14=`  return lerp(colour, float3(1.0, 0.42, 0.02), smoothstep(0.935, 0.937, pick));
+warp_15=`}
+warp_16=`shader_body
+warp_17=`{
+warp_18=`  // q1..q4 follow kick, bass, snare and treble. q5 counts seconds and q6 counts 60 Hz steps.
+warp_19=`  // q7 rejects inherited pixels for 80 ms, then brings feedback up over 100 ms.
+warp_20=`  float2 p = (uv_orig - 0.5)*aspect.xy/min(aspect.x, aspect.y);
+warp_21=`  float2 turned = float2(cos(q19)*p.x + sin(q19)*p.y, cos(q19)*p.y - sin(q19)*p.x);
+warp_22=`  float cells = 4.4;
+warp_23=`  float2 g = (turned + float2(q8, q9))*cells;
+warp_24=`  float2 home = floor(g);
+warp_25=`  // Every site holds two seeds. They part and meet again, which divides a pane and heals it.
+warp_26=`  float nearest = 9.0;
+warp_27=`  float2 pane = float2(0.0, 0.0);
+warp_28=`  float2 paneId = float2(0.0, 0.0);
+warp_29=`  float side = 0.0;
+warp_30=`  float apart = 0.0;
+warp_31=`  for (int i = 0; i < 9; i++)
+warp_32=`  {
+warp_33=`    float2 site = home + float2(fmod(float(i), 3.0) - 1.0, floor(float(i)/3.0) - 1.0);
+warp_34=`    float4 salt = hash4(site + 217.0);
+warp_35=`    float2 seed = site + 0.5 + 0.29*sin(6.2832*salt.xy + q10*(0.6 + salt.zw)) - g;
+warp_36=`    float gap = 0.2*smoothstep(0.25, 0.75, 0.5 + 0.5*sin(6.2832*salt.z + q11));
+warp_37=`    float2 lever = gap*float2(cos(6.2832*salt.w), sin(6.2832*salt.w));
+warp_38=`    float2 one = seed + lever;
+warp_39=`    float2 two = seed - lever;
+warp_40=`    float reachOne = dot(one, one);
+warp_41=`    float reachTwo = dot(two, two) + 0.000001;
+warp_42=`    if (reachOne < nearest) { nearest = reachOne; pane = one; paneId = site; side = 1.0; apart = gap; }
+warp_43=`    if (reachTwo < nearest) { nearest = reachTwo; pane = two; paneId = site; side = -1.0; apart = gap; }
+warp_44=`  }
+warp_45=`  // The exact distance to the closest bisector keeps every lead line at one width.
+warp_46=`  float edge = 9.0;
+warp_47=`  // The new lead grows first. Only then do the two halves take colours of their own.
+warp_48=`  float healed = 1.0 - smoothstep(0.045, 0.1, apart);
+warp_49=`  float closed = 0.5*(1.0 - smoothstep(0.0, 0.05, apart));
+warp_50=`  for (int j = 0; j < 9; j++)
+warp_51=`  {
+warp_52=`    float2 site = home + float2(fmod(float(j), 3.0) - 1.0, floor(float(j)/3.0) - 1.0);
+warp_53=`    float4 salt = hash4(site + 217.0);
+warp_54=`    float2 seed = site + 0.5 + 0.29*sin(6.2832*salt.xy + q10*(0.6 + salt.zw)) - g;
+warp_55=`    float gap = 0.2*smoothstep(0.25, 0.75, 0.5 + 0.5*sin(6.2832*salt.z + q11));
+warp_56=`    float2 lever = gap*float2(cos(6.2832*salt.w), sin(6.2832*salt.w));
+warp_57=`    float2 one = seed + lever;
+warp_58=`    float2 two = seed - lever;
+warp_59=`    float2 toOne = one - pane;
+warp_60=`    float2 toTwo = two - pane;
+warp_61=`    float same = 1.0 - step(0.5, abs(site.x - paneId.x) + abs(site.y - paneId.y));
+warp_62=`    float sizeOne = length(toOne);
+warp_63=`    float sizeTwo = length(toTwo);
+warp_64=`    if (sizeOne > 0.0001) edge = min(edge, dot(0.5*(one + pane), toOne/sizeOne) + same*closed);
+warp_65=`    if (sizeTwo > 0.0001) edge = min(edge, dot(0.5*(two + pane), toTwo/sizeTwo) + same*closed);
+warp_66=`  }
+warp_67=`  float4 whole = hash4(paneId + 71.0);
+warp_68=`  float4 twin = hash4(paneId + 71.0 + 13.0*side);
+warp_69=`  float4 own = lerp(twin, whole, healed);
+warp_70=`  float pixel = cells/min(texsize.x, texsize.y);
+warp_71=`  // Hand-made glass: streaks along one direction per pane, seeds and a slow swell.
+warp_72=`  float angle = 6.2832*own.y;
+warp_73=`  float2 grain = float2(cos(angle)*g.x + sin(angle)*g.y, cos(angle)*g.y - sin(angle)*g.x);
+warp_74=`  float3 streak = tex2D(sampler_noise_hq, grain*float2(0.035, 0.17) + own.zw).rgb;
+warp_75=`  float3 fleck = tex2D(sampler_noise_mq, grain*float2(0.11, 0.33) + streak.xy*0.05).rgb;
+warp_76=`  float3 ripple = tex2D(sampler_noise_mq, grain*float2(0.42, 0.95) + fleck.xy*0.07).rgb;
+warp_77=`  float glass = 0.42 + 0.95*streak.x*streak.x + 0.5*(fleck.x - 0.4) + 0.3*(streak.y - 0.4) + 0.42*(ripple.x - 0.42);
+warp_78=`  float bubble = smoothstep(0.72, 0.86, ripple.y)*smoothstep(0.5, 0.7, fleck.y);
+warp_79=`  // Light behind the window. It wanders, so whole areas sink into black.
+warp_80=`  float2 sun = float2(0.46*sin(q5*0.11 + 0.8), 0.24*cos(q5*0.083));
+warp_81=`  float fall = length(p - sun);
+warp_82=`  float back = 0.05 + 0.75*exp(-3.4*fall*fall)*(0.8 + 0.4*q2);
+warp_83=`  float part = side*(1.0 - healed);
+warp_84=`  // Three beats overlap. Each picks its own panes and lets them cool.
+warp_85=`  float4 first = hash4(paneId + float2(part + 3.0, q12*1.37 + 11.0));
+warp_86=`  float4 second = hash4(paneId + float2(part + 3.0, (q12 - 1.0)*1.37 + 11.0));
+warp_87=`  float4 third = hash4(paneId + float2(part + 3.0, (q12 - 2.0)*1.37 + 11.0));
+warp_88=`  float flare = step(0.78, first.x)*q16*exp(-1.9*q13)*smoothstep(0.0, 0.05, q13 - 0.12*first.y + 0.05);
+warp_89=`  flare = max(flare, step(0.78, second.x)*q17*exp(-1.9*q14));
+warp_90=`  flare = max(flare, step(0.78, third.x)*q18*exp(-1.9*q15));
+warp_91=`  float lamp = back*(0.35 + 0.9*own.z) + 1.5*flare;
+warp_92=`  float3 tone = glassColour(own.x);
+warp_93=`  // The middle of a pane is thinner and lets more light through than its rim.
+warp_94=`  float body = 0.42 + 0.58*smoothstep(0.02, 0.36, edge);
+warp_95=`  float3 light = tone*glass*lamp*body;
+warp_96=`  light += (tone + 0.12)*flare*0.5*smoothstep(0.1, 0.5, edge)*glass;
+warp_97=`  // A painted hairline follows the frame inside some of the panes.
+warp_98=`  float line = abs(edge - 0.125);
+warp_99=`  float paint = (1.0 - smoothstep(0.008, 0.008 + 2.0*pixel, line))*step(0.52, own.w);
+warp_100=`  light *= 1.0 - 0.72*paint;
+warp_101=`  // Others carry a painted lattice. Highs catch on the bubbles in the glass.
+warp_102=`  float2 lattice = abs(frac(grain*7.0) - 0.5);
+warp_103=`  float hatch = 1.0 - smoothstep(0.05, 0.05 + 14.0*pixel, min(lattice.x, lattice.y));
+warp_104=`  float dot4 = 1.0 - smoothstep(0.15, 0.15 + 14.0*pixel, length(lattice - 0.5));
+warp_105=`  light *= 1.0 - (0.5*hatch + 0.55*dot4*(1.0 - hatch))*step(0.18, own.w)*step(own.w, 0.4)*smoothstep(0.1, 0.13, edge);
+warp_106=`  light += (tone + 0.06)*bubble*lamp*(0.25 + 0.9*q4);
+warp_107=`  float width = 0.047;
+warp_108=`  float lead = 1.0 - smoothstep(width - 1.6*pixel, width + 1.6*pixel, edge);
+warp_109=`  float2 slope = float2(ddx(edge), ddy(edge));
+warp_110=`  float2 away = slope/(length(slope) + 0.00001);
+warp_111=`  float ridge = saturate(edge/width);
+warp_112=`  float shine = pow(saturate(0.5 + 0.5*dot(away, float2(0.6, -0.8))), 3.0)*ridge*(1.0 - ridge)*4.0;
+warp_113=`  float3 metal = float3(0.05, 0.066, 0.1)*(0.12 + shine)*(0.3 + 1.6*back) + 0.09*tone*flare*ridge;
+warp_114=`  float3 fresh = lerp(light, metal, lead);
+warp_115=`  ret = lerp(fresh, GetPixel(uv), 0.4*q7*min(1.0, q6));
+warp_116=`}
+comp_1=`shader_body
+comp_2=`{
+comp_3=`  float3 window = GetPixel(uv);
+comp_4=`  float3 halo = GetBlur1(uv)*0.3 + GetBlur2(uv)*0.45 + GetBlur3(uv)*0.4;
+comp_5=`  float2 p = (uv - 0.5)*aspect.xy/min(aspect.x, aspect.y);
+comp_6=`  float3 light = window*2.5 + halo*halo*(1.6 + 0.8*q20) + halo*0.16;
+comp_7=`  light *= 1.0 - 0.45*smoothstep(0.3, 1.1, length(p));
+comp_8=`  ret = 1.0 - exp(-light*(1.0 + 0.22*q20));
+comp_9=`}
