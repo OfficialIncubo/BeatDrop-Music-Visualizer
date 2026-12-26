@@ -260,7 +260,7 @@ If you start in SDR and switch to HDR, BeatDrop keeps temporary files while reco
 
 Use the HDR original on platforms that support HDR. If you need an SDR copy, right-click and choose **Convert a video to SDR MP4...**, then select the HDR recording. Upload the resulting `-SDR-Share.mp4` file. This tone-mapped Rec.709 H.264 copy keeps the recording resolution at up to 60 FPS and retains the original AAC audio. The HDR original stays beside it. BeatDrop uses the built-in [minih264](https://github.com/lieff/minih264) encoder and the bundled FFmpeg libraries.
 
-The bundled FFmpeg libraries encode direct SDR recordings as limited-range Rec.709 MPEG-4 Part 2 with stereo AAC. Builds with libx264 use H.264. BeatDrop writes short fragments, then finalizes a standard MP4 on stop. After a crash, completed fragments may still play or be recoverable by remuxing. The last fragment, or a very short recording, can be lost.
+The bundled FFmpeg libraries encode direct SDR recordings as limited-range Rec.709 MPEG-4 Part 2 with stereo AAC. Builds with libx264 use H.264. Both live recording and SDR conversion use Hybrid MP4. BeatDrop writes short fragments as it goes and finalizes a standard, seekable MP4 when it finishes. After a crash, completed fragments may still play or be recoverable by remuxing. The last fragment, or a very short recording, can be lost.
 
 ## WEBCAM
 

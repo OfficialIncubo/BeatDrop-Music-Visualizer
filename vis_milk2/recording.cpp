@@ -327,14 +327,19 @@ struct Encoder {
         Check(av_channel_layout_copy(&samples->ch_layout, &audio->ch_layout), L"Cannot set recording audio layout.");
         Check(av_frame_get_buffer(samples, 0), L"Cannot allocate recording audio.");
 
+        ConfigureHybridMp4();
+        const auto path = OutputPath(session, hdr);
+        Check(avio_open(&mux->pb, path.c_str(), AVIO_FLAG_WRITE), L"Cannot open MP4 for writing.");
+        if (!headers) WriteHeader();
+    }
+
+    void ConfigureHybridMp4()
+    {
         // Each keyframe commits the preceding fragment. A successful trailer
         // turns this same file into an ordinary, seekable MP4 without a copy.
         Check(av_opt_set(mux->priv_data, "movflags", "hybrid_fragmented+frag_keyframe+empty_moov", 0),
               L"This FFmpeg build lacks hybrid MP4 support.");
         mux->flags |= AVFMT_FLAG_FLUSH_PACKETS;
-        const auto path = OutputPath(session, hdr);
-        Check(avio_open(&mux->pb, path.c_str(), AVIO_FLAG_WRITE), L"Cannot open MP4 for writing.");
-        if (!headers) WriteHeader();
     }
 
     void WriteHeader()
@@ -794,6 +799,7 @@ struct SdrEncoder : Encoder {
         Check(avcodec_parameters_copy(headers->par_in,par),error);
         headers->time_base_in = video->time_base;
         Check(av_bsf_init(headers),error);
+        ConfigureHybridMp4();
         HANDLE file = CreateFileW(session.path.c_str(),GENERIC_WRITE,0,nullptr,CREATE_NEW,FILE_ATTRIBUTE_NORMAL,nullptr);
         if (file == INVALID_HANDLE_VALUE) throw L"Cannot create SDR copy.";
         CloseHandle(file);
