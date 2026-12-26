@@ -146,6 +146,10 @@ OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "AutoCharFn.h"
 #include <mmsystem.h>
 #include "plugin.h"
+#include "recording.h"
+#include <shobjidl.h>
+#include <shlobj.h>
+#include <future>
 #include "../audio/audiobuf.h"
 #include "../audio/loopback-capture.h"
 #include <shellapi.h>
@@ -273,6 +277,8 @@ enum TrayMenuCommand
 	TRAY_MENU_RESET_TIME,
 	TRAY_MENU_FREEZE_BEAT,
 	TRAY_MENU_AUDIO_DEVICE,
+	TRAY_MENU_EXPORT_SDR,
+	TRAY_MENU_RECORD,
 	TRAY_MENU_SCREENSHOT,
 	TRAY_MENU_PLAY,
 	TRAY_MENU_PAUSE,
@@ -333,6 +339,7 @@ struct ContextMenuRequest
     BeatDropWebcam::Mode webcamMode;
     bool hdrActive;
     bool discordPresenceEnabled;
+    bool recording;
     std::wstring selectedCamera;
     unsigned long long cameraSelection;
     CPlugin::TransitionMode transitionMode;
@@ -755,6 +762,8 @@ static void ShowTrayContextMenu(const ContextMenuRequest& request)
 		TRAY_MENU_FREEZE_BEAT, L"Freeze beat detection");
 	AppendMenuW(menu, MF_STRING, TRAY_MENU_AUDIO_DEVICE,
 		g_plugin.m_bCaptureMic ? L"Switch to speaker device" : L"Switch to microphone device");
+	AppendMenuW(menu, MF_STRING | (request.recording ? MF_GRAYED : 0), TRAY_MENU_EXPORT_SDR, L"Convert a video to SDR MP4...");
+	AppendMenuW(menu, MF_STRING, TRAY_MENU_RECORD, request.recording ? L"Stop recording" : L"Start recording");
 	AppendMenuW(menu, MF_STRING, TRAY_MENU_SCREENSHOT, L"Save screenshot");
 	AppendMenuW(menu, MF_SEPARATOR, 0, NULL);
 	AppendMenuW(menu, MF_STRING, TRAY_MENU_PLAY, L"Play");
@@ -825,7 +834,7 @@ static void BeginContextMenu(HWND hwnd, bool visualWindowMenu)
 		return;
 
 	ContextMenuRequest* request = new ContextMenuRequest{ hwnd, visualWindowMenu,
-        g_plugin.m_webcam.GetMode(), g_plugin.m_hdr.Active(), g_plugin.DiscordPresenceEnabled(),
+        g_plugin.m_webcam.GetMode(), g_plugin.m_hdr.Active(), g_plugin.DiscordPresenceEnabled(), Recording::Active(),
         g_plugin.m_webcam.SelectedDevice(),
         g_plugin.m_webcam.CameraSelection(), g_plugin.m_transitionMode, g_plugin.m_nTransitionBlendPattern, {} };
 
@@ -869,6 +878,83 @@ static void SendMediaKey(WORD key)
 {
 	keybd_event(static_cast<BYTE>(key), 0, 0, 0);
 	keybd_event(static_cast<BYTE>(key), 0, KEYEVENTF_KEYUP, 0);
+}
+
+struct SdrPickerResult {
+    std::wstring path;
+    bool failed = false;
+};
+
+// Only the renderer accesses this future. The picker thread owns its COM
+// objects and never calls into the renderer or passes it a modal owner.
+static std::future<SdrPickerResult> sdrPicker;
+
+static SdrPickerResult PickSdrInput()
+{
+    const HRESULT initialized = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
+    if (FAILED(initialized)) return {{}, true};
+    struct ComApartment {
+        ~ComApartment() { CoUninitialize(); }
+    } apartment;
+    BeatDropText::ComPtr<IFileOpenDialog> dialog;
+    HRESULT hr = CoCreateInstance(CLSID_FileOpenDialog, nullptr, CLSCTX_INPROC_SERVER,
+        IID_PPV_ARGS(&dialog.p));
+    if (SUCCEEDED(hr)) {
+        const COMDLG_FILTERSPEC filters[] = {
+            {L"BeatDrop HDR recordings", L"*-HDR.mp4"},
+            {L"MP4 videos", L"*.mp4"},
+        };
+        dialog.p->SetFileTypes(ARRAYSIZE(filters), filters);
+        dialog.p->SetTitle(L"Choose an HDR video to convert to SDR");
+        FILEOPENDIALOGOPTIONS options{};
+        if (SUCCEEDED(dialog.p->GetOptions(&options)))
+            dialog.p->SetOptions(options | FOS_FORCEFILESYSTEM | FOS_FILEMUSTEXIST | FOS_PATHMUSTEXIST);
+
+        wchar_t module[MAX_PATH]{};
+        const DWORD length = GetModuleFileNameW(nullptr, module, ARRAYSIZE(module));
+        if (length && length < ARRAYSIZE(module)) {
+            std::wstring folder(module, length);
+            folder.resize(folder.find_last_of(L"\\/") + 1);
+            folder += SUBDIR L"recordings";
+            BeatDropText::ComPtr<IShellItem> item;
+            if (SUCCEEDED(SHCreateItemFromParsingName(folder.c_str(), nullptr, IID_PPV_ARGS(&item.p))))
+                dialog.p->SetFolder(item.p);
+        }
+
+        hr = dialog.p->Show(nullptr);
+        if (hr == HRESULT_FROM_WIN32(ERROR_CANCELLED)) return {};
+        if (SUCCEEDED(hr)) {
+            BeatDropText::ComPtr<IShellItem> chosen;
+            hr = dialog.p->GetResult(&chosen.p);
+            if (SUCCEEDED(hr)) {
+                PWSTR path = nullptr;
+                hr = chosen.p->GetDisplayName(SIGDN_FILESYSPATH, &path);
+                if (SUCCEEDED(hr)) {
+                    std::unique_ptr<wchar_t, decltype(&CoTaskMemFree)> file(path, CoTaskMemFree);
+                    return {file.get(), false};
+                }
+            }
+        }
+    }
+    return {{}, true};
+}
+
+static void PollSdrPicker()
+{
+    if (!sdrPicker.valid() || sdrPicker.wait_for(std::chrono::seconds(0)) != std::future_status::ready)
+        return;
+    try {
+        auto result = sdrPicker.get();
+        if (result.failed) {
+            g_plugin.AddErrorNotif(L"Could not open a video for SDR conversion.");
+        } else if (!result.path.empty()) {
+            std::wstring message;
+            if (Recording::ExportSdr(result.path, message)) g_plugin.AddNotif(message.data());
+            else g_plugin.AddErrorNotif(message.data());
+        }
+    } catch (...) {
+        g_plugin.AddErrorNotif(L"Could not open a video for SDR conversion.");
+    }
 }
 
 static void ExecuteTrayMenuCommand(HWND hwnd, UINT command, LPARAM value)
@@ -990,6 +1076,21 @@ static void ExecuteTrayMenuCommand(HWND hwnd, UINT command, LPARAM value)
 		g_plugin.m_bCaptureMic = !g_plugin.m_bCaptureMic;
 		NotifyAudioCaptureSourceChanged();
 	}
+    else if (command == TRAY_MENU_EXPORT_SDR)
+    {
+        if (sdrPicker.valid()) return;
+        try {
+            std::packaged_task<SdrPickerResult()> task(PickSdrInput);
+            auto result = task.get_future();
+            std::thread picker(std::move(task));
+            picker.detach();
+            sdrPicker = std::move(result);
+        } catch (...) {
+            g_plugin.AddErrorNotif(L"Could not start the video picker.");
+        }
+    }
+	else if (command == TRAY_MENU_RECORD)
+		g_plugin.ToggleRecording();
 	else if (command == TRAY_MENU_SCREENSHOT)
 		g_plugin.CaptureScreenshot();
 	else if (command == TRAY_MENU_PLAY || command == TRAY_MENU_PAUSE)
@@ -1674,6 +1775,7 @@ int CPluginShell::AllocateDX9Stuff()
 
 void CPluginShell::CleanUpDX9Stuff(int final_cleanup)
 {
+    Recording::ResetSurface();
 	// ALWAYS unbind the textures before releasing textures,
 	// otherwise they might still have a hanging reference!
 	if (m_lpDX && m_lpDX->m_lpDevice)
@@ -2545,6 +2647,14 @@ void CPluginShell::DrawAndDisplay(int redraw)
         }
     }
 
+    PollSdrPicker();
+    std::wstring recordingStatus;
+    bool recordingFailed = false;
+    if (Recording::Poll(recordingStatus, recordingFailed)) {
+        if (recordingFailed) g_plugin.AddErrorNotif(recordingStatus.data());
+        else g_plugin.AddNotif(recordingStatus.data());
+    }
+    const bool recordFrame = Recording::FrameDue();
     // HDR changes only the display target. Warp feedback and blur keep their
     // original formats: changing their clipping changes preset dynamics.
     bool hdrFrame = g_plugin.m_hdr.Active() && g_plugin.m_hdr.BeginFrame(GetDevice());
@@ -2560,12 +2670,19 @@ void CPluginShell::DrawAndDisplay(int redraw)
 	{
 		MyRenderFn(redraw);
 
-		// SDR Spout shares the backbuffer. Finish the visual scene before
+		// Spout and recording share the SDR backbuffer. Finish the scene before
 		// copying it, then open another scene for the local UI.
-		if (!hdrFrame && g_plugin.bSpoutOut)
+		if (!hdrFrame && (g_plugin.bSpoutOut || recordFrame))
 		{
 			if (SUCCEEDED(m_lpDX->m_lpDevice->EndScene()))
-				g_plugin.SendSpoutFrame(false);
+            {
+                if (recordFrame && g_plugin.m_spoutFrameReady) {
+                    BeatDropText::ComPtr<IDirect3DSurface9> target;
+                    GetDevice()->GetRenderTarget(0, &target.p);
+                    Recording::Capture(GetDevice(), target.p, m_lpDX->m_REAL_client_width, m_lpDX->m_REAL_client_height, GetFps());
+                }
+                if (g_plugin.bSpoutOut) g_plugin.SendSpoutFrame(false);
+            }
 			sceneOpen = SUCCEEDED(m_lpDX->m_lpDevice->BeginScene());
 		}
 	}
@@ -2590,7 +2707,14 @@ void CPluginShell::DrawAndDisplay(int redraw)
 
     // The HDR export is already a separate SDR surface captured before the UI.
     if (hdrFrame && sceneFinished)
+    {
+        if (recordFrame && g_plugin.m_spoutFrameReady) {
+            BeatDropText::ComPtr<IDirect3DSurface9> target;
+            g_plugin.m_hdr.GetRecordingExport(&target.p);
+            Recording::Capture(GetDevice(), target.p, 0, 0, GetFps());
+        }
         g_plugin.SendSpoutFrame(true);
+    }
 
     if (hdrFrame && (!sceneFinished || !g_plugin.m_hdr.EndFrame(GetDevice())))
     {
@@ -2646,14 +2770,8 @@ void CPluginShell::DrawAndDisplay(int redraw)
             destinationRect = &dst;
         }
 
-        const HRESULT presented = m_lpDX->m_lpDevice->Present(sourceRect, destinationRect, nullptr, nullptr);
-        // Keep the last HDR image covering the old backbuffer until SDR presents.
-        if ((sceneFinished || FAILED(presented)) && g_plugin.m_hdr.FinishSdrTransition(presented))
-        {
-            // The HDR child can itself occlude the SDR surface. Submit the
-            // already-rendered frame as soon as the child has been removed.
-            m_lpDX->m_lpDevice->Present(sourceRect, destinationRect, nullptr, nullptr);
-        }
+        g_plugin.m_hdr.FinishSdrTransition();
+        m_lpDX->m_lpDevice->Present(sourceRect, destinationRect, nullptr, nullptr);
     }
 
 	if (m_vjd3d9_device && !m_hidden_textwnd)
@@ -3610,7 +3728,7 @@ LRESULT CPluginShell::PluginShellWindowProc(HWND hWnd, unsigned uMsg, WPARAM wPa
 
 	case WM_TRAY_MENU_COMMAND:
 		ExecuteTrayMenuCommand(hWnd, static_cast<UINT>(wParam), lParam);
-	break;
+	return 0;
 
 	// benski> a little hack to get the window size correct. it seems to work
 	case WM_USER+555:

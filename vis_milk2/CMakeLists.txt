@@ -18,12 +18,16 @@ if(ENABLE_PROJECTM_NSEEL)
     find_library(AVCODEC_LIBRARY avcodec REQUIRED)
     find_library(AVUTIL_LIBRARY avutil REQUIRED)
     find_library(SWSCALE_LIBRARY swscale REQUIRED)
+    find_library(SWRESAMPLE_LIBRARY swresample REQUIRED)
 
     set (SOURCES
             dxcontext.cpp
             fft.cpp
             milkdropfs.cpp
             MediaTexture.cpp
+            minih264.c
+            recording.cpp
+            recording.h
             hdr.cpp
             portable_dll_loader.cpp
             webcam.cpp
@@ -59,7 +63,7 @@ target_include_directories(vis_milk2
     ${FFMPEG_INCLUDE_DIR}
     )
 
-target_link_libraries(vis_milk2 PUBLIC projectM::ns-eel2 windowscodecs ole32 oleaut32 strmiids ${AVFORMAT_LIBRARY} ${AVCODEC_LIBRARY} ${AVUTIL_LIBRARY} ${SWSCALE_LIBRARY})
+target_link_libraries(vis_milk2 PUBLIC projectM::ns-eel2 windowscodecs ole32 oleaut32 strmiids ${AVFORMAT_LIBRARY} ${AVCODEC_LIBRARY} ${AVUTIL_LIBRARY} ${SWSCALE_LIBRARY} ${SWRESAMPLE_LIBRARY})
 
 #    set_target_properties(vis_milk2 PROPERTIES
 #                      EXPORT_NAME ns-eel2

@@ -12,6 +12,7 @@
    CTRL + T             instantly reset time variable
    CTRL + L             enable/disable synchronized lyrics
    CTRL + P             change transition mode (normal/custom HLSL/hybrid)
+   SHIFT + X            start/stop visual recording
    CTRL + SHIFT + E     open lyrics editor
    SHIFT + UP           increase window opacity
    SHIFT + DOWN         decrease window opacity

@@ -612,6 +612,7 @@ SPOUT :
 */
 
 #include "plugin.h"
+#include "recording.h"
 #include "portable_dll_loader.h"
 #include <chrono>
 #include "pluginshell.h"
@@ -8790,6 +8791,11 @@ LRESULT CPlugin::MyWindowProc(HWND hWnd, unsigned uMsg, WPARAM wParam, LPARAM lP
                     }
                     return 0;
                 }
+                if (bShiftHeldDown)
+                {
+                    if (!(lParam & (static_cast<LPARAM>(1) << 30))) ToggleRecording();
+                    return 0;
+                }
                 keybd_event(VK_MEDIA_PLAY_PAUSE, 0, 0, 0);
                 keybd_event(VK_MEDIA_PLAY_PAUSE, 0, KEYEVENTF_KEYUP, 0);
                 /*
@@ -13725,6 +13731,17 @@ void CPlugin::ShowMissingDirectXMessage()
 bool GetCaptureMicFlag()
 {
     return g_plugin.m_bCaptureMic;
+}
+
+void CPlugin::ToggleRecording()
+{
+    if (Recording::Active()) {
+        Recording::Stop();
+        return;
+    }
+    std::wstring error;
+    if (!Recording::Start(error)) AddErrorNotif(error.data());
+    else AddNotif(L"Recording started. Press Shift + X to stop.");
 }
 
 void CPlugin::CaptureScreenshot() {

@@ -241,6 +241,27 @@ The lyric overlay is font-only: its default is `Times New Roman`, Italic in `RGB
 The `Release_OldOS` builds remain compatible with Windows Vista through Windows 11: the editor, local LRC cache, and independent Direct3D 9 renderer are retained without WinRT. The post-install launcher uses the standard executable on Windows 10 and later, and prefers it on Windows 8.1 when that executable is included in the package; otherwise, it uses the OldOS build. BeatDrop currently uses `GlobalSystemMediaTransportControlsSessionManager` for system now-playing metadata, playback position and seeking; Microsoft lists that global-session API as Windows 10, version 1809 or later. Windows 8.1 has the earlier system media controls API, but it is not the global-session API BeatDrop uses.
 For Windows Vista, 7 and 8, use the matching `BeatDrop_OldOS_x86.exe` or `BeatDrop_OldOS_x64.exe` build. Automatic global SMTC metadata, timeline and seek support requires Windows 10 version 1809 or later.
 
+## BUILT-IN VISUAL RECORDING
+
+BeatDrop now support the built-in visual recording without a need of any third party software, such as OBS, Bandicam etc and does provide smooth, really cool HDR processing, clean and very high-quality audio and video in just Hybrid MP4 output; it writes recoverable fragments during recording and finalizes them into a standard seekable MP4 on a normal stop.
+See it in action: https://www.youtube.com/watch?v=AbkkOiuZay8
+
+### How to use it
+
+Press `Shift + X` or right-click and choose **Start recording**. Use the same shortcut or **Stop recording** to finish. BeatDrop saves the MP4 in `BeatDrop Resources\recordings` beside the executable. Closing BeatDrop also finishes the recording.
+
+### How the recording process work
+
+Recording follows the current speaker or microphone. Stereo AAC targets 320 kbps. BeatDrop selects 44.1 or 48 kHz from the active device when recording starts and resamples later device changes to that rate. Use `Ctrl + D` to switch during a take. Gaps in capture are silent. Video follows the visualizer’s frame timing throughout the recording. If encoding falls behind, BeatDrop skips frames to keep audio and video in sync. The MP4 keeps the starting resolution, rounded up to even dimensions. The x64 build supports native 4K and up to 8K UHD (7680 x 4320) when the renderer, available memory and encoder allow it. The x86 build scales large frames to fit 9.4 megapixels. Resizing or switching modes keeps the picture proportional and adds black bars where needed. During a display reset the last image holds until rendering resumes. The help screen and menus stay out of the recording.
+
+Each recording finishes as one MP4. SDR-only recordings stay SDR. Once BeatDrop captures HDR, the whole take is saved as 10-bit HEVC (BT.2020/PQ), even if you switch back to SDR. SDR scenes keep their normal brightness range. HDR recording requires supported Direct3D 12 hardware. If HDR setup fails, BeatDrop warns you and continues in SDR.
+
+If you start in SDR and switch to HDR, BeatDrop keeps temporary files while recording. When you stop, it converts the opening SDR footage and copies the HDR video and audio into the final MP4. Allow extra time and disk space for this step. Closing BeatDrop waits for it to finish. A crash or failed conversion can leave separate recovery files.
+
+Use the HDR original on platforms that support HDR. If you need an SDR copy, right-click and choose **Convert a video to SDR MP4...**, then select the HDR recording. Upload the resulting `-SDR-Share.mp4` file. This tone-mapped Rec.709 H.264 copy keeps the recording resolution at up to 60 FPS and retains the original AAC audio. The HDR original stays beside it. BeatDrop uses the built-in [minih264](https://github.com/lieff/minih264) encoder and the bundled FFmpeg libraries.
+
+The bundled FFmpeg libraries encode direct SDR recordings as limited-range Rec.709 MPEG-4 Part 2 with stereo AAC. Builds with libx264 use H.264. BeatDrop writes short fragments, then finalizes a standard MP4 on stop. After a crash, completed fragments may still play or be recoverable by remuxing. The last fragment, or a very short recording, can be lost.
+
 ## WEBCAM
 
 *[webcam feature screenshot coming soon...]*

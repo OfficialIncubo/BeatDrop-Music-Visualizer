@@ -1,6 +1,7 @@
 // loopback-capture.cpp
 
 #include "common.h"
+#include "../vis_milk2/recording.h"
 #include "audiodevicehandler.h"
 #include <algorithm>
 #include <atomic>
@@ -808,6 +809,8 @@ static HRESULT LoopbackCapture(
                 if (!discontinuity) lastGoodPacket = now;
                 const bool silent = (flags & AUDCLNT_BUFFERFLAGS_SILENT) != 0;
                 SetAudioBuf(silent ? nullptr : data, frames, pwfx, bInt16);
+                Recording::Audio(silent ? nullptr : data, frames, *pwfx, bInt16,
+                    (flags & AUDCLNT_BUFFERFLAGS_TIMESTAMP_ERROR) ? 0 : packetTime100ns);
                 if (hFile) {
                     const LONG bytes = frames * pwfx->nBlockAlign;
                     if (silent) silenceForFile.resize(bytes, 0);

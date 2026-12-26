@@ -1,16 +1,15 @@
 #include "hdr.h"
+#include "recording.h"
 #include "portable_dll_loader.h"
 #include <d3d11.h>
 #include <dxgi1_6.h>
 #include <d3dcompiler.h>
-#include <dwmapi.h>
 #include <wrl/client.h>
 #include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <cstring>
 #include <vector>
-#pragma comment(lib, "dwmapi.lib")
 using Microsoft::WRL::ComPtr;
 namespace {
 struct Module {
@@ -116,6 +115,17 @@ float4 main(float2 uv:TEXCOORD0):COLOR0 {
         if(room>0) mapped+=room*extra/(room*controls.w+extra);
         light*=mapped/level; level=mapped;
     }
+#ifdef RECORD_PQ
+    // Apply the display's highlight mapping above, then convert linear
+    // Rec.709 to Rec.2020 and encode absolute luminance with ST 2084.
+    float3 wide = mul(float3x3(.627404,.329283,.043313,
+                              .069097,.919540,.011363,
+                              .016391,.088013,.895596),light);
+    float3 v = pow(saturate(wide * (controls.x / 10000.0)), 2610.0/16384.0);
+    float3 pq = pow((3424.0/4096.0 + (2413.0/128.0)*v) /
+                    (1.0 + (2392.0/128.0)*v), 2523.0/32.0);
+    return float4(pq,1);
+#else
     // Preserve shadows/midtones; roll highlights smoothly into SDR white.
     if(level>.75) {
         float excess=level-.75;
@@ -126,6 +136,7 @@ float4 main(float2 uv:TEXCOORD0):COLOR0 {
     encoded.g=light.g<=.0031308?12.92*light.g:1.055*pow(light.g,1/2.4)-.055;
     encoded.b=light.b<=.0031308?12.92*light.b:1.055*pow(light.b,1/2.4)-.055;
     return float4(encoded,1);
+#endif
 }
 )";
 float SdrWhite(HMONITOR monitor) {
@@ -259,7 +270,9 @@ struct HdrPresenter::Impl {
     ComPtr<ID3D11PixelShader> ps;
     ComPtr<ID3D11Buffer> levels;
     ComPtr<IDirect3DTexture9> shared9;
-    ComPtr<IDirect3DTexture9> cleanSdr;
+    ComPtr<IDirect3DTexture9> cleanSdr, cleanPq;
+    ComPtr<IDirect3DPixelShader9> pqShader;
+    bool pqReady=false;
     ComPtr<IDirect3DTexture9> presetDisplay;
     LegacyComposite9 legacy;
     LegacyComposite9 spout;
@@ -367,17 +380,12 @@ void HdrPresenter::Reset(){p.reset();}
 void HdrPresenter::RequestSdr() {
     if (p) p->switchingToSdr=true;
 }
-bool HdrPresenter::FinishSdrTransition(HRESULT presentResult) {
-    if (!p || !p->switchingToSdr) return false;
-    if (presentResult==S_OK) {
-        // Let the compositor pick up the first SDR frame before removing
-        // the HDR child. This wait only runs when switching back to SDR.
-        if (p->childShown) DwmFlush();
-        Reset();
-    } else if (presentResult==S_PRESENT_OCCLUDED || FAILED(presentResult)) {
-        Reset();
-    }
-    return presentResult==S_PRESENT_OCCLUDED;
+void HdrPresenter::FinishSdrTransition() {
+    if (!p || !p->switchingToSdr) return;
+    // The flip-model child can occlude its D3D9 parent indefinitely. Uncover
+    // the parent just before presenting the new frame, even after a lost scene.
+    if (p->childShown) ShowWindow(p->child, SW_HIDE);
+    Reset();
 }
 bool HdrPresenter::Active()const{return p&&p->chain&&!p->switchingToSdr;}
 bool HdrPresenter::Prepare(IDirect3DDevice9* source,HWND window,std::wstring& reason){
@@ -402,6 +410,7 @@ bool HdrPresenter::BeginFrame(IDirect3DDevice9* source){
     if(!p||source!=p->sourceDevice.Get()||p->originalTarget)return false;
     p->spoutReady=false;
     p->exportReady=false;
+    p->pqReady=false;
     auto now=std::chrono::steady_clock::now();
     if (now>=p->nextWhiteRead) {
         p->whiteNits=SdrWhite(p->displayInfo.Monitor);
@@ -479,7 +488,30 @@ bool HdrPresenter::CaptureSdrExport(IDirect3DDevice9* source) {
     float values[]={white,(std::max)(white,settings.peak>0?settings.peak:report),settings.highlights,settings.compression},saved[4];
     source->GetPixelShaderConstantF(0,saved,1);source->SetPixelShaderConstantF(0,values,1);
     p->exportReady=CopyHdrTexture9(source,p->shared9.Get(),destination.Get(),p->sdrExport.Get(),true);
+    if (Recording::WantsHdr() && Recording::FrameDue()) {
+        if (!p->pqShader) {
+            const D3D_SHADER_MACRO macros[]={{"RECORD_PQ","1"},{nullptr,nullptr}};
+            auto compile=reinterpret_cast<decltype(&D3DCompile)>(GetProcAddress(p->compiler.handle,"D3DCompile"));
+            ComPtr<ID3DBlob> code;
+            if (compile && SUCCEEDED(compile(exportShader,strlen(exportShader),nullptr,macros,nullptr,
+                "main","ps_3_0",D3DCOMPILE_OPTIMIZATION_LEVEL3,0,&code,nullptr)))
+                source->CreatePixelShader(static_cast<DWORD*>(code->GetBufferPointer()),&p->pqShader);
+        }
+        if (p->pqShader && !p->cleanPq)
+            source->CreateTexture(p->width,p->height,1,D3DUSAGE_RENDERTARGET,D3DFMT_A2R10G10B10,
+                                  D3DPOOL_DEFAULT,&p->cleanPq,nullptr);
+        ComPtr<IDirect3DSurface9> pq;
+        p->pqReady=p->cleanPq && SUCCEEDED(p->cleanPq->GetSurfaceLevel(0,&pq)) &&
+            CopyHdrTexture9(source,p->shared9.Get(),pq.Get(),p->pqShader.Get(),true);
+        if (!p->pqReady) Recording::FallbackToSdr();
+    } else if (!Recording::WantsHdr()) {
+        p->cleanPq.Reset();
+    }
     source->SetPixelShaderConstantF(0,saved,1);return p->exportReady;
+}
+bool HdrPresenter::GetRecordingExport(IDirect3DSurface9** surface) const {
+    if (!Recording::WantsHdr()) return GetSdrExport(surface);
+    return surface && p && p->pqReady && SUCCEEDED(p->cleanPq->GetSurfaceLevel(0,surface));
 }
 bool HdrPresenter::GetSdrExport(IDirect3DSurface9** surface) const {
     return surface && p && p->exportReady && SUCCEEDED(p->cleanSdr->GetSurfaceLevel(0,surface));

@@ -17,8 +17,7 @@ public:
     ~HdrPresenter();
     void Reset();
     void RequestSdr();
-    // True when the old HDR window was removed after an occluded SDR present.
-    bool FinishSdrTransition(HRESULT presentResult);
+    void FinishSdrTransition();
     bool Prepare(IDirect3DDevice9* source, HWND window, std::wstring& reason);
     bool BeginFrame(IDirect3DDevice9* source);
     bool EndFrame(IDirect3DDevice9* source);
@@ -30,6 +29,7 @@ public:
     bool EndLegacyComposite(IDirect3DDevice9* source, bool expandHighlights = true);
     bool ExpandPresetHighlights(IDirect3DDevice9* source); // inside scene, before overlays
     bool CaptureSdrExport(IDirect3DDevice9* source); // inside the scene, after overlays
+    bool GetRecordingExport(IDirect3DSurface9** surface) const;
     bool GetSdrExport(IDirect3DSurface9** surface) const; // caller releases
     bool BeginSpoutExport(IDirect3DDevice9* source);
     bool EndSpoutExport(IDirect3DDevice9* source);

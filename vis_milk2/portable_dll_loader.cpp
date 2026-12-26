@@ -279,7 +279,7 @@ namespace BeatDropPortableDll
                 return reportFailure(name, GetLastError() == ERROR_BAD_EXE_FORMAT);
         }
 #ifndef _DEBUG
-        for (const char* name : {kAvutil, kAvcodec, kAvformat, kSwscale})
+        for (const char* name : {kAvutil, kSwresample, kAvcodec, kAvformat, kSwscale})
         {
             const HRESULT loaded = ResolveFFmpegImports(name);
             if (FAILED(loaded))

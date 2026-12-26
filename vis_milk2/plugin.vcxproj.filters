@@ -136,6 +136,12 @@
     <ClCompile Include="portable_dll_loader.cpp">
       <Filter>library\audio</Filter>
     </ClCompile>
+    <ClCompile Include="minih264.c">
+      <Filter>library\sources</Filter>
+    </ClCompile>
+    <ClCompile Include="recording.cpp">
+      <Filter>library\sources</Filter>
+    </ClCompile>
     <ClCompile Include="hdr.cpp">
       <Filter>library\sources</Filter>
     </ClCompile>
@@ -274,6 +280,9 @@
     </ClInclude>
     <ClInclude Include="..\audio\audiodevicehandler.h">
       <Filter>library\audio-headers</Filter>
+    </ClInclude>
+    <ClInclude Include="recording.h">
+      <Filter>library\headers</Filter>
     </ClInclude>
     <ClInclude Include="hdr.h">
       <Filter>library\headers</Filter>

@@ -279,6 +279,7 @@ int wmain(int argc, wchar_t** argv)
 #pragma comment(lib, "version.lib")
 
 #include "plugin.h"
+#include "recording.h"
 #include "resource.h"
 #include "pluginshell.h"
 #include "Milkdrop2PcmVisualizer.h"
@@ -707,6 +708,7 @@ namespace
         if (WaitForSingleObject(crashReporter.request, INFINITE) != WAIT_OBJECT_0 ||
             InterlockedCompareExchange(&crashReporter.state, ReporterIdle, ReporterIdle) != ReportingCrash)
             return 0;
+        Recording::RequestCrashSave();
         FormatCrashReport();
 
         // Build the native dialog in memory so the executable needs no extra resources.
@@ -1894,6 +1896,7 @@ unsigned __stdcall CreateWindowAndRun(void* data) {
 		////////////////////////////////////////////////////////////////////////////////////////////////
     }
 
+    Recording::Shutdown();
     // The precache worker calls into the plugin and must finish before plugin
     // state and Direct3D resources are torn down.
     CloseWebcamOpacityDialog();

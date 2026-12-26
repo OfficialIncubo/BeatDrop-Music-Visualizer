@@ -891,6 +891,7 @@ public:
 	    void		LaunchCustomMessage(int nMsgNum);
 	    void		ReadCustomMessages();
 	    void		LaunchSongTitleAnim();
+        void        ToggleRecording();
         void        CaptureScreenshot();
         bool        CaptureScreenshotWithFilename(wchar_t* outFilename, size_t outFilenameSize);
 
