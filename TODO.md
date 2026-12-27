@@ -8,9 +8,6 @@
 * \[x] Desktop Mode: https://github.com/OfficialIncubo/BeatDrop-Music-Visualizer/issues/20
 * \[ ] Config Panel Program (GUI based) - migrated to BeatDrop GUI/BeatDrop VJ; coming soon
 * \[ ] TCP relay support + Android/iOS Remote
-### New Hardcut Modes (0/2):
-* \[ ] BPM (1/4/8/16/32 beats)
-* \[ ] Improved Kinetronix (Visikord) Hardcut Mode (with BPM Algorithm)
 
 # For the next (or further) version of BeatDrop
 (+ means next or further versions)
@@ -32,6 +29,10 @@ v1.7 (Codename: The new horizon of visuals):
 - [ ] Choose where the custom waveform/shape wants to draw: normal, background (like v1.05 beta), buffer A, B, C, D, comp and top
 - [ ] New custom shapes/waves loading UI, easy to choose
 - [ ] New BPM detection and audio analysis variables (see MilkDrop 3's changelog)
+### New Hardcut Modes (0/2):
+* \[ ] BPM (1/4/8/16/32 beats)
+* \[ ] Improved Kinetronix (Visikord) Hardcut Mode (with BPM Algorithm)
+- [ ] New webcam shader variables (see MilkDrop 3's changelog)
 - [ ] New UI, mouse friendly, easy to interact
 
 v1.6.1+:
