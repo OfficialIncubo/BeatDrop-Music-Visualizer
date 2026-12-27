@@ -2259,21 +2259,21 @@ void CPlugin::GetSafeBlurMinMax(CState* pState, float* blur_min, float* blur_max
     if (blur_max[0] - blur_min[0] < fMinDist) {
         float avg = (blur_min[0] + blur_max[0])*0.5f;
         blur_min[0] = avg - fMinDist*0.5f;
-        blur_max[0] = avg - fMinDist*0.5f;
+        blur_max[0] = avg + fMinDist*0.5f;
     }
     blur_max[1] = min(blur_max[0], blur_max[1]);
     blur_min[1] = max(blur_min[0], blur_min[1]);
     if (blur_max[1] - blur_min[1] < fMinDist) {
         float avg = (blur_min[1] + blur_max[1])*0.5f;
         blur_min[1] = avg - fMinDist*0.5f;
-        blur_max[1] = avg - fMinDist*0.5f;
+        blur_max[1] = avg + fMinDist*0.5f;
     }
     blur_max[2] = min(blur_max[1], blur_max[2]);
     blur_min[2] = max(blur_min[1], blur_min[2]);
     if (blur_max[2] - blur_min[2] < fMinDist) {
         float avg = (blur_min[2] + blur_max[2])*0.5f;
         blur_min[2] = avg - fMinDist*0.5f;
-        blur_max[2] = avg - fMinDist*0.5f;
+        blur_max[2] = avg + fMinDist*0.5f;
     }
 }
 
@@ -2281,13 +2281,16 @@ void CPlugin::BlurPasses()
 {
     #if (NUM_BLUR_TEX>0)
 
-        // Note: Blur is currently a little funky.  It blurs the *current* frame after warp;
+		// Note: Blur is currently a little funky.  It blurs the *current* frame after warp;
         //         this way, it lines up well with the composite pass.  However, if you switch
         //         presets instantly, to one whose *warp* shader uses the blur texture,
         //         it will be outdated (just for one frame).  Oh well.
         //       This also means that when sampling the blurred textures in the warp shader,
         //         they are one frame old.  This isn't too big a deal.  Getting them to match
         //         up for the composite pass is probably more important.
+
+        // New: Match sampler_main in ApplyShaderParams. The warp target is still
+        // missing the shapes and waves that will be drawn later in this frame.
 
         LPDIRECT3DDEVICE9 lpDevice = GetDevice();
         if (!lpDevice)
@@ -2319,25 +2322,17 @@ void CPlugin::BlurPasses()
             lpDevice->SetTexture(i, NULL);
 
         // set up fullscreen quad
-        MYVERTEX v[4];
+        MYVERTEX v[4] = {};
 
-        v[0].x = -1;
-        v[0].y = -1;
-        v[1].x =  1;
-        v[1].y = -1;
-        v[2].x = -1;
-        v[2].y =  1;
-        v[3].x =  1;
-        v[3].y =  1;
 
-        v[0].tu = 0;    //kiv: upside-down?
-        v[0].tv = 0;
+        v[0].tu = 0;
+        v[0].tv = 1;
         v[1].tu = 1;
-        v[1].tv = 0;
+        v[1].tv = 1;
         v[2].tu = 0;
-        v[2].tv = 1;
+        v[2].tv = 0;
         v[3].tu = 1;
-        v[3].tv = 1;
+        v[3].tv = 0;
 
         const float w[8] = { 4.0f, 3.8f, 3.5f, 2.9f, 1.9f, 1.2f, 0.7f, 0.3f };  //<- user can specify these
         float edge_darken = (float)*m_pState->var_pf_blur1_edge_darken;
@@ -2380,8 +2375,8 @@ void CPlugin::BlurPasses()
             LPD3DXCONSTANTTABLE pCT = m_BlurShaders[i%2].ps.CT;
             D3DXHANDLE* h = m_BlurShaders[i%2].ps.params.const_handles;
 
-            int srcw = (i==0) ? GetWidth() : m_nBlurTexW[i-1];
-            int srch = (i==0) ? GetHeight() : m_nBlurTexH[i-1];
+            int srcw = (i==0) ? m_nTexSizeX : m_nBlurTexW[i-1];
+            int srch = (i==0) ? m_nTexSizeY : m_nBlurTexH[i-1];
             D3DXVECTOR4 srctexsize = D3DXVECTOR4( (float)srcw, (float)srch, 1.0f/(float)srcw, 1.0f/(float)srch );
 
             float fscale_now = fscale[i/2];
@@ -2438,7 +2433,14 @@ void CPlugin::BlurPasses()
                 }
             }
 
-            // draw fullscreen quad
+			// draw fullscreen quad
+            // Align D3D9 raster centers to the destination texels at every blur level.
+            const float dx = 1.0f / m_nBlurTexW[i];
+            const float dy = 1.0f / m_nBlurTexH[i];
+            v[0].x = v[2].x = -1.0f - dx;
+            v[1].x = v[3].x =  1.0f - dx;
+            v[0].y = v[1].y = -1.0f + dy;
+            v[2].y = v[3].y =  1.0f + dy;
             lpDevice->DrawPrimitiveUP(D3DPT_TRIANGLESTRIP, 2, v, sizeof(MYVERTEX));
 
             // clear texture bindings
@@ -3212,8 +3214,9 @@ void CPlugin::DrawCustomShapes(bool background)
                     SPRITEVERTEX v[512];  // for textured shapes (has texcoords)
                     WFVERTEX v2[512];     // for untextured shapes + borders
 
-                    v[0].x = (float)(*pState->m_shape[i].var_pf_x* 2-1);// * ASPECT;
-                    v[0].y = (float)(*pState->m_shape[i].var_pf_y*-2+1);
+                    v[0].x = (float)(*pState->m_shape[i].var_pf_x * 2 - 1);
+                    // PrepareFor2DDrawing uses a negative orthographic height.
+                    v[0].y = (float)(1 - *pState->m_shape[i].var_pf_y * 2);
                     v[0].z = 0;
                     v[0].tu = 0.5f;
                     v[0].tv = 0.5f;
@@ -3228,20 +3231,21 @@ void CPlugin::DrawCustomShapes(bool background)
                         ((((int)(*pState->m_shape[i].var_pf_g2 * 255)) & 0xFF) <<  8) |
                         ((((int)(*pState->m_shape[i].var_pf_b2 * 255)) & 0xFF)      );
 
+                    const float scaleX = m_bScreenDependentRenderMode ? 1.0f : m_fAspectY;
+                    const float radius = (float)*pState->m_shape[i].var_pf_rad;
+                    const float angle = (float)*pState->m_shape[i].var_pf_ang;
+                    const float texAngle = (float)*pState->m_shape[i].var_pf_tex_ang;
+                    const float texZoom = (float)*pState->m_shape[i].var_pf_tex_zoom;
+                    const float texRadius = texZoom != 0 ? 0.5f / texZoom : 0.0f;
+                    constexpr float pi = 3.1415927f;
                     for (int j=1; j<sides+1; j++)
                     {
-                        float t = (j-1)/(float)sides;
-						if (m_bScreenDependentRenderMode)
-						v[j].x = v[0].x + (float)*pState->m_shape[i].var_pf_rad*cosf(t*3.1415927f*2 + (float)*pState->m_shape[i].var_pf_ang + 3.1415927f*0.25f);
-						else
-                        v[j].x = v[0].x + (float)*pState->m_shape[i].var_pf_rad*cosf(t*3.1415927f*2 + (float)*pState->m_shape[i].var_pf_ang + 3.1415927f*0.25f)*m_fAspectY;  // DON'T TOUCH!
-                        v[j].y = v[0].y + (float)*pState->m_shape[i].var_pf_rad*sinf(t*3.1415927f*2 + (float)*pState->m_shape[i].var_pf_ang + 3.1415927f*0.25f);  // DON'T TOUCH!
+                        const float phase = (j-1)/(float)sides * (2*pi) + pi*0.25f;
+                        v[j].x = v[0].x + radius * cosf(phase + angle) * scaleX;
+                        v[j].y = v[0].y + radius * sinf(phase + angle);
                         v[j].z = 0;
-						if (m_bScreenDependentRenderMode)
-						v[j].tu = v[0].tu + 0.5f*cosf(t*3.1415927f*2 + (float)*pState->m_shape[i].var_pf_tex_ang + 3.1415927f*0.25f)/((float)*pState->m_shape[i].var_pf_tex_zoom);
-						else
-                        v[j].tu = v[0].tu + 0.5f*cosf(t*3.1415927f*2 + (float)*pState->m_shape[i].var_pf_tex_ang + 3.1415927f*0.25f)/((float)*pState->m_shape[i].var_pf_tex_zoom)*m_fAspectY;  // DON'T TOUCH!
-                        v[j].tv = v[0].tv + 0.5f*sinf(t*3.1415927f*2 + (float)*pState->m_shape[i].var_pf_tex_ang + 3.1415927f*0.25f)/((float)*pState->m_shape[i].var_pf_tex_zoom);  // DON'T TOUCH!
+                        v[j].tu = v[0].tu + texRadius * cosf(phase + texAngle) * scaleX;
+                        v[j].tv = v[0].tv + texRadius * sinf(phase + texAngle);
                         v[j].Diffuse = v[1].Diffuse;
                     }
                     v[sides+1] = v[1];
@@ -3263,6 +3267,16 @@ void CPlugin::DrawCustomShapes(bool background)
                         if (capture.texture || !background)
                         {
                             lpDevice->SetTexture(0, capture.texture ? capture.texture.get() : m_lpVS[0]);
+                            // Until the first snapshot is available, center the live
+                            // feedback sample on the same point as the snapshot.
+                            if (!capture.texture)
+                            {
+                                for (int j = 0; j < sides+2; ++j)
+                                {
+                                    v[j].tu += capture.centerX - 0.5f;
+                                    v[j].tv += capture.centerY - 0.5f;
+                                }
+                            }
                             // Legacy shapes inherit the sampler, including clamp after the blur pass.
                             const ScopedTextureAddress shapeAddress(lpDevice, *pState->m_shape[i].var_pf_x_wrap_mode,
                                 *pState->m_shape[i].var_pf_y_wrap_mode);
@@ -3314,7 +3328,14 @@ void CPlugin::DrawCustomShapes(bool background)
                         {
 			                switch(it)
 			                {
-			                case 0: break;
+			                case 0:
+			                    if (its == 4)
+			                        for (j=1; j<sides+2; ++j)
+			                        {
+			                            v2[j].x -= 0.5f * x_inc;
+			                            v2[j].y -= 0.5f * y_inc;
+			                        }
+			                    break;
 			                case 1: for (j=0; j<sides+2; j++) v2[j].x += x_inc; break;		// draw fat dots
 			                case 2: for (j=0; j<sides+2; j++) v2[j].y += y_inc; break;		// draw fat dots
 			                case 3: for (j=0; j<sides+2; j++) v2[j].x -= x_inc; break;		// draw fat dots
@@ -3651,16 +3672,8 @@ void CPlugin::DrawCustomWaves(bool background, bool publishWaveValues)
                             NSEEL_code_execute(pState->m_wave[i].m_pp_codehandle);
                         #endif
 
-						if (m_bScreenDependentRenderMode)
-						{
-							v[j].x = (float)(*pState->m_wave[i].var_pp_x*2-1);
-							v[j].y = (float)(*pState->m_wave[i].var_pp_y*-2+1);
-						}
-						else
-						{
-							v[j].x = (float)(*pState->m_wave[i].var_pp_x*2-1)*m_fInvAspectX;
-							v[j].y = (float)(*pState->m_wave[i].var_pp_y*-2+1)*m_fInvAspectY;
-						}
+                        v[j].x = (float)(*pState->m_wave[i].var_pp_x * 2 - 1);
+                        v[j].y = (float)(1 - *pState->m_wave[i].var_pp_y * 2);
                         v[j].z = 0;
                         v[j].Diffuse =
                             ((((int)(*pState->m_wave[i].var_pp_a * 255 * alpha_mult)) & 0xFF) << 24) |
@@ -3690,6 +3703,33 @@ void CPlugin::DrawCustomWaves(bool background, bool publishWaveValues)
                             pState->w_values_from_wave[wi] = *pState->m_wave[i].var_pp_q[wi];
                     }
 
+                    bool snapToEdge = false;
+                    float edgeRowY = 0.0f;
+                    // Clamped feedback can sample only the outermost row. Preserve
+                    // flat edge lines authored within one legacy 512px texel of it.
+                    if (nSamples > 1 && !pState->m_wave[i].bUseDots &&
+                        *pState->var_pf_wrap <= m_fSnapPoint)
+                    {
+                        const float edge = *pState->var_pf_dy < 0 ? 1.0f : -1.0f;
+                        const float depth = 1.0f - edge * v[0].y;
+                        if (fabs(*pState->var_pf_dy) >= 1 && depth >= 0 && depth <= 2.0f / 512)
+                        {
+                            int k = 1;
+                            while (k < nSamples && v[k].y == v[0].y)
+                                ++k;
+                            snapToEdge = (k == nSamples);
+                            edgeRowY = edge > 0 ? 1.0f - 2.0f / m_nTexSizeY : -1.0f;
+                        }
+                    }
+
+                    const float waveScaleX = m_bScreenDependentRenderMode ? 1.0f : m_fInvAspectX;
+                    const float waveScaleY = m_bScreenDependentRenderMode ? 1.0f : m_fInvAspectY;
+                    for (int j = 0; j < nSamples; ++j)
+                    {
+                        v[j].x *= waveScaleX;
+                        v[j].y = snapToEdge ? edgeRowY : v[j].y * waveScaleY;
+                    }
+
                     // 3. smooth it
                     WFVERTEX v2[2048];
                     WFVERTEX *pVerts = v;
@@ -3715,7 +3755,14 @@ void CPlugin::DrawCustomWaves(bool background, bool publishWaveValues)
                     {
 			            switch(it)
 			            {
-			            case 0: break;
+			            case 0:
+			                if (its == 4)
+			                    for (j=0; j<nSamples; ++j)
+			                    {
+			                        pVerts[j].x -= 0.5f * x_inc;
+			                        pVerts[j].y -= 0.5f * y_inc;
+			                    }
+			                break;
 			            case 1: for (j=0; j<nSamples; j++) pVerts[j].x += x_inc; break;		// draw fat dots
 			            case 2: for (j=0; j<nSamples; j++) pVerts[j].y += y_inc; break;		// draw fat dots
 			            case 3: for (j=0; j<nSamples; j++) pVerts[j].x -= x_inc; break;		// draw fat dots
@@ -5184,7 +5231,14 @@ void CPlugin::DrawWave(float *fL, float *fR)
 
 			switch(it)
 			{
-			case 0: break;
+			case 0:
+			    if (drawing_its == 4)
+			        for (j=0; j<nVerts1; ++j)
+			        {
+			            pVerts[j].x -= 0.5f * x_inc;
+			            pVerts[j].y -= 0.5f * y_inc;
+			        }
+			    break;
 			case 1: for (j=0; j<nVerts1; j++) pVerts[j].x += x_inc; break;		// draw fat dots
 			case 2: for (j=0; j<nVerts1; j++) pVerts[j].y += y_inc; break;		// draw fat dots
 			case 3: for (j=0; j<nVerts1; j++) pVerts[j].x -= x_inc; break;		// draw fat dots
@@ -5310,19 +5364,20 @@ void CPlugin::DrawPresetBordersAndCenter()
 				v3[2].y = -fOuterRad;
 				v3[3].y = -fInnerRad;
 
+				// Rotate about the origin, then align the border to pixel edges.
 				for (int rot=0; rot<4; rot++)
 				{
-		            lpDevice->DrawPrimitiveUP(D3DPT_TRIANGLEFAN, 2, (LPVOID)v3, sizeof(WFVERTEX));
-
-					// rotate by 90 degrees
+					WFVERTEX strip[4];
 					for (int v=0; v<4; v++)
 					{
-						float t = 1.570796327f;
-						float x = v3[v].x;
-						float y = v3[v].y;
-						v3[v].x = x*cosf(t) - y*sinf(t);
-						v3[v].y = x*sinf(t) + y*cosf(t);
+						strip[v] = v3[v];
+						strip[v].x -= 1.0f / m_nTexSizeX;
+						strip[v].y -= 1.0f / m_nTexSizeY;
+						const float x = v3[v].x;
+						v3[v].x = -v3[v].y;
+						v3[v].y = x;
 					}
+					lpDevice->DrawPrimitiveUP(D3DPT_TRIANGLEFAN, 2, strip, sizeof(WFVERTEX));
 				}
 			}
 		}

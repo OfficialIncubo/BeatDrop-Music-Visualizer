@@ -37,21 +37,19 @@ void PS( float2 uv       : TEXCOORD,
 
     #define w_div   _c6.x
 
-    // note: if you just take one sample at exactly uv.xy, you get an avg of 4 pixels.
-    //float2 uv2 = uv.xy;// + srctexsize.zw*float2(-0.5,-0.5);
-    float2 uv2 = uv.xy + srctexsize.zw*float2(1,0);     // + moves blur UP, LEFT by TWO-pixel increments! (since texture is 1/2 the size of blur1_ps)
+    // The draw maps destination pixel centers to centered source UVs.
 
     float3 blur = 
-            ( tex2D( sampler_main, uv2 + float2(0, d1*srctexsize.w) ).xyz
-            + tex2D( sampler_main, uv2 + float2(0,-d1*srctexsize.w) ).xyz)*w1 +
-            ( tex2D( sampler_main, uv2 + float2(0, d2*srctexsize.w) ).xyz
-            + tex2D( sampler_main, uv2 + float2(0,-d2*srctexsize.w) ).xyz)*w2
+            ( tex2D( sampler_main, uv + float2(0, d1*srctexsize.w) ).xyz
+            + tex2D( sampler_main, uv + float2(0,-d1*srctexsize.w) ).xyz)*w1 +
+            ( tex2D( sampler_main, uv + float2(0, d2*srctexsize.w) ).xyz
+            + tex2D( sampler_main, uv + float2(0,-d2*srctexsize.w) ).xyz)*w2
             ;
     blur.xyz *= w_div;
 
     // tone it down at the edges:  (only happens on 1st X pass!)
     float t = min( min(uv.x, uv.y), 1-max(uv.x,uv.y) );
-    t = sqrt(t);
+    t = sqrt(max(t, 0.0));
     t = edge_darken_c1 + edge_darken_c2*saturate(t*edge_darken_c3);
     blur.xyz *= t;
     
