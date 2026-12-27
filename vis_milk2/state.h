@@ -438,6 +438,8 @@ public:
 	double *var_pf_mv_b;
 	double *var_pf_mv_a;
 	double *var_pf_monitor;
+	double *var_pf_monitor2;
+	double *var_pf_monitor3;
 	double *var_pf_echo_zoom, *var_pf_echo_alpha, *var_pf_echo_orient;
     // new in v1.04:
 	double *var_pf_wave_usedots, *var_pf_wave_thick, *var_pf_wave_additive, *var_pf_wave_brighten;
@@ -485,6 +487,8 @@ public:
 	double q_values_after_init_code[NUM_Q_VAR];
     double w_values_from_wave[NUM_W_VAR] = {};
     double monitor_after_init_code;
+    double monitor2_after_init_code;
+    double monitor3_after_init_code;
 
     float GetPresetStartTime() { return m_fPresetStartTime; }
     float m_fPresetStartTime;

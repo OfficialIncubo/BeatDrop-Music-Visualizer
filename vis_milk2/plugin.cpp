@@ -6231,6 +6231,10 @@ void CPlugin::MyRenderUI(
             SelectFont(SIMPLE_FONT);
             swprintf(buf, L" %s: %6.4f", wasabiApiLangString(IDS_PF_MONITOR), (float)(*m_pState->var_pf_monitor));
             MyTextOut_Shadow(buf, MTO_UPPER_RIGHT);
+            swprintf(buf, L" %s2: %6.4f", wasabiApiLangString(IDS_PF_MONITOR), *m_pState->var_pf_monitor2);
+            MyTextOut_Shadow(buf, MTO_UPPER_RIGHT);
+            swprintf(buf, L" %s3: %6.4f", wasabiApiLangString(IDS_PF_MONITOR), *m_pState->var_pf_monitor3);
+            MyTextOut_Shadow(buf, MTO_UPPER_RIGHT);
             swprintf(buf, L"%s %s %6.4f", ((double)mysound.imm_rel[0] >= 1.3) ? L"+" : L" ", L"bass:", (float)(*m_pState->var_pf_bass));
             MyTextOut_Shadow(buf, MTO_UPPER_RIGHT);
             swprintf(buf, L"%s %s %6.4f", ((double)mysound.imm_rel[1] >= 1.3) ? L"+" : L" ", L"mid:", (float)(*m_pState->var_pf_mid));

@@ -852,6 +852,8 @@ void CState::RegisterBuiltInVariables(int flags)
 	    var_pf_mv_b		= NSEEL_VM_regvar(m_pf_eel, "mv_b");
 	    var_pf_mv_a		= NSEEL_VM_regvar(m_pf_eel, "mv_a");
 	    var_pf_monitor  = NSEEL_VM_regvar(m_pf_eel, "monitor");
+	    var_pf_monitor2 = NSEEL_VM_regvar(m_pf_eel, "monitor2");
+	    var_pf_monitor3 = NSEEL_VM_regvar(m_pf_eel, "monitor3");
 	    var_pf_echo_zoom   = NSEEL_VM_regvar(m_pf_eel, "echo_zoom");
 	    var_pf_echo_alpha  = NSEEL_VM_regvar(m_pf_eel, "echo_alpha");
 	    var_pf_echo_orient = NSEEL_VM_regvar(m_pf_eel, "echo_orient");
@@ -2223,6 +2225,8 @@ void CState::RecompileExpressions(int flags, int bReInit)
 		// --- Reset monitor variable on recompile ---
 		monitor_after_init_code = 0;
 		*var_pf_monitor = 0;
+		monitor2_after_init_code = *var_pf_monitor2 = 0;
+		monitor3_after_init_code = *var_pf_monitor3 = 0;
 
 		// --- Reset per-frame q variables on recompile ---
 		for (int vi = 0; vi < NUM_Q_VAR; vi++)
@@ -2324,6 +2328,8 @@ void CState::RecompileExpressions(int flags, int bReInit)
                     for (int vi=0; vi<NUM_Q_VAR; vi++)
 				        q_values_after_init_code[vi] = 0;
                     monitor_after_init_code = 0;
+                    monitor2_after_init_code = 0;
+                    monitor3_after_init_code = 0;
 			    }
 			    else
 			    {
@@ -2339,6 +2345,8 @@ void CState::RecompileExpressions(int flags, int bReInit)
                     for (int vi=0; vi<NUM_Q_VAR; vi++)
 				        q_values_after_init_code[vi] = *var_pf_q[vi];
                     monitor_after_init_code = *var_pf_monitor;
+                    monitor2_after_init_code = *var_pf_monitor2;
+                    monitor3_after_init_code = *var_pf_monitor3;
 
 				    NSEEL_code_free(pf_codehandle_init);
 				    pf_codehandle_init = NULL;

@@ -667,6 +667,8 @@ void CPlugin::LoadPerFrameEvallibVars(CState* pState)
         if (!(pState->local_pf_w & (1u << wi)))
             *pState->var_pf_w[wi] = pState->w_values_from_wave[wi];
     *pState->var_pf_monitor     = pState->monitor_after_init_code;
+    *pState->var_pf_monitor2    = pState->monitor2_after_init_code;
+    *pState->var_pf_monitor3    = pState->monitor3_after_init_code;
 	*pState->var_pf_progress    = (GetTime() - m_fPresetStartTime) / (m_fNextPresetTime - m_fPresetStartTime);
 
 	// 2. vars that do NOT affect pixel motion: (eval at time==now)
@@ -897,6 +899,8 @@ void CPlugin::RunPerFrameEquations(int code)
 
         // save some things for next frame:
         pState->monitor_after_init_code = *pState->var_pf_monitor;
+        pState->monitor2_after_init_code = *pState->var_pf_monitor2;
+        pState->monitor3_after_init_code = *pState->var_pf_monitor3;
 
         // save some things for per-vertex code:
         for (int vi=0; vi<NUM_Q_VAR; vi++)
