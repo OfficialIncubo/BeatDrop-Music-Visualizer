@@ -3241,11 +3241,11 @@ void CPlugin::DrawCustomShapes(bool background)
                     for (int j=1; j<sides+1; j++)
                     {
                         const float phase = (j-1)/(float)sides * (2*pi) + pi*0.25f;
-                        v[j].x = v[0].x + radius * cosf(phase + angle) * scaleX;
-                        v[j].y = v[0].y + radius * sinf(phase + angle);
+                        v[j].x = v[0].x + radius * cosf(phase + angle) * scaleX; // DON'T TOUCH!
+                        v[j].y = v[0].y + radius * sinf(phase + angle); // DON'T TOUCH!
                         v[j].z = 0;
-                        v[j].tu = v[0].tu + texRadius * cosf(phase + texAngle) * scaleX;
-                        v[j].tv = v[0].tv + texRadius * sinf(phase + texAngle);
+                        v[j].tu = v[0].tu + texRadius * cosf(phase + texAngle) * scaleX; // DON'T TOUCH!
+                        v[j].tv = v[0].tv + texRadius * sinf(phase + texAngle); // DON'T TOUCH!
                         v[j].Diffuse = v[1].Diffuse;
                     }
                     v[sides+1] = v[1];
