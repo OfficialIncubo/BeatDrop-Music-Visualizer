@@ -5177,24 +5177,25 @@ bool CPlugin::LoadShaderFromMemory( const char* szOrigShaderText, char* szFn, ch
                 saved = false;
         }
 
-        wchar_t message[1024] = {};
-        const int length = (int)(log.size() > 700 ? 700 : log.size());
-        MultiByteToWideChar(CP_ACP, 0, log.data(), length, message, 800);
-        if (log.size() > 700)
-            wcscat_s(message, L"...");
+        std::wstring message;
         if (saved)
-        {
-            wcscat_s(message, L"\n\nFull report saved to ");
-            wcscat_s(message, name);
-        }
+            message = L"Full shader error log saved to\n" + path + L"\n\n";
         else
-            wcscat_s(message, L"\n\nCould not save the shader error log.");
-        dumpmsg(message);
+            message = L"Could not save the full shader error log to\n" + path + L"\n\n";
+
+        wchar_t preview[801] = {};
+        const int length = (int)(log.size() > 700 ? 700 : log.size());
+        const int converted = MultiByteToWideChar(CP_ACP, 0, log.data(), length, preview, 800);
+        if (converted > 0)
+            message.append(preview, converted);
+        if (log.size() > 700)
+            message += L"...";
+        dumpmsg(&message[0]);
         if (bHardErrors)
-            MessageBoxW(GetPluginWindow(), message, wasabiApiLangString(IDS_MILKDROP_ERROR, title, 64),
+            MessageBoxW(GetPluginWindow(), message.c_str(), wasabiApiLangString(IDS_MILKDROP_ERROR, title, 64),
                 MB_OK | MB_SETFOREGROUND | MB_TOPMOST);
         else
-            AddError(message, 8.0f, ERR_PRESET, true);
+            AddError(&message[0], 8.0f, ERR_PRESET, true);
         return false;
     };
 
