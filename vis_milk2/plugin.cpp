@@ -4343,6 +4343,7 @@ bool CPlugin::LoadShaderFromFile( char* szFile, char* szFn, char* szProfile,
 // inside D3DXCompileShader, in the legacy d3dx9_31 compiler: a Pixel Life preset with an exact
 // 0.000 colour did it every time, 2026-10-30). In a plugin that takes the DAW down with it. Caught
 // here (SEH, so no C++ objects in this function) and reported as a failed compile instead.
+#include <malloc.h>
 static HRESULT D3DXCompileShaderNoCrash(LPCSTR text, UINT len, CONST D3DXMACRO* defines, LPD3DXINCLUDE include, LPCSTR fn, LPCSTR profile, DWORD flags,
     LPD3DXBUFFER* code, LPD3DXBUFFER* errors,
     LPD3DXCONSTANTTABLE* table, bool* crashed)
@@ -4355,6 +4356,8 @@ static HRESULT D3DXCompileShaderNoCrash(LPCSTR text, UINT len, CONST D3DXMACRO* 
     __except (GetExceptionCode() == EXCEPTION_ACCESS_VIOLATION || GetExceptionCode() == EXCEPTION_STACK_OVERFLOW
         || GetExceptionCode() == EXCEPTION_INT_DIVIDE_BY_ZERO ? EXCEPTION_EXECUTE_HANDLER : EXCEPTION_CONTINUE_SEARCH)
     {
+        if (GetExceptionCode() == EXCEPTION_STACK_OVERFLOW)
+            _resetstkoflw();
         *crashed = true;
         *code = NULL; *errors = NULL;
         if (table) *table = NULL; // whatever it had half-made is abandoned
@@ -5136,148 +5139,148 @@ bool CPlugin::LoadShaderFromMemory( const char* szOrigShaderText, char* szFn, ch
 
     // now really try to compile it.
 
-	bool failed=false;
-    int len = lstrlen(szShaderText);
-    bool bLoadedFromCache = false;
+    const int len = lstrlen(szShaderText);
+    const uint32_t checksum = crc32(szShaderText, len);
+    const bool cacheable = m_bShaderCaching && (!strcmp(szProfile, "ps_2_0") ||
+        !strcmp(szProfile, "ps_2_a") || !strcmp(szProfile, "ps_2_b") || !strcmp(szProfile, "ps_3_0"));
+    const bool model4 = !strcmp(szProfile, "ps_4_0");
+    const char* profile = szProfile;
+    DWORD flags = m_dwShaderFlags;
+    if (model4)
+        flags &= ~D3DXSHADER_USE_LEGACY_D3DX9_31_DLL;
 
-    uint32_t checksum = crc32(szShaderText, len);
-    if (m_bShaderCaching && (!strcmp(szProfile, "ps_2_0") || !strcmp(szProfile, "ps_2_a") || !strcmp(szProfile, "ps_2_b") || !strcmp(szProfile, "ps_3_0")))
+    bool retried = false;
+    bool crashed = false;
+    std::string diagnostics;
+    auto reportFailure = [&](HRESULT hr, const char* reason)
     {
-        pShaderByteCode = LoadShaderBytecodeFromFile(checksum, &szProfile[0]);
-    }
+        char header[512];
+        sprintf_s(header, "%s %s shader (%s, HRESULT 0x%08lX)\r\n%s\r\n",
+            profile, szWhichShader, (flags & D3DXSHADER_USE_LEGACY_D3DX9_31_DLL) ?
+            "legacy compiler" : "newer compiler", (unsigned long)hr, reason);
+        std::string log = header;
+        if (retried)
+            log += "The legacy compiler crashed before the retry.\r\n";
+        if (model4)
+            log += "Direct3D 9 supports up to ps_3_0. Select Pixel Shader 3.0 for this preset.\r\n";
+        log += diagnostics;
 
-    if (pShaderByteCode != NULL && !bCompileOnly) {
-        // restore ConstTable from bytecode
-        HRESULT hr = D3DXGetShaderConstantTable(
-            (DWORD*)pShaderByteCode->GetBufferPointer(),
-            ppConstTable // pass the pointer to pointer
-        );
+        // Keep the latest full report separate from background precache failures.
+        const wchar_t* name = bCompileOnly ? SUBDIR L"shader-precache-error.log" : SUBDIR L"shader-error.log";
+        const std::wstring path = std::wstring(m_szBaseDir) + name;
+        FILE* file = nullptr;
+        bool saved = false;
+        if (_wfopen_s(&file, path.c_str(), L"wb") == 0)
+        {
+            saved = fwrite(log.data(), 1, log.size(), file) == log.size();
+            if (fclose(file) != 0)
+                saved = false;
+        }
 
-        if (SUCCEEDED(hr))
-            bLoadedFromCache = true;
+        wchar_t message[1024] = {};
+        const int length = (int)(log.size() > 700 ? 700 : log.size());
+        MultiByteToWideChar(CP_ACP, 0, log.data(), length, message, 800);
+        if (log.size() > 700)
+            wcscat_s(message, L"...");
+        if (saved)
+        {
+            wcscat_s(message, L"\n\nFull report saved to ");
+            wcscat_s(message, name);
+        }
         else
-            SafeRelease(pShaderByteCode);
-    }
+            wcscat_s(message, L"\n\nCould not save the shader error log.");
+        dumpmsg(message);
+        if (bHardErrors)
+            MessageBoxW(GetPluginWindow(), message, wasabiApiLangString(IDS_MILKDROP_ERROR, title, 64),
+                MB_OK | MB_SETFOREGROUND | MB_TOPMOST);
+        else
+            AddError(message, 8.0f, ERR_PRESET, true);
+        return false;
+    };
 
-    if (!bLoadedFromCache)
+    auto createShader = [&]() -> HRESULT
     {
-        // guarded (D3DXCompileShaderNoCrash): a compiler crash is a failed compile.
-        bool crashed = false;
-        HRESULT hresult = D3DXCompileShaderNoCrash(
-            szShaderText,
-            len,
-            NULL,//CONST D3DXMACRO* pDefines,
-            NULL,//LPD3DXINCLUDE pInclude,
-            szFn,
-            szProfile,
-            m_dwShaderFlags,
-            &pShaderByteCode,
-            &m_pShaderCompileErrors,
-            ppConstTable,
-            &crashed);
+        const DWORD* code = static_cast<const DWORD*>(pShaderByteCode->GetBufferPointer());
+        if (profile[0] == 'v')
+            return GetDevice()->CreateVertexShader(code, (IDirect3DVertexShader9**)ppShader);
+        return GetDevice()->CreatePixelShader(code, (IDirect3DPixelShader9**)ppShader);
+    };
 
-        // if the legacy (d3dx9_31) compiler crashed, try once with the newer d3dx9_43 one.
-        if (crashed && (m_dwShaderFlags & D3DXSHADER_USE_LEGACY_D3DX9_31_DLL))
-        {
-            hresult = D3DXCompileShaderNoCrash(szShaderText, len, NULL, NULL, szFn, szProfile,
-                m_dwShaderFlags & ~D3DXSHADER_USE_LEGACY_D3DX9_31_DLL,
-                &pShaderByteCode, &m_pShaderCompileErrors, ppConstTable, &crashed);
-            dumpmsg(crashed ? L"Shader compiler crashed twice; the shader is skipped."
-                : L"Shader compiler crashed; compiled with d3dx9_43 instead");
-            // said on screen too, the crashed-twice case gets the usual compile error below.
-            if (!crashed && SUCCEEDED(hresult))
-            {
-                wchar_t note[] = L"Shader compiler crashed; compiled with the newer one instead";
-                AddErrorNotif(note);
-            }
-        }
-        if (D3D_OK != hresult)
-        {
-            failed = true;
-        }
-        // before we totally fail, let's try using ps_2_b instead of ps_2_a
-        if (failed && !crashed && !strcmp(szProfile, "ps_2_a"))
-        {
-            SafeRelease(m_pShaderCompileErrors);
-            if (D3D_OK == D3DXCompileShaderNoCrash(szShaderText, len, NULL, NULL, szFn,
-                "ps_2_b", m_dwShaderFlags, &pShaderByteCode, &m_pShaderCompileErrors, ppConstTable, &crashed))
-            {
-                failed = false;
-            }
-        }
-
-        if (failed)
-        {
-            wchar_t temp[1024];
-            swprintf(temp, wasabiApiLangString(IDS_ERROR_COMPILING_X_X_SHADER), szProfile, szWhichShader);
-            if (m_pShaderCompileErrors && m_pShaderCompileErrors->GetBufferSize() < MAX_SHADER_COMPILER_TEXT_LEN - 256)
-            {
-                lstrcatW(temp, L"\n\n");
-                lstrcatW(temp, AutoWide((char*)m_pShaderCompileErrors->GetBufferPointer()));
-            }
-            SafeRelease(m_pShaderCompileErrors);
-            dumpmsg(temp);
-            if (bHardErrors)
-                MessageBoxW(GetPluginWindow(), temp, wasabiApiLangString(IDS_MILKDROP_ERROR, title, 64), MB_OK | MB_SETFOREGROUND | MB_TOPMOST);
-            else {
-                AddError(temp, 8.0f, ERR_PRESET, true);
-            }
-            return false;
-        }
-
-        if (m_bShaderCaching && (!strcmp(szProfile, "ps_2_0") || !strcmp(szProfile, "ps_2_a") || !strcmp(szProfile, "ps_2_b") || !strcmp(szProfile, "ps_3_0")))
-            SaveShaderBytecodeToFile(pShaderByteCode, checksum, &szProfile[0]);
-    }
-
-    // load ok, create the shader
-    if (!bCompileOnly)
+    if (cacheable && !bCompileOnly)
     {
-        HRESULT hr = 1;
-        if (szProfile[0] == 'v')
+        pShaderByteCode = LoadShaderBytecodeFromFile(checksum, szProfile);
+        if (pShaderByteCode)
         {
-            hr = GetDevice()->CreateVertexShader((const unsigned long*)(pShaderByteCode->GetBufferPointer()), (IDirect3DVertexShader9**)ppShader);
-        }
-        else if (szProfile[0] == 'p')
-        {
-            hr = GetDevice()->CreatePixelShader((const unsigned long*)(pShaderByteCode->GetBufferPointer()), (IDirect3DPixelShader9**)ppShader);
-        }
-
-        if (hr != D3D_OK && bLoadedFromCache) {
-            // stale or incompatible cache file - recompile and retry once
+            HRESULT hr = D3DXGetShaderConstantTable(
+                static_cast<const DWORD*>(pShaderByteCode->GetBufferPointer()), ppConstTable);
+            if (SUCCEEDED(hr))
+                hr = createShader();
             SafeRelease(pShaderByteCode);
-            if (*ppConstTable) { (*ppConstTable)->Release(); *ppConstTable = NULL; }
+            if (SUCCEEDED(hr))
+                return true;
+            SafeRelease((*ppConstTable));
             *ppShader = nullptr;
-            // guarded here too, with the same d3dx9_43 retry as the first compile.
-            bool recompileCrashed = false;
-            HRESULT compileResult = D3DXCompileShaderNoCrash(szShaderText, len, NULL, NULL, szFn, szProfile,
-                m_dwShaderFlags, &pShaderByteCode, &m_pShaderCompileErrors, ppConstTable, &recompileCrashed);
-            if (recompileCrashed && (m_dwShaderFlags & D3DXSHADER_USE_LEGACY_D3DX9_31_DLL))
-                compileResult = D3DXCompileShaderNoCrash(szShaderText, len, NULL, NULL, szFn, szProfile,
-                    m_dwShaderFlags & ~D3DXSHADER_USE_LEGACY_D3DX9_31_DLL,
-                    &pShaderByteCode, &m_pShaderCompileErrors, ppConstTable, &recompileCrashed);
-            if (D3D_OK == compileResult) {
-                hr = 1;
-                if (szProfile[0] == 'v')
-                    hr = GetDevice()->CreateVertexShader((const unsigned long*)pShaderByteCode->GetBufferPointer(), (IDirect3DVertexShader9**)ppShader);
-                else if (szProfile[0] == 'p')
-                    hr = GetDevice()->CreatePixelShader((const unsigned long*)pShaderByteCode->GetBufferPointer(), (IDirect3DPixelShader9**)ppShader);
-                if (D3D_OK == hr && m_bShaderCaching)
-                    SaveShaderBytecodeToFile(pShaderByteCode, checksum, &szProfile[0]);
-            }
         }
+    }
 
-        if (hr != D3D_OK)
+    auto compile = [&]() -> HRESULT
+    {
+        LPD3DXBUFFER errors = nullptr;
+        HRESULT hr = D3DXCompileShaderNoCrash(szShaderText, len, nullptr, nullptr, szFn,
+            profile, flags, &pShaderByteCode, &errors, ppConstTable, &crashed);
+        if (errors)
         {
-            wchar_t temp[512];
-            wasabiApiLangString(IDS_ERROR_CREATING_SHADER, temp, MAX_SHADER_COMPILER_TEXT_LEN);
-            //dumpmsg(temp);
-            if (bHardErrors)
-                MessageBoxW(GetPluginWindow(), temp, wasabiApiLangString(IDS_MILKDROP_ERROR, title, 64), MB_OK | MB_SETFOREGROUND | MB_TOPMOST);
-            else {
-                AddError(temp, 6.0f, ERR_PRESET, true);
+            const char* text = static_cast<const char*>(errors->GetBufferPointer());
+            if (text && errors->GetBufferSize())
+            {
+                diagnostics += profile;
+                diagnostics += ":\r\n";
+                diagnostics.append(text, strnlen(text, errors->GetBufferSize()));
+                diagnostics += "\r\n";
             }
-            return false;
+            errors->Release();
         }
+        if (FAILED(hr) || !pShaderByteCode)
+        {
+            SafeRelease(pShaderByteCode);
+            SafeRelease((*ppConstTable));
+            return FAILED(hr) ? hr : E_FAIL;
+        }
+        return hr;
+    };
+
+    HRESULT hr = compile();
+    if (FAILED(hr) && !crashed && !strcmp(profile, "ps_2_a"))
+    {
+        profile = "ps_2_b";
+        hr = compile();
+    }
+    if (crashed && (flags & D3DXSHADER_USE_LEGACY_D3DX9_31_DLL))
+    {
+        retried = true;
+        flags &= ~D3DXSHADER_USE_LEGACY_D3DX9_31_DLL;
+        hr = compile();
+    }
+    if (FAILED(hr))
+        return reportFailure(hr, crashed ? "The shader compiler crashed. Shader skipped." : "Shader compilation failed.");
+
+    // A newer compiler can emit SM4 bytecode, which a D3D9 device cannot run.
+    if (model4 || !bCompileOnly)
+    {
+        hr = model4 ? D3DERR_NOTAVAILABLE : createShader();
+        if (FAILED(hr))
+        {
+            SafeRelease(pShaderByteCode);
+            SafeRelease((*ppConstTable));
+            return reportFailure(hr, "Direct3D could not create the shader.");
+        }
+    }
+    if (cacheable)
+        SaveShaderBytecodeToFile(pShaderByteCode, checksum, szProfile);
+    if (retried && !bCompileOnly)
+    {
+        wchar_t note[] = L"Legacy shader compiler crashed. The newer compiler succeeded.";
+        AddErrorNotif(note);
     }
 
     pShaderByteCode->Release();
