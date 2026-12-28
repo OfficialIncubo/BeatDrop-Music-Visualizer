@@ -214,13 +214,18 @@ static void HandleCtrlW(HWND hwnd)
 	}
 }
 
-static void HandleShiftW(HWND hwnd)
+static void RevealHiddenRenderWindow(HWND hwnd)
 {
-	if (!g_plugin.m_bDesktopMode && !IsWindowVisible(hwnd))
+	if (!g_plugin.m_bDesktopMode && (renderWindowHidden || !IsWindowVisible(hwnd)))
 	{
 		RestoreRenderWindowIcon(hwnd);
 		UpdateTrayIconForShownWindow();
 	}
+}
+
+static void HandleShiftW(HWND hwnd)
+{
+	RevealHiddenRenderWindow(hwnd);
 	g_plugin.m_mouseDown = 0;
 	g_plugin.ToggleDesktopMode(hwnd);
 	if (!g_plugin.m_bDesktopMode)
@@ -309,6 +314,9 @@ enum TrayMenuCommand
     TRAY_MENU_HDR = 2840,
     TRAY_MENU_HDR_CALIBRATION = 2841,
     TRAY_MENU_DISCORD_PRESENCE = 2842,
+    TRAY_MENU_DESKTOP_PRIMARY = 2843,
+    TRAY_MENU_DESKTOP_STRETCH = 2844,
+    TRAY_MENU_DESKTOP_SELECT = 2845,
     TRAY_MENU_WEBCAM_DEVICE_BASE = 10000
 };
 
@@ -345,6 +353,8 @@ struct ContextMenuRequest
     CPlugin::TransitionMode transitionMode;
     int transitionPattern;
     std::vector<CustomTransitionItem> customTransitions;
+    CPlugin::DesktopMonitorMode desktopMonitorMode;
+    std::wstring desktopMonitorId;
 };
 
 static constexpr int WebcamOpacityResolution = 1000;
@@ -569,6 +579,9 @@ static void ShowTrayContextMenu(const ContextMenuRequest& request)
 {
     const HWND hwnd = request.hwnd;
     const bool visualWindowMenu = request.visualWindowMenu;
+    const auto desktopMonitors = CPlugin::ListDesktopMonitors();
+    // These dynamic IDs follow the webcam and custom transition entries.
+    UINT desktopMonitorBase = 0;
 	HMENU menu = CreatePopupMenu();
 	HMENU sensitivityMenu = CreatePopupMenu();
 	HMENU fpsMenu = CreatePopupMenu();
@@ -594,7 +607,7 @@ static void ShowTrayContextMenu(const ContextMenuRequest& request)
 			: L"Switch to normal visual window";
 		AppendMenuW(menu, MF_STRING, TRAY_MENU_SHOW_WINDOW, showText);
 	}
-	if (visualWindowMenu || desktopMode)
+	if (visualWindowMenu || desktopMode || renderWindowHidden)
 	{
 		AppendMenuW(menu, MF_STRING | (fullscreen ? MF_CHECKED : MF_UNCHECKED),
 			TRAY_MENU_FULLSCREEN, L"Full-screen mode");
@@ -608,8 +621,12 @@ static void ShowTrayContextMenu(const ContextMenuRequest& request)
 			borderlessFlags |= MF_GRAYED;
 		AppendMenuW(menu, borderlessFlags, TRAY_MENU_BORDERLESS, L"Borderless mode");
 		AppendMenuW(menu, MF_STRING, TRAY_MENU_HIDE_WINDOW, L"Hide visual window");
-		AppendMenuW(menu, MF_STRING | (desktopMode ? MF_CHECKED : MF_UNCHECKED),
-			TRAY_MENU_DESKTOP_MODE, L"Desktop mode");
+	}
+	AppendMenuW(menu, MF_STRING | (desktopMode ? MF_CHECKED : MF_UNCHECKED),
+		TRAY_MENU_DESKTOP_MODE, L"Desktop mode");
+	const int desktopMonitorPosition = GetMenuItemCount(menu);
+	if (visualWindowMenu)
+	{
 		AppendMenuW(menu, MF_STRING | (g_plugin.m_bAlwaysOnTop ? MF_CHECKED : MF_UNCHECKED),
 			TRAY_MENU_ALWAYS_ON_TOP, L"Always on top");
 		AppendMenuW(menu, MF_STRING | (g_plugin.TranspaMode ? MF_CHECKED : MF_UNCHECKED),
@@ -705,6 +722,42 @@ static void ShowTrayContextMenu(const ContextMenuRequest& request)
 		L"Fire/Flame", L"Whirlpool Drain", L"Julia Fractal"
 	};
     const UINT customTransitionBase = TRAY_MENU_WEBCAM_DEVICE_BASE + static_cast<UINT>(cameras.size());
+    desktopMonitorBase = customTransitionBase + static_cast<UINT>(request.customTransitions.size());
+    if (HMENU desktopMonitorMenu = CreatePopupMenu())
+    {
+        using Mode = CPlugin::DesktopMonitorMode;
+        const auto mode = request.desktopMonitorMode;
+        AppendMenuW(desktopMonitorMenu, MF_STRING | (mode == Mode::Primary ? MF_CHECKED : MF_UNCHECKED),
+            TRAY_MENU_DESKTOP_PRIMARY, L"Primary monitor");
+        AppendMenuW(desktopMonitorMenu, MF_STRING | (mode == Mode::Stretch ? MF_CHECKED : MF_UNCHECKED),
+            TRAY_MENU_DESKTOP_STRETCH, L"Stretch across monitors");
+        if (HMENU choose = CreatePopupMenu())
+        {
+            bool selectedAvailable = false;
+            for (size_t i = 0; i < desktopMonitors.size(); ++i)
+            {
+                const auto& monitor = desktopMonitors[i];
+                const bool selected = mode == Mode::Selected &&
+                    _wcsicmp(monitor.id.c_str(), request.desktopMonitorId.c_str()) == 0;
+                selectedAvailable |= selected;
+                const auto label = monitor.primary ? monitor.label + L" - Primary" : monitor.label;
+                AppendMenuW(choose, MF_STRING | (selected ? MF_CHECKED : MF_UNCHECKED),
+                    desktopMonitorBase + i, label.c_str());
+            }
+            if (mode == Mode::Selected && !selectedAvailable)
+                AppendMenuW(choose, MF_STRING | MF_GRAYED | MF_CHECKED, 0,
+                    L"Selected monitor unavailable (using primary)");
+            else if (desktopMonitors.empty())
+                AppendMenuW(choose, MF_STRING | MF_GRAYED, 0, L"No monitors available");
+
+            if (!AppendMenuW(desktopMonitorMenu, MF_POPUP | (mode == Mode::Selected ? MF_CHECKED : MF_UNCHECKED),
+                reinterpret_cast<UINT_PTR>(choose), L"Choose monitor"))
+                DestroyMenu(choose);
+        }
+        if (!InsertMenuW(menu, desktopMonitorPosition, MF_BYPOSITION | MF_POPUP,
+            reinterpret_cast<UINT_PTR>(desktopMonitorMenu), L"Desktop mode monitor"))
+            DestroyMenu(desktopMonitorMenu);
+    }
     const bool includeBuiltIns = request.transitionMode != CPlugin::TransitionMode::Custom;
     const UINT builtInCount = includeBuiltIns ? _countof(transitionNames) : 1;
     for (UINT i = 0; i < builtInCount; ++i)
@@ -808,6 +861,11 @@ static void ShowTrayContextMenu(const ContextMenuRequest& request)
         const auto& filename = request.customTransitions[command - customTransitionBase].filename;
         SendMessageW(hwnd, WM_TRAY_MENU_COMMAND, TRAY_MENU_CUSTOM_TRANSITION_SELECT, reinterpret_cast<LPARAM>(&filename));
     }
+    else if (command >= desktopMonitorBase && command - desktopMonitorBase < desktopMonitors.size())
+    {
+        const auto& id = desktopMonitors[command - desktopMonitorBase].id;
+        SendMessageW(hwnd, WM_TRAY_MENU_COMMAND, TRAY_MENU_DESKTOP_SELECT, reinterpret_cast<LPARAM>(&id));
+    }
     else if (command != 0)
         PostMessageW(hwnd, WM_TRAY_MENU_COMMAND, command, 0);
 
@@ -836,7 +894,8 @@ static void BeginContextMenu(HWND hwnd, bool visualWindowMenu)
 	ContextMenuRequest* request = new ContextMenuRequest{ hwnd, visualWindowMenu,
         g_plugin.m_webcam.GetMode(), g_plugin.m_hdr.Active(), g_plugin.DiscordPresenceEnabled(), Recording::Active(),
         g_plugin.m_webcam.SelectedDevice(),
-        g_plugin.m_webcam.CameraSelection(), g_plugin.m_transitionMode, g_plugin.m_nTransitionBlendPattern, {} };
+        g_plugin.m_webcam.CameraSelection(), g_plugin.m_transitionMode, g_plugin.m_nTransitionBlendPattern, {},
+        g_plugin.GetDesktopMonitorMode(), g_plugin.GetDesktopMonitorId() };
 
     // Refresh on the renderer thread and pass only display data to the menu thread.
     if (request->transitionMode != CPlugin::TransitionMode::Normal)
@@ -1105,10 +1164,16 @@ static void ExecuteTrayMenuCommand(HWND hwnd, UINT command, LPARAM value)
 		SendNotifyMessage(HWND_BROADCAST, WM_APPCOMMAND, 0, MAKELPARAM(0, APPCOMMAND_MEDIA_REWIND));
 	else if (command == TRAY_MENU_SEEK_RIGHT)
 		SendNotifyMessage(HWND_BROADCAST, WM_APPCOMMAND, 0, MAKELPARAM(0, APPCOMMAND_MEDIA_FAST_FORWARD));
-	else if (command == TRAY_MENU_FULLSCREEN)
-		ToggleFullScreen(rendererWindow);
-	else if (command == TRAY_MENU_MONITOR_STRETCH)
-		ToggleStretch(rendererWindow);
+	else if (command == TRAY_MENU_FULLSCREEN || command == TRAY_MENU_MONITOR_STRETCH)
+	{
+		RevealHiddenRenderWindow(rendererWindow);
+		if (IsIconic(rendererWindow))
+			ShowWindow(rendererWindow, SW_RESTORE);
+		if (command == TRAY_MENU_FULLSCREEN)
+			ToggleFullScreen(rendererWindow);
+		else
+			ToggleStretch(rendererWindow);
+	}
 	else if (command == TRAY_MENU_BORDERLESS)
 	{
 		if (!fullscreen && !stretch)
@@ -1120,10 +1185,14 @@ static void ExecuteTrayMenuCommand(HWND hwnd, UINT command, LPARAM value)
 		UpdateTrayIconForHiddenWindow();
 	}
 	else if (command == TRAY_MENU_DESKTOP_MODE)
-	{
-		g_plugin.m_mouseDown = 0;
-		g_plugin.ToggleDesktopMode(rendererWindow);
-	}
+		HandleShiftW(rendererWindow);
+	else if (command == TRAY_MENU_DESKTOP_PRIMARY)
+		g_plugin.SetDesktopMonitor(rendererWindow, CPlugin::DesktopMonitorMode::Primary);
+	else if (command == TRAY_MENU_DESKTOP_STRETCH)
+		g_plugin.SetDesktopMonitor(rendererWindow, CPlugin::DesktopMonitorMode::Stretch);
+	else if (command == TRAY_MENU_DESKTOP_SELECT && value != 0)
+		g_plugin.SetDesktopMonitor(rendererWindow, CPlugin::DesktopMonitorMode::Selected,
+			*reinterpret_cast<const std::wstring*>(value));
 	else if (command == TRAY_MENU_ALWAYS_ON_TOP)
 	{
 		g_plugin.m_bAlwaysOnTop = !g_plugin.m_bAlwaysOnTop;

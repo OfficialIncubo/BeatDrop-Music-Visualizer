@@ -367,6 +367,27 @@ public:
     RECT m_desktop_lastRect = { 0 };
     LONG_PTR m_desktop_lastStyle = 0;
     LONG_PTR m_desktop_lastStyleEx = 0;
+    enum class DesktopMonitorMode { Primary, Stretch, Selected };
+    struct DesktopMonitor
+    {
+        std::wstring id;
+        std::wstring label;
+        RECT bounds;
+        bool primary;
+    };
+
+    static std::vector<DesktopMonitor> ListDesktopMonitors();
+    void SetDesktopMonitor(HWND hwnd, DesktopMonitorMode mode, const std::wstring& monitorId = {});
+    DesktopMonitorMode GetDesktopMonitorMode() const { return m_desktopMonitorMode; }
+    const std::wstring& GetDesktopMonitorId() const { return m_desktopMonitorId; }
+
+private:
+    DesktopMonitorMode m_desktopMonitorMode = DesktopMonitorMode::Stretch;
+    std::wstring m_desktopMonitorId;
+    std::vector<std::wstring> m_desktopStretchMonitors;
+    RECT DesktopMonitorBounds();
+
+public:
     bool RefreshDesktopMode(HWND hwnd);
     void ToggleDesktopMode(HWND hwnd);
 	wchar_t	m_szSavedSongTitle[512]; // for saving song tile with Spout on or off

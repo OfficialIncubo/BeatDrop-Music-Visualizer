@@ -1670,6 +1670,15 @@ void CPlugin::MyReadConfig()
     m_bBorderlessOnStartup = GetPrivateProfileBoolW(L"settings", L"bBorderlessOnStartup", m_bBorderlessOnStartup, pIni);
     m_bShowCursorOnFullscreenOrStretch = GetPrivateProfileBoolW(L"settings", L"bShowCursorOnFullscreenOrStretch", m_bShowCursorOnFullscreenOrStretch, pIni);
 
+    wchar_t desktopDisplay[256] = {};
+    GetPrivateProfileStringW(L"settings", L"szDesktopMonitorId", L"", desktopDisplay,
+        _countof(desktopDisplay), pIni);
+    m_desktopMonitorId = desktopDisplay;
+    const UINT desktopMode = GetPrivateProfileIntW(L"settings", L"nDesktopMonitorMode",
+        static_cast<int>(DesktopMonitorMode::Stretch), pIni);
+    if (desktopMode <= static_cast<UINT>(DesktopMonitorMode::Selected))
+        m_desktopMonitorMode = static_cast<DesktopMonitorMode>(desktopMode);
+
     // Virtual desktop coordinates can be negative on secondary monitors.
     const int x = ReadWindowCoordinate(L"nWindowPosX", m_nWindowPosX, pIni);
     const int y = ReadWindowCoordinate(L"nWindowPosY", m_nWindowPosY, pIni);
@@ -1931,6 +1940,8 @@ void CPlugin::MyWriteConfig()
     WritePrivateProfileIntW(static_cast<int>(m_transitionMode), L"nTransitionMode", pIni, L"settings");
     WritePrivateProfileStringW(L"settings", L"sCustomTransition", m_customTransitionFile.c_str(), pIni);
 
+    WritePrivateProfileIntW(static_cast<int>(m_desktopMonitorMode), L"nDesktopMonitorMode", pIni, L"settings");
+    WritePrivateProfileStringW(L"settings", L"szDesktopMonitorId", m_desktopMonitorId.c_str(), pIni);
     WritePrivateProfileIntW(m_nWindowPosX, L"nWindowPosX", pIni, L"settings");
     WritePrivateProfileIntW(m_nWindowPosY, L"nWindowPosY", pIni, L"settings");
     WritePrivateProfileIntW(m_nWindowWidth, L"nWindowWidth", pIni, L"settings");
@@ -14014,6 +14025,89 @@ HWND FindDesktopLayer() {
 
 }
 
+namespace {
+BOOL CALLBACK CollectDesktopMonitor(HMONITOR handle, HDC, LPRECT, LPARAM data)
+{
+    MONITORINFOEXW info = {};
+    info.cbSize = sizeof(info);
+    if (!GetMonitorInfoW(handle, &info))
+        return TRUE;
+
+    std::wstring id = info.szDevice;
+    std::wstring label = info.szDevice;
+    DISPLAY_DEVICEW device = {};
+    device.cb = sizeof(device);
+    for (DWORD index = 0; EnumDisplayDevicesW(info.szDevice, index, &device, EDD_GET_DEVICE_INTERFACE_NAME); ++index)
+    {
+        if (!(device.StateFlags & DISPLAY_DEVICE_ACTIVE))
+            continue;
+
+        // A monitor's interface name can survive a change in its DISPLAY number.
+        if (device.DeviceID[0])
+            id = device.DeviceID;
+        if (device.DeviceString[0])
+            label = std::wstring(device.DeviceString) + L" (" + info.szDevice + L")";
+        break;
+    }
+
+    auto& monitors = *reinterpret_cast<std::vector<CPlugin::DesktopMonitor>*>(data);
+    monitors.push_back({id, label, info.rcMonitor, (info.dwFlags & MONITORINFOF_PRIMARY) != 0});
+    return TRUE;
+}
+}
+
+std::vector<CPlugin::DesktopMonitor> CPlugin::ListDesktopMonitors()
+{
+    std::vector<DesktopMonitor> monitors;
+    EnumDisplayMonitors(nullptr, nullptr, CollectDesktopMonitor, reinterpret_cast<LPARAM>(&monitors));
+    return monitors;
+}
+
+void CPlugin::SetDesktopMonitor(HWND hwnd, DesktopMonitorMode mode, const std::wstring& monitorId)
+{
+    m_desktopMonitorMode = mode;
+    if (mode == DesktopMonitorMode::Selected)
+        m_desktopMonitorId = monitorId;
+    m_desktopStretchMonitors.clear();
+
+    if (m_bDesktopMode && !RefreshDesktopMode(hwnd))
+        AddErrorNotif(L"Could not move Desktop Mode to the selected display.");
+}
+
+RECT CPlugin::DesktopMonitorBounds()
+{
+    const RECT primary = {0, 0, GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN)};
+    if (m_desktopMonitorMode == DesktopMonitorMode::Primary)
+        return primary;
+
+    const auto monitors = ListDesktopMonitors();
+    auto findMonitor = [&](const std::wstring& id) {
+        return std::find_if(monitors.begin(), monitors.end(), [&](const DesktopMonitor& monitor) {
+            return _wcsicmp(monitor.id.c_str(), id.c_str()) == 0;
+        });
+    };
+    if (m_desktopMonitorMode == DesktopMonitorMode::Selected)
+    {
+        const auto monitor = findMonitor(m_desktopMonitorId);
+        return monitor == monitors.end() ? primary : monitor->bounds;
+    }
+
+    // Keep the set that was spanned while a display is missing, so the
+    // watchdog returns to stretch as soon as the full layout is back.
+    for (const auto& id : m_desktopStretchMonitors)
+        if (findMonitor(id) == monitors.end())
+            return primary;
+
+    m_desktopStretchMonitors.clear();
+    for (const auto& monitor : monitors)
+        m_desktopStretchMonitors.push_back(monitor.id);
+
+    const int left = GetSystemMetrics(SM_XVIRTUALSCREEN);
+    const int top = GetSystemMetrics(SM_YVIRTUALSCREEN);
+    return {left, top, left + GetSystemMetrics(SM_CXVIRTUALSCREEN),
+        top + GetSystemMetrics(SM_CYVIRTUALSCREEN)};
+}
+
 bool CPlugin::RefreshDesktopMode(HWND hwnd)
 {
     HWND parent = FindDesktopLayer();
@@ -14033,19 +14127,17 @@ bool CPlugin::RefreshDesktopMode(HWND hwnd)
     }
     if (!parent) return false;
 
-    const int x = GetSystemMetrics(SM_XVIRTUALSCREEN);
-    const int y = GetSystemMetrics(SM_YVIRTUALSCREEN);
-    const int width = GetSystemMetrics(SM_CXVIRTUALSCREEN);
-    const int height = GetSystemMetrics(SM_CYVIRTUALSCREEN);
+    const RECT desired = DesktopMonitorBounds();
+    const int width = desired.right - desired.left;
+    const int height = desired.bottom - desired.top;
     if (width <= 0 || height <= 0) return false;
 
-    const RECT desired = { x, y, x + width, y + height };
     RECT current = {};
     const bool attached = child && GetAncestor(hwnd, GA_PARENT) == parent;
     if (attached && (style & WS_VISIBLE) && GetWindowRect(hwnd, &current) && EqualRect(&current, &desired))
         return true;
 
-    POINT origin = { x, y };
+    POINT origin = { desired.left, desired.top };
     if (!ScreenToClient(parent, &origin)) return false;
 
     const LONG_PTR exStyle = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
@@ -14082,13 +14174,28 @@ void CPlugin::ToggleDesktopMode(HWND hwnd)
 {
     if (m_bDesktopMode) {
         m_bDesktopMode = false;
+        m_desktopStretchMonitors.clear();
         m_bUpdatingDesktopPlacement = true;
         SetParent(hwnd, nullptr);
         SetWindowLongPtrW(hwnd, GWL_STYLE, m_desktop_lastStyle);
         SetWindowLongPtrW(hwnd, GWL_EXSTYLE, m_desktop_lastStyleEx);
-        SetWindowPos(hwnd, HWND_TOP, m_desktop_lastRect.left, m_desktop_lastRect.top,
-            m_desktop_lastRect.right - m_desktop_lastRect.left,
-            m_desktop_lastRect.bottom - m_desktop_lastRect.top, SWP_FRAMECHANGED | SWP_SHOWWINDOW);
+        RECT restored = m_desktop_lastRect;
+        const RECT title = {restored.left, restored.top, restored.right, restored.top + 32};
+        if (!MonitorFromRect(&title, MONITOR_DEFAULTTONULL))
+        {
+            MONITORINFO monitor = {sizeof(monitor)};
+            const POINT primaryOrigin = {};
+            if (GetMonitorInfoW(MonitorFromPoint(primaryOrigin, MONITOR_DEFAULTTOPRIMARY), &monitor))
+            {
+                const RECT& work = monitor.rcWork;
+                const LONG width = (std::min)(restored.right - restored.left, work.right - work.left);
+                const LONG height = (std::min)(restored.bottom - restored.top, work.bottom - work.top);
+                restored = {work.left, work.top, work.left + width, work.top + height};
+            }
+        }
+        SetWindowPos(hwnd, HWND_TOP, restored.left, restored.top,
+            restored.right - restored.left, restored.bottom - restored.top,
+            SWP_FRAMECHANGED | SWP_SHOWWINDOW);
         RestoreRenderWindowIcon(hwnd);
         m_bUpdatingDesktopPlacement = false;
         UpdateTrayIconForShownWindow();
@@ -14098,7 +14205,10 @@ void CPlugin::ToggleDesktopMode(HWND hwnd)
 
     if (fullscreen) ToggleFullScreen(hwnd);
     if (stretch) ToggleStretch(hwnd);
-    GetWindowRect(hwnd, &m_desktop_lastRect);
+    if (IsIconic(hwnd)) ShowWindow(hwnd, SW_RESTORE);
+    if (!GetWindowRect(hwnd, &m_desktop_lastRect))
+        return;
+    m_desktopStretchMonitors.clear();
     m_desktop_lastStyle = GetWindowLongPtrW(hwnd, GWL_STYLE);
     m_desktop_lastStyleEx = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
     if (!RefreshDesktopMode(hwnd)) {
