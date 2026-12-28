@@ -2138,9 +2138,21 @@ static unsigned FindLocalWaveVariables(const char* code)
         if (next == std::string::npos) break;
 
         auto mark = [&](size_t begin, size_t end) {
-            if (end - begin == 2 && (begin == 0 || source[begin - 1] != '.') &&
-                source[begin] == 'w' && source[begin + 1] >= '1' && source[begin + 1] <= '8')
-                local |= 1u << (source[begin + 1] - '1');
+            if (end - begin < 2 || end - begin > 3 ||
+                (begin > 0 && source[begin - 1] == '.') ||
+                source[begin] != 'w' || source[begin + 1] < '1' || source[begin + 1] > '9')
+                return;
+
+            unsigned number = source[begin + 1] - '0';
+            if (end - begin == 3)
+            {
+                const char digit = source[begin + 2];
+                if (digit < '0' || digit > '9')
+                    return;
+                number = number * 10 + (digit - '0');
+            }
+            if (number <= NUM_W_VAR)
+                local |= 1u << (number - 1);
         };
         if (source[next] == '=' && source[next + 1] != '=')
             mark(start, i);
@@ -2149,11 +2161,13 @@ static unsigned FindLocalWaveVariables(const char* code)
         else if (source[next] == '(' && i - start == 6 && source.compare(start, 6, "assign") == 0)
         {
             const size_t lhs = source.find_first_not_of(" \t\r\n\v\f", next + 1);
-            if (lhs != std::string::npos && lhs + 2 < source.size())
+            if (lhs != std::string::npos)
             {
-                const size_t comma = source.find_first_not_of(" \t\r\n\v\f", lhs + 2);
+                size_t lhsEnd = lhs;
+                while (lhsEnd < source.size() && IsIdentifierChar(source[lhsEnd])) ++lhsEnd;
+                const size_t comma = source.find_first_not_of(" \t\r\n\v\f", lhsEnd);
                 if (comma != std::string::npos && source[comma] == ',')
-                    mark(lhs, lhs + 2);
+                    mark(lhs, lhsEnd);
             }
         }
     }

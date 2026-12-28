@@ -48,8 +48,8 @@ OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #define RECOMPILE_SHAPE_CODE   4
 
 #define NUM_Q_VAR 64
-#define NUM_T_VAR 8
-#define NUM_W_VAR 8
+#define NUM_T_VAR 16
+#define NUM_W_VAR 16
 
 constexpr double ResolveChannelDecay(double channel, double scalar)
 {
