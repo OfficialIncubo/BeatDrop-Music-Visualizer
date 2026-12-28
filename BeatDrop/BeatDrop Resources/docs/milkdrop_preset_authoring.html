@@ -32,7 +32,7 @@ own presets.
     a. <A HREF="#3a">per-frame equations</A>
     b. <A HREF="#3b">per-vertex equations</A>
     c. <A HREF="#3c">variable pools, declaring your own variables, persistence of values</A>
-    d. <A HREF="#3d">preset init code; carrying values between variable pools, using q1-q32</A>
+    d. <A HREF="#3d">preset init code; carrying values between variable pools, using q1-q64</A>
     e. <A HREF="#3e">custom shapes & waves</A>
     f. <A HREF="#3f">pixel shaders</A>
          <A HREF="#3f1">conceptual overview</A>
@@ -320,7 +320,8 @@ own presets.
     q7             yes    any    }      then to the custom wave per-vertex code;                              
     ...                          }    or to the [pixel] shader code.                                          
     q31            yes    any    } <B><A HREF="q_vars.gif">Click here to see a diagram for the Q vars</A>.</B>
-    q32            yes    any    } 
+    ...
+    q64            yes    any    }
 
     
     Some of the variables are read-only, meaning that you shouldn't change
@@ -339,11 +340,11 @@ own presets.
     to per-vertex equations; if you set a custom variable's value in the
     per-frame equations, and try to read it in the per-vertex equations,
     you will not get the correct value.  Instead, you have to "bridge the
-    gap" using 32 special variables: q1 through q32.  This is usually only
+    gap" using 64 special variables: q1 through q64.  This is usually only
     used when you want to precompute some custom values in the per-frame 
     equations for later use in the per-vertex equations (or for use in
     the pixel shaders).  For a good example of this, see the 'dynamic swirls' 
-    preset.  See below for more information on q1-q32.
+    preset.  See below for more information on q1-q64.
     
             
     
@@ -431,7 +432,8 @@ own presets.
     q7         yes    any      }      then to the custom wave per-vertex code;
     ...                        }    or to the [pixel] shader code.            
     q31        yes    any      } <B><A HREF="q_vars.gif">Click here to see a diagram for the Q vars</A>.</B>
-    q32        yes    any      } 
+    ...
+    q64        yes    any      }
     
     
     The main reason for distinction between per-frame and per-vertex equations
@@ -488,7 +490,7 @@ own presets.
     As explained, though, you can't read the value of 'billy' in when in another 
     variable pool.  (This is intentional, and keeps MilkDrop running nice and 
     fast.)  If you want to pass values around between variable pools, you need 
-    to use a set of special variables: q1, q2, q3, etc. on up to q32.  See
+    to use a set of special variables: q1, q2, q3, etc. on up to q64.  See
     the next section for details on how they work and how to properly use them.
     Just remember: the Q variables (and later, the T variables) are the only ones 
     that you can use to "jump" between (carry values between) variable pools.
@@ -506,17 +508,17 @@ own presets.
     or from point to point (even though technically, they will... but it
     probably won't be what you want).  The only thing that really makes sense
     here is when you want to carry values along from point to point as
-    you run the custom wave per-point code; to do this, use q1-q32.  (See
+    you run the custom wave per-point code; to do this, use q1-q64.  (See
     the next section for a more detailed explanation.)  
 
 
 
     <A NAME="3d">
-    <B>d. PRESET INIT CODE; CARRYING VALUES BETWEEN VARIABLE POOLS, USING q1-q32</B>
+    <B>d. PRESET INIT CODE; CARRYING VALUES BETWEEN VARIABLE POOLS, USING q1-q64</B>
     -----------------------
     As we've just seen, you can't normally pass values around between variable 
     pools.  However, there is one mechanism for bridging this gap: the 'Q'
-    variables.  They are named q1, q2, q3, and so on, through q32.  Their
+    variables.  They are named q1, q2, q3, and so on, through q64.  Their
     main function is to bridge the gap between various variable pools.
     
     In MilkDrop 1.03 and later, you can write code that is executed only once,
@@ -527,10 +529,10 @@ own presets.
          variables (such as 'my_variable'), as just explained.  
          
       2. It allows you to write the default ("sticky") values for q1, q2, q3... 
-         through q32.  Whatever these values end up at after the init code, 
-         those are the values that q1-q32 will be reset to at the start of 
+         through q64.  Whatever these values end up at after the init code,
+         those are the values that q1-q64 will be reset to at the start of
          each frame (...the input to the per-frame equations).  If the
-         per-frame equations change the values of q1-q32, those new values will
+         per-frame equations change the values of q1-q64, those new values will
          propagate on to other variable pools (see the diagram below), but on
          the next frame, the values will be reset to the original "sticky" 
          defaults.
@@ -541,10 +543,10 @@ own presets.
     
     Let's walk through the flow of the chart.  
     
-    If you write to the values of q1..q32 from the "preset init code", the values 
-    you write will become the new 'base values' to which q1..q32 are initialized 
+    If you write to the values of q1..q64 from the "preset init code", the values
+    you write will become the new 'base values' to which q1..q64 are initialized
     at the start of each frame, for the per-frame code.  So when you access (read) 
-    q1-q32 in the per-frame code, you'll get the values that were *initially* set -
+    q1-q64 in the per-frame code, you'll get the values that were *initially* set -
     over and over, every frame.  You can then modify them (or not) in the per-frame 
     code, and the (possibly modified values) will then be readable by the per-vertex 
     code - as well as by all pixel shader code, and others.  However, any modified 
@@ -552,9 +554,9 @@ own presets.
     start of the next frame, to the values they had at the end of the preset init 
     code.
 
-    In the <B>per-vertex code</B>, the q1-q32 values start (for the first vertex 
+    In the <B>per-vertex code</B>, the q1-q64 values start (for the first vertex
     in any frame) as the values they had at the end of the per-frame code.  If you 
-    modify q1-q32 in the per-vertex code, those modified values will carry over 
+    modify q1-q64 in the per-vertex code, those modified values will carry over
     from vertex to vertex.  (This isn't a very desireable effect; you should avoid 
     writing to the Q variables from the per-vertex equations.)  Next frame, they 
     will be reset to whatever value they had at the end of the [next frame's 
@@ -614,41 +616,53 @@ own presets.
     to place every point (or line segment) on the wave exactly where you want,
     and in exactly the color you want, and so on.
 
-    Remember those q1-q32 variables that were committed at the end of the preset
+    Remember those q1-q64 variables that were committed at the end of the preset
     initialization code, then reset (to those values) at the beginning of each
     frame, and then (potentially) modified in the preset per-frame code?  Those
-    (potentially modified) values of q1-q32 - as they were at the end of the
+    (potentially modified) values of q1-q64 - as they were at the end of the
     preset's per-frame code, each frame - are piped into the custom wave & custom 
     shape per-frame code.  So if you read 'q3' in the custom wave per-frame 
     code, what you're really reading is the value of 'q3' as it was left at the 
     end of this frame's per-frame code.  Again, see the <A HREF="q_vars.gif">q_vars.gif</A> image 
-    for a diagram of the flow of the values of the q1-q32 varibles.
+    for a diagram of the flow of the values of the q1-q64 varibles.
 
-    For custom waves and shapes, you can modify q1-q32, if you like, in the per-
+    For custom waves and shapes, you can modify q1-q64, if you like, in the per-
     frame equations.  As usual, the values of the Q variables will not persist 
     from frame to frame, though - they are reset on each new frame, to match
     the values they had at the end of the *preset's* per-frame code, this frame. 
     
     For custom waves, you also have one more link in the chain: per-point
     (aka per-vertex) code.  This code is executed once for each data point in the 
-    waveform.  The initial values of q1-q32 coming in (for the first point)
+    waveform.  The initial values of q1-q64 coming in (for the first point)
     are the values that stood at the end of the custom wave per-frame code,
-    this frame.  If you then modify q1-q32 in the per-point code (or even if you
+    this frame.  If you then modify q1-q64 in the per-point code (or even if you
     don't), the values will pass on to the next point.  You could, for example, 
     smooth out a waveform using this.
 
     THE 'T' VARIABLES
     ----------------------
-    There are 8 additional variables available for custom waves and shapes:
-    <B>t1-t8</B>.  These are very similar to the Q variables, but they exist only
-    for custom waves & shapes.  To see how the data flows from variable pool
-    to variable pool for the T vars, take a look at the diagram below.  Like
-    the Q variables, they exist to help you bridge some gaps between variable
-    pools.  However, the T variables are a bit simpler to understand than the 
-    Q's.  The diagram below should explain it all.
-    
-    <IMG SRC="t_vars.gif">
-    
+    BeatDrop provides <B>t1-t16</B> for each custom wave and shape.
+    The values set in that wave or shape's initialization code are copied
+    into its per-frame code each frame. A wave's per-frame code then passes
+    its T values to the first point, and each point can pass changes on
+    to the next point. Per-frame and per-point changes do not replace the
+    initialization values for the next frame.
+
+    <IMG SRC="t_vars.gif" ALT="Original MilkDrop T variable flow. BeatDrop extends the same flow through t16.">
+
+    THE 'W' VARIABLES
+    ----------------------
+    <B>w1-w16</B> start at zero when a preset loads. When Custom Wave 1
+    (the <CODE>wave_0</CODE> slot in a .milk file) processes its points,
+    BeatDrop takes the final point's <B>q1-q16</B> values. On the next
+    frame, these are available as <B>w1-w16</B> in the preset equations
+    and can be passed on to custom waves and shapes.
+
+    For example, set <CODE>q16 = sample;</CODE> in Wave 1's per-point
+    code and read <CODE>w16</CODE> in the preset's per-frame code. The
+    value reflects the final point from the previous frame. An explicit
+    assignment to a W variable in an equation context makes it local
+    to that context instead of using the incoming feedback.
 
 
     CUSTOM SHAPE PER-FRAME VARIABLES
@@ -702,7 +716,8 @@ own presets.
         q7         yes    any      }      then to the custom wave per-vertex code;                              
         ...                        }    or to the [pixel] shader code.                                          
         q31        yes    any      } <B><A HREF="q_vars.gif">Click here to see a diagram for the Q vars</A>.</B>
-        q32        yes    any      } 
+        ...
+        q64        yes    any      }
 
         t1         yes    any      } Used to carry information                                                  
         t2         yes    any      }  from the custom shape init code                                           
@@ -711,7 +726,8 @@ own presets.
         t5         yes    any      } 
         t6         yes    any      } 
         t7         yes    any      } 
-        t8         yes    any      } 
+        ...
+        t16         yes    any      }
                                      
     
     CUSTOM WAVE PER-FRAME VARIABLES
@@ -747,7 +763,8 @@ own presets.
         q7         yes    any      }      then to the custom wave per-vertex code;                              
         ...                        }    or to the [pixel] shader code.                                          
         q31        yes    any      } <B><A HREF="q_vars.gif">Click here to see a diagram for the Q vars</A>.</B>
-        q32        yes    any      } 
+        ...
+        q64        yes    any      }
     
         t1         yes    any      } Used to carry information                                                  
         t2         yes    any      }  from the custom wave init code,                                           
@@ -756,7 +773,8 @@ own presets.
         t5         yes    any      }      (and from point to point, too, if you write                           
         t6         yes    any      }      to the values from the per-point equations).                          
         t7         yes    any      } <B><A HREF="t_vars.gif">Click here to see a diagram for the T vars</A>.</B>
-        t8         yes    any      } 
+        ...
+        t16         yes    any      }
     
        
     CUSTOM WAVE PER-POINT (aka PER-VERTEX) VARIABLES
@@ -795,7 +813,8 @@ own presets.
         q7         yes    any      }      then to the custom wave per-vertex code;                              
         ...                        }    or to the [pixel] shader code.                                          
         q31        yes    any      } <B><A HREF="q_vars.gif">Click here to see a diagram for the Q vars</A>.</B>
-        q32        yes    any      } 
+        ...
+        q64        yes    any      }
 
         t1         yes    any      } Used to carry information                      
         t2         yes    any      }  from the custom wave init code,               
@@ -804,7 +823,8 @@ own presets.
         t5         yes    any      }      (and from point to point, too, if you write
         t6         yes    any      }      to the values from the per-point equations).
         t7         yes    any      } <B><A HREF="t_vars.gif">Click here to see a diagram for the T vars</A>.</B>
-        t8         yes    any      } 
+        ...
+        t16         yes    any      }
 
        
 
@@ -1299,16 +1319,16 @@ own presets.
       float4 slow_roam_sin // .xyzw ~= same, but using sin()                                       
       float4 roam_sin      // .xyzw ~= same, but using sin()                                       
       // of course, if you want anything more complicated, just generate it
-      // yourself in the per-frame equations, save it in q1-q32, and it will
+      // yourself in the per-frame equations, save it in q1-q64, and it will
       // be available to your shaders!
 
-      float  q1;           // The values of the q1-q32 variables, 
+      float  q1;           // The values of the q1-q64 variables,
       float  q2;           //  as output by the preset's per-frame equations.
       //...                //
       float  q31;          //
-      float  q32;          //
+      float  q64;          //
       
-      float4 _qa;          // q1-q4    The values of the q1-q32 variables,
+      float4 _qa;          // q1-q4    The values of the q1-q64 variables,
       float4 _qb;          // q5-q8     grouped into float4's 
       float4 _qc;          // q9-q12     for more convenient access.
       float4 _qd;          // q13-q16
@@ -1316,6 +1336,14 @@ own presets.
       float4 _qf;          // q21-q24
       float4 _qg;          // q25-q28
       float4 _qh;          // q29-q32
+      float4 _qi;          // q33-q36
+      float4 _qj;          // q37-q40
+      float4 _qk;          // q41-q44
+      float4 _ql;          // q45-q48
+      float4 _qm;          // q49-q52
+      float4 _qn;          // q53-q56
+      float4 _qo;          // q57-q60
+      float4 _qp;          // q61-q64
       
       float  blur1_min     // these are the values of the min/max
       float  blur1_max     //  allowable color values for the 3 blur passes,
@@ -1784,11 +1812,11 @@ own presets.
             in close on them, but avoid extreme zoom-outs.
           -avoid sin() and cos() functions if you can.  If their inputs don't
             vary from pixel to pixel, calculate the sin/cos values in
-            the per-frame equations, then store them in q1-q32, and read
+            the per-frame equations, then store them in q1-q64, and read
             them into your shader from there.
           -any calculation that results in the same value for all pixels 
             on the screen should be offloaded into MilkDrop's per-frame 
-            equations, then passed to the shader via the q1-q32 variables.
+            equations, then passed to the shader via the q1-q64 variables.
             These variables are directly accessible from all shaders (q1,
             q2, etc.) and can also be read in as float4's for convenience
             (q1-q4 make up a float4 called _qa; q5-q8 come together in _qb;
@@ -1874,7 +1902,7 @@ own presets.
         ("inv = 1/myval;") and then multiply those other values by that
         inverse.  Also, never put computations in the per-vertex code that
         are the same for every pixel; move these into the per-frame code,
-        and carry the results to the per-vertex code using the q1-q32 variables.
+        and carry the results to the per-vertex code using the q1-q64 variables.
         Remember that maxim: "If a per-vertex equation doesn't use at least 
         one of the variables { x, y, rad, ang }, then it should be actually 
         be a per-frame equation."

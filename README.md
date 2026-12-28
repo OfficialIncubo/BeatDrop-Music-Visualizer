@@ -42,7 +42,7 @@ Highlights:
 - Webcam support
 - HDR support
 - [projectM-eval](https://github.com/projectM-visualizer/projectm-eval) library integration
-- 64 shared q variables (`q1`-`q64`) for preset, wave, shape and shader code; shader banks `_qa`-`_qp`.
+- Preset variables `q1`-`q64`, custom wave and shape variables `t1`-`t16`, and wave feedback variables `w1`-`w16`.
 - Toggleable Speaker and Microphone Audio Source Modes
 - Synchronized LRC lyrics with a built-in timestamp editor, local cache and smooth line transitions
 - User-defined custom HLSL transitions
@@ -53,6 +53,8 @@ Highlights:
 - Engine fixes: preset state, custom wave samples, etc.
 - Hard Cut Modes, Transparency Mode, Playback Controls, Startup Preset etc.
 - And so much more!
+
+See the [preset authoring guide](<BeatDrop/BeatDrop Resources/docs/milkdrop_preset_authoring.html#3e>) for how values move through the equations.
 
 # FOR MACOS USERS
 
@@ -72,6 +74,13 @@ Enjoy these new simple waveforms with most crazy and fascinating patterns! Made 
 Now you have more possibilities to create/edit some custom waves or shapes with up to 16 slots! This will get much chaotic than before.
 
 ![BeatDrop16ShapesMilkDrop2077Demo](https://github.com/user-attachments/assets/81ddcd0e-754a-466a-9749-120ac0aaf8b7)
+
+---------------------------------------------------------------------------------------------------------------------------------------------
+## EXTENDED PRESET EQUATION VARIABLES
+
+- `q1`-`q64` carry values from preset initialization through per-frame equations to per-vertex, custom wave, custom shape, and shader code. Shaders can also read the grouped banks `_qa`-`_qp`.
+- `t1`-`t16` belong to each custom wave or shape. They carry values from its initialization to per-frame code, and from a wave's per-frame code to its per-point code.
+- `w1`-`w16` start at zero on preset load. When Custom Wave 1 runs, BeatDrop takes `q1`-`q16` from the last point it processes. The values become `w1`-`w16` on the next frame. For example, setting `q16` in Wave 1's per-point code makes that value available as `w16` in the preset's next per-frame evaluation. An explicit assignment to a `w` variable uses the local value in that equation context.
 
 ---------------------------------------------------------------------------------------------------------------------------------------------
 ## INTEGRATED WITH [SPOUT](https://spout.zeal.co/) FOR SHARING VISUALS EVERYWHERE!

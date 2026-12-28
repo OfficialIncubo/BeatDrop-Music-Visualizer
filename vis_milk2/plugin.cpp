@@ -1671,10 +1671,48 @@ void CPlugin::MyReadConfig()
     m_bShowCursorOnFullscreenOrStretch = GetPrivateProfileBoolW(L"settings", L"bShowCursorOnFullscreenOrStretch", m_bShowCursorOnFullscreenOrStretch, pIni);
 
     // Virtual desktop coordinates can be negative on secondary monitors.
-    m_nWindowPosX = ReadWindowCoordinate(L"nWindowPosX", m_nWindowPosX, pIni);
-    m_nWindowPosY = ReadWindowCoordinate(L"nWindowPosY", m_nWindowPosY, pIni);
-    m_nWindowWidth = GetPrivateProfileIntW(L"settings", L"nWindowWidth", m_nWindowWidth, pIni);
-    m_nWindowHeight = GetPrivateProfileIntW(L"settings", L"nWindowHeight", m_nWindowHeight, pIni);
+    const int x = ReadWindowCoordinate(L"nWindowPosX", m_nWindowPosX, pIni);
+    const int y = ReadWindowCoordinate(L"nWindowPosY", m_nWindowPosY, pIni);
+    const int width = ReadWindowCoordinate(L"nWindowWidth", m_nWindowWidth, pIni);
+    const int height = ReadWindowCoordinate(L"nWindowHeight", m_nWindowHeight, pIni);
+
+    // Check the dimensions before adding them to the screen coordinates.
+    const bool minimizedRect = x == -32000 && y == -32000;
+    if (!minimizedRect && width >= 64 && width <= GetSystemMetrics(SM_CXVIRTUALSCREEN))
+        m_nWindowWidth = width;
+    if (!minimizedRect && height >= 64 && height <= GetSystemMetrics(SM_CYVIRTUALSCREEN))
+        m_nWindowHeight = height;
+
+    const bool validOrigin = !minimizedRect && x <= LONG_MAX - m_nWindowWidth &&
+        y <= LONG_MAX - m_nWindowHeight;
+    RECT title = {0, 0, 1, 1};
+    if (validOrigin)
+        title = {x, y, x + m_nWindowWidth, y + 32};
+
+    MONITORINFO monitor = {sizeof(monitor)};
+    HMONITOR display = MonitorFromRect(&title, MONITOR_DEFAULTTONEAREST);
+    if (GetMonitorInfoW(display, &monitor))
+    {
+        const RECT& work = monitor.rcWork;
+        RECT visibleTitle;
+        if (validOrigin && IntersectRect(&visibleTitle, &title, &work) &&
+            visibleTitle.right - visibleTitle.left >= 32 &&
+            visibleTitle.bottom - visibleTitle.top >= 16)
+        {
+            m_nWindowPosX = x;
+            m_nWindowPosY = y;
+        }
+        else
+        {
+            // Recover on an available monitor if the title bar is unreachable.
+            const int workWidth = work.right - work.left;
+            const int workHeight = work.bottom - work.top;
+            m_nWindowWidth = (std::min)(m_nWindowWidth, workWidth);
+            m_nWindowHeight = (std::min)(m_nWindowHeight, workHeight);
+            m_nWindowPosX = work.left + (workWidth - m_nWindowWidth) / 2;
+            m_nWindowPosY = work.top + (workHeight - m_nWindowHeight) / 2;
+        }
+    }
 
 	m_bShowFPS			= GetPrivateProfileBoolW(L"settings",L"bShowFPS",       m_bShowFPS			,pIni);
 	m_bShowRating		= GetPrivateProfileBoolW(L"settings",L"bShowRating",    m_bShowRating		,pIni);
@@ -1915,14 +1953,39 @@ void CPlugin::MyWriteConfig()
 
 //----------------------------------------------------------------------
 
-void CPlugin::SaveWindowSizeAndPosition(HWND hwnd) {
+void CPlugin::SaveWindowSizeAndPosition(HWND hwnd)
+{
     RECT rect;
-    if (GetWindowRect(hwnd, &rect)) {
-        m_nWindowPosX = rect.left;
-        m_nWindowPosY = rect.top;
-        m_nWindowWidth = rect.right - rect.left;
-        m_nWindowHeight = rect.bottom - rect.top;
+    if (IsIconic(hwnd) || IsZoomed(hwnd))
+    {
+        WINDOWPLACEMENT placement = {sizeof(placement)};
+        if (!GetWindowPlacement(hwnd, &placement))
+            return;
+
+        rect = placement.rcNormalPosition;
+        if (!(GetWindowLongPtrW(hwnd, GWL_EXSTYLE) & WS_EX_TOOLWINDOW))
+        {
+            MONITORINFO monitor = {sizeof(monitor)};
+            if (!GetMonitorInfoW(MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST), &monitor))
+                return;
+
+            // Convert the restored rectangle from work-area to screen coordinates.
+            OffsetRect(&rect, monitor.rcWork.left - monitor.rcMonitor.left,
+                monitor.rcWork.top - monitor.rcMonitor.top);
+        }
     }
+    else if (!GetWindowRect(hwnd, &rect))
+        return;
+
+    const int width = rect.right - rect.left;
+    const int height = rect.bottom - rect.top;
+    if (width < 64 || height < 64 || (rect.left == -32000 && rect.top == -32000))
+        return;
+
+    m_nWindowPosX = rect.left;
+    m_nWindowPosY = rect.top;
+    m_nWindowWidth = width;
+    m_nWindowHeight = height;
 }
 
 void ConvertLLCto1310(char* d, const char *s)
