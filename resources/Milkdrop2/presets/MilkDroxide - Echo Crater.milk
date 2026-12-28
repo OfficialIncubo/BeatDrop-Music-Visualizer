@@ -1,0 +1,173 @@
+[preset00]
+MILKDROP_PRESET_VERSION=201
+PSVERSION=3
+PSVERSION_WARP=0
+PSVERSION_COMP=3
+fRating=5.000
+fWaveAlpha=0.000
+fDecay=0.700
+fGammaAdj=1.250
+zoom=1.000
+warp=0.000
+wavecode_0_enabled=1
+wavecode_0_bSpectrum=1
+wavecode_0_bAdditive=1
+wavecode_0_bDrawThick=1
+wavecode_0_samples=512
+wavecode_0_scaling=1.000
+wavecode_0_smoothing=0.500
+wave_0_per_point1=k = floor(sample*511 + 0.5);
+wave_0_per_point2=// keep this frame's spectrum where every strand can read it
+wave_0_per_point3=gmegabuf(4096 + k) = value1 + value2;
+wave_0_per_point4=// eight rings of 64 points each; every ring is one moment of sound, on its way outwards.
+wave_0_per_point5=// the first and last points of a ring are hidden, so that no line joins one ring to the next
+wave_0_per_point6=col = k % 64;
+wave_0_per_point7=c = min(max(col - 1, 0), 61);
+wave_0_per_point8=ring = int(k/64) + 0;
+wave_0_per_point9=slot = (q1 + 32 - ring) % 32;
+wave_0_per_point10=// low notes at the front and back, high notes at the sides
+wave_0_per_point11=u = abs(sin(c*0.1030030));
+wave_0_per_point12=note = int(2 + 200*u*u);
+wave_0_per_point13=loud = (gmegabuf(4096 + note) + gmegabuf(4097 + note) + gmegabuf(4098 + note))*(0.10 + 1.0*u);
+wave_0_per_point14=gmegabuf(slot*64 + col) = if(equal(ring, 0), loud, gmegabuf(slot*64 + col));
+wave_0_per_point15=high = min(gmegabuf(slot*64 + col), 1.2);
+wave_0_per_point16=age = (ring + q2)/32;
+wave_0_per_point17=dist = 0.09 + 0.80*age;
+wave_0_per_point18=turn = c*0.1030030 + q3;
+wave_0_per_point19=x = 0.5 + dist*cos(turn)/q6;
+wave_0_per_point20=y = 0.5 + (dist*sin(turn)*q4 + high*q5*(1 - 0.6*age) - 0.06)/q6;
+wave_0_per_point21=glow = min(sqrt(high)*1.3, 1);
+wave_0_per_point22=// the floor is blue; each peak takes the colour of its note
+wave_0_per_point23=hue = 5.0*u + q7;
+wave_0_per_point24=r = (0.07 + 0.14*age)*(1 - glow) + (0.5 + 0.5*cos(hue))*glow;
+wave_0_per_point25=g = (0.18 - 0.10*age)*(1 - glow) + (0.5 + 0.5*cos(hue - 2.1))*glow;
+wave_0_per_point26=b = (0.44 + 0.10*age)*(1 - glow) + (0.5 + 0.5*cos(hue - 4.2))*glow;
+wave_0_per_point27=a = (0.24 + 0.40*glow)*(1 - age)*min(1, 12*age + 0.2)*above(col, 0)*below(col, 63);
+wavecode_1_enabled=1
+wavecode_1_bSpectrum=1
+wavecode_1_bAdditive=1
+wavecode_1_bDrawThick=1
+wavecode_1_samples=512
+wavecode_1_scaling=1.000
+wavecode_1_smoothing=0.500
+wave_1_per_point1=k = floor(sample*511 + 0.5);
+wave_1_per_point2=// keep this frame's spectrum where every strand can read it
+wave_1_per_point3=gmegabuf(4096 + k) = value1 + value2;
+wave_1_per_point4=// eight rings of 64 points each; every ring is one moment of sound, on its way outwards.
+wave_1_per_point5=// the first and last points of a ring are hidden, so that no line joins one ring to the next
+wave_1_per_point6=col = k % 64;
+wave_1_per_point7=c = min(max(col - 1, 0), 61);
+wave_1_per_point8=ring = int(k/64) + 8;
+wave_1_per_point9=slot = (q1 + 32 - ring) % 32;
+wave_1_per_point10=// low notes at the front and back, high notes at the sides
+wave_1_per_point11=u = abs(sin(c*0.1030030));
+wave_1_per_point12=note = int(2 + 200*u*u);
+wave_1_per_point13=loud = (gmegabuf(4096 + note) + gmegabuf(4097 + note) + gmegabuf(4098 + note))*(0.10 + 1.0*u);
+wave_1_per_point14=gmegabuf(slot*64 + col) = if(equal(ring, 0), loud, gmegabuf(slot*64 + col));
+wave_1_per_point15=high = min(gmegabuf(slot*64 + col), 1.2);
+wave_1_per_point16=age = (ring + q2)/32;
+wave_1_per_point17=dist = 0.09 + 0.80*age;
+wave_1_per_point18=turn = c*0.1030030 + q3;
+wave_1_per_point19=x = 0.5 + dist*cos(turn)/q6;
+wave_1_per_point20=y = 0.5 + (dist*sin(turn)*q4 + high*q5*(1 - 0.6*age) - 0.06)/q6;
+wave_1_per_point21=glow = min(sqrt(high)*1.3, 1);
+wave_1_per_point22=// the floor is blue; each peak takes the colour of its note
+wave_1_per_point23=hue = 5.0*u + q7;
+wave_1_per_point24=r = (0.07 + 0.14*age)*(1 - glow) + (0.5 + 0.5*cos(hue))*glow;
+wave_1_per_point25=g = (0.18 - 0.10*age)*(1 - glow) + (0.5 + 0.5*cos(hue - 2.1))*glow;
+wave_1_per_point26=b = (0.44 + 0.10*age)*(1 - glow) + (0.5 + 0.5*cos(hue - 4.2))*glow;
+wave_1_per_point27=a = (0.24 + 0.40*glow)*(1 - age)*min(1, 12*age + 0.2)*above(col, 0)*below(col, 63);
+wavecode_2_enabled=1
+wavecode_2_bSpectrum=1
+wavecode_2_bAdditive=1
+wavecode_2_bDrawThick=1
+wavecode_2_samples=512
+wavecode_2_scaling=1.000
+wavecode_2_smoothing=0.500
+wave_2_per_point1=k = floor(sample*511 + 0.5);
+wave_2_per_point2=// keep this frame's spectrum where every strand can read it
+wave_2_per_point3=gmegabuf(4096 + k) = value1 + value2;
+wave_2_per_point4=// eight rings of 64 points each; every ring is one moment of sound, on its way outwards.
+wave_2_per_point5=// the first and last points of a ring are hidden, so that no line joins one ring to the next
+wave_2_per_point6=col = k % 64;
+wave_2_per_point7=c = min(max(col - 1, 0), 61);
+wave_2_per_point8=ring = int(k/64) + 16;
+wave_2_per_point9=slot = (q1 + 32 - ring) % 32;
+wave_2_per_point10=// low notes at the front and back, high notes at the sides
+wave_2_per_point11=u = abs(sin(c*0.1030030));
+wave_2_per_point12=note = int(2 + 200*u*u);
+wave_2_per_point13=loud = (gmegabuf(4096 + note) + gmegabuf(4097 + note) + gmegabuf(4098 + note))*(0.10 + 1.0*u);
+wave_2_per_point14=gmegabuf(slot*64 + col) = if(equal(ring, 0), loud, gmegabuf(slot*64 + col));
+wave_2_per_point15=high = min(gmegabuf(slot*64 + col), 1.2);
+wave_2_per_point16=age = (ring + q2)/32;
+wave_2_per_point17=dist = 0.09 + 0.80*age;
+wave_2_per_point18=turn = c*0.1030030 + q3;
+wave_2_per_point19=x = 0.5 + dist*cos(turn)/q6;
+wave_2_per_point20=y = 0.5 + (dist*sin(turn)*q4 + high*q5*(1 - 0.6*age) - 0.06)/q6;
+wave_2_per_point21=glow = min(sqrt(high)*1.3, 1);
+wave_2_per_point22=// the floor is blue; each peak takes the colour of its note
+wave_2_per_point23=hue = 5.0*u + q7;
+wave_2_per_point24=r = (0.07 + 0.14*age)*(1 - glow) + (0.5 + 0.5*cos(hue))*glow;
+wave_2_per_point25=g = (0.18 - 0.10*age)*(1 - glow) + (0.5 + 0.5*cos(hue - 2.1))*glow;
+wave_2_per_point26=b = (0.44 + 0.10*age)*(1 - glow) + (0.5 + 0.5*cos(hue - 4.2))*glow;
+wave_2_per_point27=a = (0.24 + 0.40*glow)*(1 - age)*min(1, 12*age + 0.2)*above(col, 0)*below(col, 63);
+wavecode_3_enabled=1
+wavecode_3_bSpectrum=1
+wavecode_3_bAdditive=1
+wavecode_3_bDrawThick=1
+wavecode_3_samples=512
+wavecode_3_scaling=1.000
+wavecode_3_smoothing=0.500
+wave_3_per_point1=k = floor(sample*511 + 0.5);
+wave_3_per_point2=// keep this frame's spectrum where every strand can read it
+wave_3_per_point3=gmegabuf(4096 + k) = value1 + value2;
+wave_3_per_point4=// eight rings of 64 points each; every ring is one moment of sound, on its way outwards.
+wave_3_per_point5=// the first and last points of a ring are hidden, so that no line joins one ring to the next
+wave_3_per_point6=col = k % 64;
+wave_3_per_point7=c = min(max(col - 1, 0), 61);
+wave_3_per_point8=ring = int(k/64) + 24;
+wave_3_per_point9=slot = (q1 + 32 - ring) % 32;
+wave_3_per_point10=// low notes at the front and back, high notes at the sides
+wave_3_per_point11=u = abs(sin(c*0.1030030));
+wave_3_per_point12=note = int(2 + 200*u*u);
+wave_3_per_point13=loud = (gmegabuf(4096 + note) + gmegabuf(4097 + note) + gmegabuf(4098 + note))*(0.10 + 1.0*u);
+wave_3_per_point14=gmegabuf(slot*64 + col) = if(equal(ring, 0), loud, gmegabuf(slot*64 + col));
+wave_3_per_point15=high = min(gmegabuf(slot*64 + col), 1.2);
+wave_3_per_point16=age = (ring + q2)/32;
+wave_3_per_point17=dist = 0.09 + 0.80*age;
+wave_3_per_point18=turn = c*0.1030030 + q3;
+wave_3_per_point19=x = 0.5 + dist*cos(turn)/q6;
+wave_3_per_point20=y = 0.5 + (dist*sin(turn)*q4 + high*q5*(1 - 0.6*age) - 0.06)/q6;
+wave_3_per_point21=glow = min(sqrt(high)*1.3, 1);
+wave_3_per_point22=// the floor is blue; each peak takes the colour of its note
+wave_3_per_point23=hue = 5.0*u + q7;
+wave_3_per_point24=r = (0.07 + 0.14*age)*(1 - glow) + (0.5 + 0.5*cos(hue))*glow;
+wave_3_per_point25=g = (0.18 - 0.10*age)*(1 - glow) + (0.5 + 0.5*cos(hue - 2.1))*glow;
+wave_3_per_point26=b = (0.44 + 0.10*age)*(1 - glow) + (0.5 + 0.5*cos(hue - 4.2))*glow;
+wave_3_per_point27=a = (0.24 + 0.40*glow)*(1 - age)*min(1, 12*age + 0.2)*above(col, 0)*below(col, 63);
+per_frame_1=// start a new ring about thirteen times a second
+per_frame_2=dt = min(60/fps, 4);
+per_frame_3=step = step + dt/4.5;
+per_frame_4=next = above(step, 0.9999);
+per_frame_5=step = step - next*int(step);
+per_frame_6=head = (head + next) % 32;
+per_frame_7=q1 = head;
+per_frame_8=q2 = step;
+per_frame_9=q3 = 1.570796 + 0.5*sin(time*0.11);
+per_frame_10=lean = 0.95 + 0.25*sin(time*0.17);
+per_frame_11=q4 = cos(lean); q5 = 0.48*sin(lean);
+per_frame_12=// waves are drawn in a square as wide as the longer side of the screen
+per_frame_13=q6 = aspectx*aspecty;
+per_frame_14=q8 = bass_att;
+per_frame_15=q7 = time*0.05;
+comp_1=`shader_body
+comp_2=`{
+comp_3=`    // lines cover less of a larger screen, so make them brighter there
+comp_4=`    float gain = clamp(max(texsize.x, texsize.y)/700, 1, 2.6);
+comp_5=`    ret = (tex2D(sampler_main, uv).xyz + GetBlur1(uv)*0.55 + GetBlur3(uv)*0.5)*gain;
+comp_6=`    // a night sky behind, and light rising from the middle
+comp_7=`    float2 p = (uv - float2(0.5, 0.58))*aspect.xy;
+comp_8=`    ret += float3(0.02, 0.03, 0.08)*(1 - uv.y) + float3(1.0, 0.45, 0.15)*exp(-dot(p*float2(3, 6), p*float2(3, 6))*4)*0.35*q8;
+comp_9=`    float star = tex2D(sampler_noise_lq, uv*aspect.xy*1.3).x;
+comp_10=`    ret += pow(saturate(star - 0.02), 60)*0.8*saturate(0.6 - uv.y);
+comp_11=`}

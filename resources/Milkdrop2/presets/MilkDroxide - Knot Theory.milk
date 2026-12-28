@@ -1,0 +1,150 @@
+[preset00]
+MILKDROP_PRESET_VERSION=201
+PSVERSION=3
+PSVERSION_WARP=0
+PSVERSION_COMP=3
+fRating=5.000
+fWaveAlpha=0.000
+fDecay=0.880
+fGammaAdj=1.200
+zoom=1.014
+warp=0.000
+bTexWrap=0
+wavecode_0_enabled=1
+wavecode_0_bAdditive=0
+wavecode_0_bDrawThick=1
+wavecode_0_samples=512
+wavecode_0_scaling=1.000
+wavecode_0_smoothing=0.300
+wave_0_per_point1=// one of four strands: a torus knot that turns in space, and rings like a string with the sound
+wave_0_per_point2=t = sample*6.283185;
+wave_0_per_point3=strand = 0*1.570796;
+wave_0_per_point4=wide = 2 + 0.85*cos(q8*t + strand) + value1*q9;
+wave_0_per_point5=kx = wide*cos(q7*t); ky = wide*sin(q7*t);
+wave_0_per_point6=kz = 0.85*sin(q8*t + strand) + value2*q9;
+wave_0_per_point7=// blend towards the next knot
+wave_0_per_point8=wide = 2 + 0.85*cos(q11*t + strand) + value1*q9;
+wave_0_per_point9=kx = kx + (wide*cos(q10*t) - kx)*q12; ky = ky + (wide*sin(q10*t) - ky)*q12;
+wave_0_per_point10=kz = kz + (0.85*sin(q11*t + strand) + value2*q9 - kz)*q12;
+wave_0_per_point11=// turn it, then look at it from in front
+wave_0_per_point12=x1 = kx*q1 + kz*q2; z1 = kz*q1 - kx*q2;
+wave_0_per_point13=y1 = ky*q3 + z1*q4; z2 = z1*q3 - ky*q4;
+wave_0_per_point14=near = 1/(6.2 - z2);
+wave_0_per_point15=x = 0.5 + x1*near*0.90/q5;
+wave_0_per_point16=y = 0.5 + y1*near*0.90/q5;
+wave_0_per_point17=// drawn as paint, not light, so that crossing strands keep their own colours
+wave_0_per_point18=light = min(max((z2 + 3)/6, 0.04), 1);
+wave_0_per_point19=shade = 0.30 + 0.70*light;
+wave_0_per_point20=r = 1.0*shade; g = 0.3*shade; b = 0.12*shade;
+wave_0_per_point21=a = 0.10 + 0.55*light*light;
+wavecode_1_enabled=1
+wavecode_1_bAdditive=0
+wavecode_1_bDrawThick=1
+wavecode_1_samples=512
+wavecode_1_scaling=1.000
+wavecode_1_smoothing=0.300
+wave_1_per_point1=// one of four strands: a torus knot that turns in space, and rings like a string with the sound
+wave_1_per_point2=t = sample*6.283185;
+wave_1_per_point3=strand = 1*1.570796;
+wave_1_per_point4=wide = 2 + 0.85*cos(q8*t + strand) + value1*q9;
+wave_1_per_point5=kx = wide*cos(q7*t); ky = wide*sin(q7*t);
+wave_1_per_point6=kz = 0.85*sin(q8*t + strand) + value2*q9;
+wave_1_per_point7=// blend towards the next knot
+wave_1_per_point8=wide = 2 + 0.85*cos(q11*t + strand) + value1*q9;
+wave_1_per_point9=kx = kx + (wide*cos(q10*t) - kx)*q12; ky = ky + (wide*sin(q10*t) - ky)*q12;
+wave_1_per_point10=kz = kz + (0.85*sin(q11*t + strand) + value2*q9 - kz)*q12;
+wave_1_per_point11=// turn it, then look at it from in front
+wave_1_per_point12=x1 = kx*q1 + kz*q2; z1 = kz*q1 - kx*q2;
+wave_1_per_point13=y1 = ky*q3 + z1*q4; z2 = z1*q3 - ky*q4;
+wave_1_per_point14=near = 1/(6.2 - z2);
+wave_1_per_point15=x = 0.5 + x1*near*0.90/q5;
+wave_1_per_point16=y = 0.5 + y1*near*0.90/q5;
+wave_1_per_point17=// drawn as paint, not light, so that crossing strands keep their own colours
+wave_1_per_point18=light = min(max((z2 + 3)/6, 0.04), 1);
+wave_1_per_point19=shade = 0.30 + 0.70*light;
+wave_1_per_point20=r = 1.0*shade; g = 0.78*shade; b = 0.15*shade;
+wave_1_per_point21=a = 0.10 + 0.55*light*light;
+wavecode_2_enabled=1
+wavecode_2_bAdditive=0
+wavecode_2_bDrawThick=1
+wavecode_2_samples=512
+wavecode_2_scaling=1.000
+wavecode_2_smoothing=0.300
+wave_2_per_point1=// one of four strands: a torus knot that turns in space, and rings like a string with the sound
+wave_2_per_point2=t = sample*6.283185;
+wave_2_per_point3=strand = 2*1.570796;
+wave_2_per_point4=wide = 2 + 0.85*cos(q8*t + strand) + value1*q9;
+wave_2_per_point5=kx = wide*cos(q7*t); ky = wide*sin(q7*t);
+wave_2_per_point6=kz = 0.85*sin(q8*t + strand) + value2*q9;
+wave_2_per_point7=// blend towards the next knot
+wave_2_per_point8=wide = 2 + 0.85*cos(q11*t + strand) + value1*q9;
+wave_2_per_point9=kx = kx + (wide*cos(q10*t) - kx)*q12; ky = ky + (wide*sin(q10*t) - ky)*q12;
+wave_2_per_point10=kz = kz + (0.85*sin(q11*t + strand) + value2*q9 - kz)*q12;
+wave_2_per_point11=// turn it, then look at it from in front
+wave_2_per_point12=x1 = kx*q1 + kz*q2; z1 = kz*q1 - kx*q2;
+wave_2_per_point13=y1 = ky*q3 + z1*q4; z2 = z1*q3 - ky*q4;
+wave_2_per_point14=near = 1/(6.2 - z2);
+wave_2_per_point15=x = 0.5 + x1*near*0.90/q5;
+wave_2_per_point16=y = 0.5 + y1*near*0.90/q5;
+wave_2_per_point17=// drawn as paint, not light, so that crossing strands keep their own colours
+wave_2_per_point18=light = min(max((z2 + 3)/6, 0.04), 1);
+wave_2_per_point19=shade = 0.30 + 0.70*light;
+wave_2_per_point20=r = 0.12*shade; g = 0.75*shade; b = 1.0*shade;
+wave_2_per_point21=a = 0.10 + 0.55*light*light;
+wavecode_3_enabled=1
+wavecode_3_bAdditive=0
+wavecode_3_bDrawThick=1
+wavecode_3_samples=512
+wavecode_3_scaling=1.000
+wavecode_3_smoothing=0.300
+wave_3_per_point1=// one of four strands: a torus knot that turns in space, and rings like a string with the sound
+wave_3_per_point2=t = sample*6.283185;
+wave_3_per_point3=strand = 3*1.570796;
+wave_3_per_point4=wide = 2 + 0.85*cos(q8*t + strand) + value1*q9;
+wave_3_per_point5=kx = wide*cos(q7*t); ky = wide*sin(q7*t);
+wave_3_per_point6=kz = 0.85*sin(q8*t + strand) + value2*q9;
+wave_3_per_point7=// blend towards the next knot
+wave_3_per_point8=wide = 2 + 0.85*cos(q11*t + strand) + value1*q9;
+wave_3_per_point9=kx = kx + (wide*cos(q10*t) - kx)*q12; ky = ky + (wide*sin(q10*t) - ky)*q12;
+wave_3_per_point10=kz = kz + (0.85*sin(q11*t + strand) + value2*q9 - kz)*q12;
+wave_3_per_point11=// turn it, then look at it from in front
+wave_3_per_point12=x1 = kx*q1 + kz*q2; z1 = kz*q1 - kx*q2;
+wave_3_per_point13=y1 = ky*q3 + z1*q4; z2 = z1*q3 - ky*q4;
+wave_3_per_point14=near = 1/(6.2 - z2);
+wave_3_per_point15=x = 0.5 + x1*near*0.90/q5;
+wave_3_per_point16=y = 0.5 + y1*near*0.90/q5;
+wave_3_per_point17=// drawn as paint, not light, so that crossing strands keep their own colours
+wave_3_per_point18=light = min(max((z2 + 3)/6, 0.04), 1);
+wave_3_per_point19=shade = 0.30 + 0.70*light;
+wave_3_per_point20=r = 0.62*shade; g = 0.28*shade; b = 1.0*shade;
+wave_3_per_point21=a = 0.10 + 0.55*light*light;
+per_frame_1=dt = min(60/fps, 4);
+per_frame_2=level = level + (bass - level)*(1 - pow(0.96, dt));
+per_frame_3=beat = above(bass, level*1.25 + 0.1)*above(time, last + 0.25);
+per_frame_4=last = if(beat, time, last);
+per_frame_5=pulse = max(pulse*pow(0.9, dt), beat);
+per_frame_6=// every eighth beat starts to tie the next knot
+per_frame_7=count = count + beat;
+per_frame_8=stage = int(count/8);
+per_frame_9=fresh = above(stage, seen);
+per_frame_10=seen = stage;
+per_frame_11=blend = if(fresh, 0, min(blend + 0.010*dt, 1));
+per_frame_12=// knots by their two winding numbers: 2-3, 3-4, 2-5, 3-5
+per_frame_13=k = (stage + 3) % 4;
+per_frame_14=q7 = 2 + (k % 2); q8 = if(equal(k, 0), 3, if(equal(k, 1), 4, 5));
+per_frame_15=k = stage % 4;
+per_frame_16=q10 = 2 + (k % 2); q11 = if(equal(k, 0), 3, if(equal(k, 1), 4, 5));
+per_frame_17=q12 = blend*blend*(3 - 2*blend);
+per_frame_18=spin = spin + (0.006 + 0.020*pulse)*dt;
+per_frame_19=q1 = cos(spin); q2 = sin(spin);
+per_frame_20=q3 = cos(0.9 + 0.5*sin(time*0.21)); q4 = sin(0.9 + 0.5*sin(time*0.21));
+per_frame_21=// waves are drawn in a square as wide as the longer side of the screen
+per_frame_22=q5 = aspectx*aspecty;
+per_frame_23=q9 = 0.5 + 0.5*mid_att;
+per_frame_24=rot = 0.010*sin(time*0.23);
+comp_1=`shader_body
+comp_2=`{
+comp_3=`    float2 p = (uv - 0.5)*aspect.xy;
+comp_4=`    ret = tex2D(sampler_main, uv).xyz*1.15 + GetBlur1(uv)*0.45 + GetBlur2(uv)*0.25;
+comp_5=`    ret += float3(0.020, 0.014, 0.045)*(1 - 2.2*dot(p, p));
+comp_6=`}

@@ -1,0 +1,88 @@
+[preset00]
+MILKDROP_PRESET_VERSION=201
+PSVERSION=3
+PSVERSION_WARP=3
+PSVERSION_COMP=3
+fRating=5.000
+fWaveAlpha=0.000
+fDecay=0.900
+zoom=1.000
+warp=0.000
+per_frame_1=dt = min(60/fps, 4);
+per_frame_2=// the wheel of glass clicks round on each strong mid note, and glides into place
+per_frame_3=middle = middle + (mid - middle)*(1 - pow(0.96, dt));
+per_frame_4=hit = above(mid, middle*1.10 + 0.05)*above(time, last + 0.9);
+per_frame_5=last = if(hit, time, last);
+per_frame_6=goal = goal + hit*0.523599;
+per_frame_7=turn = turn + (goal - turn)*(1 - pow(0.94, dt));
+per_frame_8=q1 = turn;
+per_frame_9=// each ring glows with its own part of the sound
+per_frame_10=ease = 1 - pow(0.92, dt);
+per_frame_11=low = low + (min(bass_att, 2.2) - low)*ease;
+per_frame_12=q2 = low;
+per_frame_13=centre = centre + (min(mid_att, 2.2) - centre)*ease;
+per_frame_14=q3 = centre;
+per_frame_15=high = high + (min(treb_att, 2.2) - high)*ease;
+per_frame_16=q4 = high;
+per_frame_17=q5 = time*0.05;
+warp_1=`// draw the window: rings of round and pointed panes, held by lead
+warp_2=`shader_body
+warp_3=`{
+warp_4=`    float2 p = (uv_orig - 0.5)*aspect.xy*3.1;
+warp_5=`    float r = length(p);
+warp_6=`    float3 light = 0;
+warp_7=`    float lead = 1;
+warp_8=`    float inner = 0;
+warp_9=`    for (int i = 0; i < 4; i++)
+warp_10=`    {
+warp_11=`        float outer = i == 0 ? 0.24 : (i == 1 ? 0.52 : (i == 2 ? 0.80 : 1.02));
+warp_12=`        float n = i == 0 ? 6 : (i == 1 ? 12 : (i == 2 ? 12 : 36));
+warp_13=`        float a = atan2(p.y, p.x) + q1*(i % 2 == 0 ? 1 : -1)*(i == 0 ? 2 : 1);
+warp_14=`        float cell = a*n/6.2831853;
+warp_15=`        float id = floor(cell);
+warp_16=`        id -= n*floor(id/n);
+warp_17=`        float across = (frac(cell) - 0.5)*6.2831853/n*r;
+warp_18=`        float mid_r = (inner + outer)*0.5;
+warp_19=`        float2 q = float2(across, r - mid_r);
+warp_20=`        float size = min((outer - inner)*0.5, 3.1415927/n*mid_r);
+warp_21=`        // a foil: a circle with four soft lobes
+warp_22=`        float band = i == 0 ? q2 : (i == 1 ? q3 : (i == 2 ? q2 : q4));
+warp_23=`        // the lobes grow deeper as that ring grows louder
+warp_24=`        float lobes = size*(0.72 + 0.04*band + (0.07 + 0.05*band)*cos(4*atan2(q.y, q.x)));
+warp_25=`        float pane = length(q) - lobes;
+warp_26=`        float2 seed = float2(id*0.137 + i*0.31, i*0.173 + 0.05);
+warp_27=`        float3 pick = tex2D(sampler_noise_lq, seed + rand_preset.xy).xyz;
+warp_28=`        float3 ruby = float3(1.0, 0.07, 0.10), cobalt = float3(0.05, 0.16, 1.0), amber = float3(1.0, 0.62, 0.08), leaf = float3(0.06, 0.75, 0.32);
+warp_29=`        float3 tint = i == 0 ? amber : (i == 1 ? lerp(ruby, amber, step(0.62, pick.x)) : (i == 2 ? lerp(cobalt, leaf, step(0.66, pick.y)) : lerp(ruby, cobalt, step(0.5, pick.z))));
+warp_30=`        float3 back = i == 1 ? cobalt*0.55 : ruby*0.55;
+warp_31=`        float inside = step(inner, r)*step(r, outer);
+warp_32=`        float edge = min(min(abs(pane), abs(r - outer)), min(abs(r - inner), 3.1415927/n*r - abs(across)));
+warp_33=`        float3 glass = pane < 0 ? tint : back;
+warp_34=`        light += inside*glass*(0.16 + 0.62*band);
+warp_35=`        lead *= 1 - inside*(1 - smoothstep(0.006, 0.016, edge));
+warp_36=`        inner = outer;
+warp_37=`    }
+warp_38=`    // hand-made glass is uneven, and clouds pass behind it
+warp_39=`    float grain = tex2D(sampler_noise_hq, p*0.5).x;
+warp_40=`    float cloud = tex2D(sampler_noise_mq, p*0.035 + float2(q5*0.10, q5*0.04)).y;
+warp_41=`    light *= (0.55 + 0.8*grain)*(0.35 + 1.15*cloud);
+warp_42=`    ret = lerp(light*lead, tex2D(sampler_main, uv_orig).xyz, 0.6);
+warp_43=`}
+comp_1=`// shafts of coloured light fall from the window through dust
+comp_2=`shader_body
+comp_3=`{
+comp_4=`    float2 from = float2(0.5 + 0.18*sin(q5*2.1), 0.32);
+comp_5=`    float2 way = (from - uv)*0.075;
+comp_6=`    float2 at = uv;
+comp_7=`    float3 beam = 0;
+comp_8=`    float fade = 1;
+comp_9=`    for (int i = 0; i < 10; i++)
+comp_10=`    {
+comp_11=`        at += way;
+comp_12=`        beam += GetBlur1(at)*fade;
+comp_13=`        fade *= 0.88;
+comp_14=`    }
+comp_15=`    float dust = tex2D(sampler_noise_mq, (uv - 0.5)*aspect.xy*0.12 + float2(q5*0.10, -q5*0.16)).x;
+comp_16=`    ret = tex2D(sampler_main, uv).xyz*1.35 + beam*0.24*(0.5 + dust);
+comp_17=`    ret += float3(0.012, 0.011, 0.018);
+comp_18=`}

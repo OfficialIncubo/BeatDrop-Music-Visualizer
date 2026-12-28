@@ -1,0 +1,103 @@
+[preset00]
+MILKDROP_PRESET_VERSION=201
+PSVERSION=3
+PSVERSION_WARP=0
+PSVERSION_COMP=3
+fRating=5.000
+fWaveAlpha=0.000
+fDecay=0.700
+zoom=1.000
+warp=0.000
+bTexWrap=0
+shapecode_0_enabled=1
+shapecode_0_additive=1
+shapecode_0_num_inst=36
+shapecode_0_sides=28
+shapecode_0_border_a=0.25
+shape_0_per_frame1=// street lights far out of focus: each follows low, middle or high notes
+shape_0_per_frame2=kind = instance % 3;
+shape_0_per_frame3=loud = if(equal(kind, 0), q1, if(equal(kind, 1), q2, q3));
+shape_0_per_frame4=x = 0.5 + 0.56*sin(instance*2.399 + 0.10*sin(time*0.13 + instance));
+shape_0_per_frame5=y = 0.30 + 0.30*sin(instance*1.7 + 1)*cos(instance*0.9) + 0.012*sin(time*0.3 + instance);
+shape_0_per_frame6=// shapes are not corrected on a tall screen, where they would be too large
+shape_0_per_frame7=rad = (0.045 + 0.055*(0.5 + 0.5*sin(instance*4.1)) + 0.022*loud)*q6;
+shape_0_per_frame8=r = if(equal(kind, 0), 1.0, if(equal(kind, 1), 1.0, 0.25)); g = if(equal(kind, 0), 0.48, if(equal(kind, 1), 0.10, 0.65)); b = if(equal(kind, 0), 0.10, if(equal(kind, 1), 0.16, 1.0));
+shape_0_per_frame9=r2 = r; g2 = g; b2 = b;
+shape_0_per_frame10=a = 0.20 + 0.34*loud; a2 = 0.26 + 0.40*loud;
+shape_0_per_frame11=border_r = r; border_g = g; border_b = b;
+shapecode_1_enabled=1
+shapecode_1_additive=1
+shapecode_1_num_inst=4
+shapecode_1_sides=28
+shapecode_1_border_a=0.0
+shape_1_per_frame1=// cars pass in pairs of headlamps; the bass hurries them along
+shape_1_per_frame2=pair = int(instance/2);
+shape_1_per_frame3=along = q4*(1 + 0.4*pair) + pair*0.5;
+shape_1_per_frame4=along = along - int(along);
+shape_1_per_frame5=along = if(equal(pair, 0), along, 1 - along);
+shape_1_per_frame6=x = -0.15 + 1.3*along + 0.045*(instance % 2);
+shape_1_per_frame7=y = 0.17 - 0.03*pair;
+shape_1_per_frame8=rad = 0.050*q6;
+shape_1_per_frame9=r = if(equal(pair, 0), 1, 1); g = if(equal(pair, 0), 0.92, 0.08); b = if(equal(pair, 0), 0.75, 0.05);
+shape_1_per_frame10=r2 = r; g2 = g; b2 = b;
+shape_1_per_frame11=a = 0.55; a2 = 0.45;
+per_frame_1=dt = min(60/fps, 4);
+per_frame_2=ease = 1 - pow(0.85, dt);
+per_frame_3=low = low + (min(bass_att, 2) - low)*ease;
+per_frame_4=middle = middle + (min(mid_att, 2) - middle)*ease;
+per_frame_5=high = high + (min(treb_att, 2) - high)*ease;
+per_frame_6=q1 = low; q2 = middle; q3 = high;
+per_frame_7=drive = drive + (0.0008 + 0.0020*low)*dt;
+per_frame_8=drive = drive - 5*above(drive, 5);
+per_frame_9=q4 = drive;
+per_frame_10=// rain falls harder with the high notes
+per_frame_11=fall = fall + (0.0012 + 0.0022*high)*dt;
+per_frame_12=q5 = fall;
+per_frame_13=q6 = 1/sqrt(aspectx);
+comp_1=`// look through wet glass: the pane is misted, and every drop is a small lens
+comp_2=`shader_body
+comp_3=`{
+comp_4=`    float2 p = float2(uv.x - 0.5, uv.y)*aspect.xy;
+comp_5=`    float2 bend = 0;
+comp_6=`    float wet = 0;
+comp_7=`    float shine = 0;
+comp_8=`    float tiny = 0;
+comp_9=`    for (int i = 0; i < 3; i++)
+comp_10=`    {
+comp_11=`        float n = i == 0 ? 6 : (i == 1 ? 11 : 19);
+comp_12=`        float2 g = p*float2(n, n*0.5);
+comp_13=`        float col = floor(g.x);
+comp_14=`        float3 c = tex2D(sampler_noise_lq, float2(col*0.0371 + 0.11*i, 0.37 + 0.21*i)).xyz;
+comp_15=`        // the two larger layers run down the glass, and the smallest stays put
+comp_16=`        g.y += c.x*9 - (i < 2 ? q5*n*(0.6 + 0.8*c.y) : 0);
+comp_17=`        float row = floor(g.y);
+comp_18=`        float3 h = tex2D(sampler_noise_lq, float2(col*0.0371 + 0.013, row*0.0293 + 0.17*i)).xyz;
+comp_19=`        float2 f = float2(frac(g.x) - 0.5, frac(g.y) - 0.5);
+comp_20=`        f.x -= (h.x - 0.5)*0.55 + 0.05*sin(uv.y*40 + c.z*9);
+comp_21=`        f.y -= (h.y - 0.5)*0.4;
+comp_22=`        float size = (0.13 + 0.17*h.z)*step(0.32, h.x + 0.2*h.y);
+comp_23=`        float2 e = float2(f.x, f.y*2*(f.y < 0 ? 0.75 : 1.15));
+comp_24=`        float drop = length(e);
+comp_25=`        float full = max(size, 0.001);
+comp_26=`        float in_drop = (1 - smoothstep(full*0.80, full, drop))*step(0.001, size);
+comp_27=`        // a running drop wipes a clear path behind it
+comp_28=`        float path = (i < 2 ? 1 : 0)*smoothstep(full*0.7, full*0.3, abs(f.x))*step(f.y, 0)*smoothstep(-0.5, -0.05, f.y)*step(0.001, size);
+comp_29=`        bend = lerp(bend, -e/max(size, 0.01), in_drop);
+comp_30=`        tiny = lerp(tiny, i == 2 ? 1 : 0, in_drop);
+comp_31=`        wet = max(wet, max(in_drop, path*0.75));
+comp_32=`        shine += in_drop*pow(saturate(1 - length(e/max(size, 0.01) - float2(-0.35, -0.45))*1.9), 2);
+comp_33=`    }
+comp_34=`    // the blurred copies are sharper on a larger screen, so spread the light further by hand
+comp_35=`    float2 s = 0.035*aspect.zw;
+comp_36=`    float3 wide = (GetBlur3(uv + s) + GetBlur3(uv - s) + GetBlur3(uv + s*float2(1, -1)) + GetBlur3(uv + s*float2(-1, 1)))*0.25;
+comp_37=`    float3 mist = GetBlur2(uv)*0.35 + GetBlur3(uv)*0.45 + wide*1.1 + float3(0.05, 0.06, 0.11)*(0.6 + 0.7*uv.y);
+comp_38=`    // a drop shows the street upside down; a small one bends the light less, and blurs it
+comp_39=`    float2 at = uv + bend*float2(0.09, 0.10)*(1 - 0.4*tiny)*aspect.zw;
+comp_40=`    // it gathers light, so it is never darker than the mist around it
+comp_41=`    float3 clear = mist*0.85 + GetBlur1(at)*1.2 + GetBlur2(at)*0.7 + tex2D(sampler_main, at).xyz*0.35;
+comp_42=`    float rim = dot(bend, bend);
+comp_43=`    ret = lerp(mist, clear + float3(0.05, 0.065, 0.11), wet);
+comp_44=`    // a dark edge, strongest at the top, gives the drop its body
+comp_45=`    ret *= 1 - 0.45*saturate(rim - 0.5)*saturate(0.6 + bend.y);
+comp_46=`    ret += shine*(0.32 + 1.2*GetBlur3(uv));
+comp_47=`}

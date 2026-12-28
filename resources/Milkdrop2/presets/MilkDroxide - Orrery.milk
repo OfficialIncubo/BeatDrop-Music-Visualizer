@@ -1,0 +1,143 @@
+[preset00]
+MILKDROP_PRESET_VERSION=201
+PSVERSION=3
+PSVERSION_WARP=0
+PSVERSION_COMP=3
+fRating=5.000
+fWaveAlpha=0.000
+fDecay=0.820
+fGammaAdj=1.500
+zoom=1.000
+warp=0.000
+wavecode_0_enabled=1
+wavecode_0_bAdditive=1
+wavecode_0_samples=512
+wavecode_0_scaling=1.000
+wavecode_0_smoothing=0.500
+wave_0_per_point1=// eight engraved orbits, 64 points each; the first and last points of each are hidden joins
+wave_0_per_point2=k = floor(sample*511 + 0.5);
+wave_0_per_point3=ring = int(k/64); col = k % 64;
+wave_0_per_point4=c = min(max(col - 1, 0), 61);
+wave_0_per_point5=turn = c*0.1030030;
+wave_0_per_point6=// each orbit is a string that rings with the sound, as loudly as its own part of the music
+wave_0_per_point7=bnd = if(equal(ring % 3, 0), q4, if(equal(ring % 3, 1), q5, q6));
+wave_0_per_point8=join = min(1, min(c, 61 - c)/6);
+wave_0_per_point9=dist = 0.19 + ring*0.075 + 0.030*value1*bnd*join;
+wave_0_per_point10=tilt = 0.34 + 0.05*sin(ring*1.3 + q3);
+wave_0_per_point11=px = dist*cos(turn); py = dist*sin(turn)*tilt;
+wave_0_per_point12=lean = 0.22*sin(ring*0.8 + q3*0.7);
+wave_0_per_point13=x = 0.5 + (px*cos(lean) - py*sin(lean))/q9;
+wave_0_per_point14=y = 0.5 + (px*sin(lean) + py*cos(lean))/q9;
+wave_0_per_point15=// each has a little of its planet's colour
+wave_0_per_point16=hue = ring*0.9;
+wave_0_per_point17=r = 0.80 + 0.20*sin(hue); g = 0.62 + 0.20*sin(hue + 2); b = 0.40 + 0.30*sin(hue + 4);
+wave_0_per_point18=a = (0.11 + 0.14*equal(c % 4, 0) + 0.22*min(bnd*0.5, 1))*above(col, 0)*below(col, 63);
+wavecode_1_enabled=1
+wavecode_1_bAdditive=1
+wavecode_1_bDrawThick=1
+wavecode_1_samples=512
+wavecode_1_scaling=1.000
+wavecode_1_smoothing=0.700
+wave_1_per_point1=// the sun's edge rings with the sound
+wave_1_per_point2=turn = sample*6.283185;
+wave_1_per_point3=join = min(1, min(sample, 1 - sample)*12);
+wave_1_per_point4=dist = 0.066 + 0.010*q1 + 0.05*value1*join;
+wave_1_per_point5=x = 0.5 + dist*cos(turn)/q9;
+wave_1_per_point6=y = 0.5 + dist*sin(turn)/q9;
+wave_1_per_point7=r = 1; g = 0.72; b = 0.3; a = 0.8;
+shapecode_0_enabled=1
+shapecode_0_additive=1
+shapecode_0_border_a=0.0
+shapecode_0_sides=48
+shape_0_per_frame1=rad = (0.13 + 0.05*q1)*q11;
+shape_0_per_frame2=r = 1; g = 0.70; b = 0.28; r2 = 1; g2 = 0.25; b2 = 0.05;
+shape_0_per_frame3=a = 0.30 + 0.12*q1; a2 = 0;
+shapecode_1_enabled=1
+shapecode_1_num_inst=8
+shapecode_1_sides=32
+shapecode_1_additive=0
+shapecode_1_border_a=0.9
+shapecode_1_thickOutline=0
+shape_1_per_frame1=// planets: the clockwork moves on one notch at each beat, the inner ones furthest
+shape_1_per_frame2=ring = instance;
+shape_1_per_frame3=turn = q2*(8 - ring)*0.130900 + ring*2.1;
+shape_1_per_frame4=dist = 0.19 + ring*0.075;
+shape_1_per_frame5=tilt = 0.34 + 0.05*sin(ring*1.3 + q3);
+shape_1_per_frame6=px = dist*cos(turn); py = dist*sin(turn)*tilt;
+shape_1_per_frame7=lean = 0.22*sin(ring*0.8 + q3*0.7);
+shape_1_per_frame8=x = 0.5 + (px*cos(lean) - py*sin(lean))/q8;
+shape_1_per_frame9=y = 0.5 + (px*sin(lean) + py*cos(lean))/q7;
+shape_1_per_frame10=bnd = if(equal(ring % 3, 0), q4, if(equal(ring % 3, 1), q5, q6));
+shape_1_per_frame11=rad = (0.030 + 0.022*(0.5 + 0.5*sin(ring*2.7)) + 0.012*bnd)*(1.1 - 0.5*sin(turn))*q11;
+shape_1_per_frame12=hue = ring*0.9;
+shape_1_per_frame13=r = 0.62 + 0.38*sin(hue); g = 0.58 + 0.36*sin(hue + 2); b = 0.60 + 0.40*sin(hue + 4);
+shape_1_per_frame14=r2 = r*0.22; g2 = g*0.18; b2 = b*0.32;
+shape_1_per_frame15=a = 1; a2 = 1;
+shape_1_per_frame16=border_r = 1; border_g = 0.85; border_b = 0.55;
+shapecode_2_enabled=1
+shapecode_2_num_inst=16
+shapecode_2_sides=12
+shapecode_2_additive=1
+shapecode_2_border_a=0.0
+shape_2_per_frame1=// two moons for every planet
+shape_2_per_frame2=ring = int(instance/2);
+shape_2_per_frame3=turn = q2*(8 - ring)*0.130900 + ring*2.1;
+shape_2_per_frame4=dist = 0.19 + ring*0.075;
+shape_2_per_frame5=tilt = 0.34 + 0.05*sin(ring*1.3 + q3);
+shape_2_per_frame6=px = dist*cos(turn); py = dist*sin(turn)*tilt;
+shape_2_per_frame7=lean = 0.22*sin(ring*0.8 + q3*0.7);
+shape_2_per_frame8=own = q2*0.785398*(1 + (instance % 2)) + instance*1.9;
+shape_2_per_frame9=far = 0.058 + 0.014*(instance % 2);
+shape_2_per_frame10=x = 0.5 + (px*cos(lean) - py*sin(lean) + far*cos(own))/q8;
+shape_2_per_frame11=y = 0.5 + (px*sin(lean) + py*cos(lean) + far*sin(own)*0.5)/q7;
+shape_2_per_frame12=rad = 0.009*q11;
+shape_2_per_frame13=r = 1; g = 0.95; b = 0.8; r2 = 1; g2 = 0.8; b2 = 0.5;
+shape_2_per_frame14=a = 1; a2 = 0.1;
+per_frame_1=dt = min(60/fps, 4);
+per_frame_2=level = level + (bass - level)*(1 - pow(0.96, dt));
+per_frame_3=beat = above(bass, level*1.25 + 0.1)*above(time, last + 0.25);
+per_frame_4=last = if(beat, time, last);
+per_frame_5=pulse = max(pulse*pow(0.92, dt), beat);
+per_frame_6=q1 = pulse;
+per_frame_7=// a spring pulls the wheels to the next notch and lets them settle
+per_frame_8=notch = notch + beat;
+per_frame_9=// whole steps of a sixtieth of a second, so that it runs alike on every screen
+per_frame_10=owed = owed + dt;
+per_frame_11=steps = int(owed);
+per_frame_12=owed = owed - steps;
+per_frame_13=loop(steps, speed = speed*0.80 + (notch - place)*0.055; place = place + speed);
+per_frame_14=q2 = place;
+per_frame_15=q3 = time*0.09;
+per_frame_16=q4 = bass_att; q5 = mid_att; q6 = treb_att;
+per_frame_17=q7 = aspectx; q8 = aspecty;
+per_frame_18=// waves are drawn in a square as wide as the longer side of the screen
+per_frame_19=q9 = aspectx*aspecty;
+per_frame_20=q10 = place*0.0654498 - time*0.01;
+per_frame_21=// shapes are not corrected on a tall screen, where they would be too large
+per_frame_22=q11 = 1/sqrt(aspectx);
+comp_1=`shader_body
+comp_2=`{
+comp_3=`    float2 p = (uv - 0.5)*aspect_sd.xy;
+comp_4=`    // the same scale as the orbits, which shrink to fit the shorter side
+comp_5=`    float2 e = p/min(aspect.x, aspect.y);
+comp_6=`    float far = length(e);
+comp_7=`    float3 chart = lerp(float3(0.03, 0.13, 0.14), float3(0.004, 0.012, 0.03), saturate(far*0.95));
+comp_8=`    float fine = tex2D(sampler_noise_hq, p*0.9).x;
+comp_9=`    ret = chart*(0.7 + 0.6*fine);
+comp_10=`    // a star chart engraved behind: circles and spokes
+comp_11=`    float circle = abs(frac(far*5 + 0.5) - 0.5)/5;
+comp_12=`    float turn = atan2(e.y, e.x);
+comp_13=`    float spoke = abs(frac(turn*3.8197186 + 0.5) - 0.5)*0.2617994*far;
+comp_14=`    float grid = max(1 - smoothstep(0.001, 0.004, circle), (1 - smoothstep(0.001, 0.004, spoke))*step(0.2, far));
+comp_15=`    ret += float3(0.20, 0.42, 0.36)*grid*0.20*saturate(1.15 - far);
+comp_16=`    // a brass ring of degrees, which the clockwork turns a notch on each beat
+comp_17=`    float tick = abs(frac((turn + q10)*11.4591559 + 0.5) - 0.5)*0.0872665*far;
+comp_18=`    float long_tick = abs(frac((turn + q10)*1.9098593 + 0.5) - 0.5)*0.5235988*far;
+comp_19=`    float rim = min(abs(far - 0.80), abs(far - 0.86));
+comp_20=`    float brass = max(1 - smoothstep(0.001, 0.004, rim), (1 - smoothstep(0.001, 0.003, tick))*step(0.835, far)*step(far, 0.86));
+comp_21=`    brass = max(brass, (1 - smoothstep(0.002, 0.005, long_tick))*step(0.80, far)*step(far, 0.86));
+comp_22=`    ret += float3(0.85, 0.60, 0.25)*brass*(0.40 + 0.25*q1);
+comp_23=`    float star = tex2D(sampler_noise_lq, p*1.1 + 0.3).y;
+comp_24=`    ret += smoothstep(0.93, 1.0, star)*0.35;
+comp_25=`    ret += tex2D(sampler_main, uv).xyz + GetBlur1(uv)*0.40 + GetBlur3(uv)*0.45;
+comp_26=`}
