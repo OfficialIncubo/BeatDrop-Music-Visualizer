@@ -1,0 +1,430 @@
+MILKDROP_PRESET_VERSION=201
+PSVERSION=4
+PSVERSION_WARP=2
+PSVERSION_COMP=4
+[preset00]
+fRating=3.000
+fGammaAdj=1.000
+fDecay=1.000
+fVideoEchoZoom=1.000
+fVideoEchoAlpha=0.000
+nVideoEchoOrientation=0
+nWaveMode=0
+bAdditiveWaves=0
+bWaveDots=0
+bWaveThick=0
+bModWaveAlphaByVolume=0
+bMaximizeWaveColor=0
+bTexWrap=0
+bDarkenCenter=0
+bRedBlueStereo=0
+bBrighten=0
+bDarken=0
+bSolarize=0
+bInvert=0
+fWaveAlpha=0.000
+fWaveScale=1.000
+fWaveSmoothing=0.500
+fWaveParam=0.000
+fModWaveAlphaStart=0.750
+fModWaveAlphaEnd=0.950
+fWarpAnimSpeed=1.000
+fWarpScale=1.000
+fZoomExponent=1.00000
+fShader=0.000
+zoom=1.00000
+rot=0.00000
+cx=0.500
+cy=0.500
+dx=0.00000
+dy=0.00000
+warp=0.00000
+sx=1.00000
+sy=1.00000
+wave_r=1.000
+wave_g=1.000
+wave_b=1.000
+wave_x=0.500
+wave_y=0.500
+ob_size=0.000
+ob_r=0.000
+ob_g=0.000
+ob_b=0.000
+ob_a=0.000
+ib_size=0.000
+ib_r=0.000
+ib_g=0.000
+ib_b=0.000
+ib_a=0.000
+nMotionVectorsX=12.000
+nMotionVectorsY=9.000
+mv_dx=0.000
+mv_dy=0.000
+mv_l=0.900
+mv_r=1.000
+mv_g=1.000
+mv_b=1.000
+mv_a=0.000
+b1n=0.000
+b2n=0.000
+b3n=0.000
+b1x=1.000
+b2x=1.000
+b3x=1.000
+b1ed=0.250
+wavecode_0_enabled=1
+wavecode_0_samples=512
+wavecode_0_sep=0
+wavecode_0_bSpectrum=0
+wavecode_0_bUseDots=0
+wavecode_0_bDrawThick=1
+wavecode_0_bAdditive=1
+wavecode_0_scaling=1.00000
+wavecode_0_smoothing=0.00000
+wavecode_0_r=1.000
+wavecode_0_g=1.000
+wavecode_0_b=1.000
+wavecode_0_a=1.000
+wave_0_per_point1=k = 10.5 + (sample*0.5)*(q25 - 10.5);
+wave_0_per_point2=fi = (k - 10.5)*4;
+wave_0_per_point3=i0 = int(fi);
+wave_0_per_point4=fr = fi - i0;
+wave_0_per_point5=hu = gmegabuf(i0);
+wave_0_per_point6=lean = gmegabuf(2000 + i0)*(1 - fr) + gmegabuf(2001 + i0)*fr;
+wave_0_per_point7=s = sqrt(k);
+wave_0_per_point8=rr = (0.01386*s + lean)*q7;
+wave_0_per_point9=th = 3.96*s + q31;
+wave_0_per_point10=x = 0.5 + rr*cos(th);
+wave_0_per_point11=y = 0.5 + rr*sin(th);
+wave_0_per_point12=r = 0.55 + 0.45*cos(6.28318*(hu - 0.00));
+wave_0_per_point13=g = 0.55 + 0.45*cos(6.28318*(hu - 0.33));
+wave_0_per_point14=b = 0.55 + 0.45*cos(6.28318*(hu - 0.67));
+wave_0_per_point15=a = 0.50;
+wavecode_1_enabled=1
+wavecode_1_samples=512
+wavecode_1_sep=0
+wavecode_1_bSpectrum=0
+wavecode_1_bUseDots=0
+wavecode_1_bDrawThick=1
+wavecode_1_bAdditive=1
+wavecode_1_scaling=1.00000
+wavecode_1_smoothing=0.00000
+wavecode_1_r=1.000
+wavecode_1_g=1.000
+wavecode_1_b=1.000
+wavecode_1_a=1.000
+wave_1_per_point1=k = 10.5 + (0.5 + sample*0.5)*(q25 - 10.5);
+wave_1_per_point2=fi = (k - 10.5)*4;
+wave_1_per_point3=i0 = int(fi);
+wave_1_per_point4=fr = fi - i0;
+wave_1_per_point5=hu = gmegabuf(i0);
+wave_1_per_point6=lean = gmegabuf(2000 + i0)*(1 - fr) + gmegabuf(2001 + i0)*fr;
+wave_1_per_point7=s = sqrt(k);
+wave_1_per_point8=rr = (0.01386*s + lean)*q7;
+wave_1_per_point9=th = 3.96*s + q31;
+wave_1_per_point10=x = 0.5 + rr*cos(th);
+wave_1_per_point11=y = 0.5 + rr*sin(th);
+wave_1_per_point12=r = 0.55 + 0.45*cos(6.28318*(hu - 0.00));
+wave_1_per_point13=g = 0.55 + 0.45*cos(6.28318*(hu - 0.33));
+wave_1_per_point14=b = 0.55 + 0.45*cos(6.28318*(hu - 0.67));
+wave_1_per_point15=a = 0.50;
+wavecode_2_enabled=1
+wavecode_2_samples=512
+wavecode_2_sep=0
+wavecode_2_bSpectrum=1
+wavecode_2_bUseDots=0
+wavecode_2_bDrawThick=1
+wavecode_2_bAdditive=1
+wavecode_2_scaling=1.00000
+wavecode_2_smoothing=0.00000
+wavecode_2_r=1.000
+wavecode_2_g=1.000
+wavecode_2_b=1.000
+wavecode_2_a=1.000
+wave_2_per_point1=bin = int(sqrt(sample)*6.999);
+wave_2_per_point2=v = abs(value1)*(2 + 60*sample);
+wave_2_per_point3=reg30 = reg30 + v*equal(bin, 0);
+wave_2_per_point4=reg31 = reg31 + v*equal(bin, 1);
+wave_2_per_point5=reg32 = reg32 + v*equal(bin, 2);
+wave_2_per_point6=reg33 = reg33 + v*equal(bin, 3);
+wave_2_per_point7=reg34 = reg34 + v*equal(bin, 4);
+wave_2_per_point8=reg35 = reg35 + v*equal(bin, 5);
+wave_2_per_point9=reg36 = reg36 + v*equal(bin, 6);
+wave_2_per_point10=x = -1;
+wave_2_per_point11=y = -1;
+wave_2_per_point12=a = 0;
+wavecode_3_enabled=1
+wavecode_3_samples=512
+wavecode_3_sep=0
+wavecode_3_bSpectrum=0
+wavecode_3_bUseDots=0
+wavecode_3_bDrawThick=1
+wavecode_3_bAdditive=1
+wavecode_3_scaling=1.00000
+wavecode_3_smoothing=0.00000
+wavecode_3_r=1.000
+wavecode_3_g=1.000
+wavecode_3_b=1.000
+wavecode_3_a=1.000
+wave_3_per_point1=reg50 = reg50 + abs(value1) + abs(value2);
+wave_3_per_point2=reg51 = reg51 + 1;
+wave_3_per_point3=x = -1;
+wave_3_per_point4=y = -1;
+wave_3_per_point5=a = 0;
+per_frame_init_1=vol = 0; vols = 0; mark = 0.004; rel = 0; loud = 0; since = 1; pres = 0;
+per_frame_init_2=k0 = 10.5; n = 10.5; nprev = 10.5; comp = 0; ct = 0; th0 = 0; off = 0; hue = 0.3; lastidx = 0; havg = 0.3; ha = 0.3; hb = 0.3; aex = 0; bex = 0;
+per_frame_init_3=t1 = 0; t2 = 0; t3 = 0; t4 = 0; t5 = 0; t6 = 0;
+per_frame_1=dt = 1/max(fps, 15);
+per_frame_2=vol = if(above(reg51, 0.5), reg50/reg51*0.5, vol);
+per_frame_3=reg50 = 0;
+per_frame_4=reg51 = 0;
+per_frame_5=vols = vols*0.90 + vol*0.10;
+per_frame_6=mark = max(max(mark*pow(0.5, dt/90), vols), 0.004);
+per_frame_7=rel = vols/mark;
+per_frame_8=loud = loud + (min(max(0.95*sqrt(rel) - 0.15, 0), 1) - loud)*0.05;
+per_frame_9=sound = above(rel, 0.03);
+per_frame_10=pres = pres + (sound - pres)*min(dt*2.5, 1);
+per_frame_11=q6 = pres;
+per_frame_12=e0 = reg30/1; reg30 = 0;
+per_frame_13=e1 = reg31/3; reg31 = 0;
+per_frame_14=e2 = reg32/5; reg32 = 0;
+per_frame_15=e3 = reg33/7; reg33 = 0;
+per_frame_16=e4 = reg34/9; reg34 = 0;
+per_frame_17=e5 = reg35/11; reg35 = 0;
+per_frame_18=e6 = reg36/13; reg36 = 0;
+per_frame_19=u0 = u0 + (e0 - u0)*0.01;
+per_frame_20=u1 = u1 + (e1 - u1)*0.01;
+per_frame_21=u2 = u2 + (e2 - u2)*0.01;
+per_frame_22=u3 = u3 + (e3 - u3)*0.01;
+per_frame_23=u4 = u4 + (e4 - u4)*0.01;
+per_frame_24=u5 = u5 + (e5 - u5)*0.01;
+per_frame_25=u6 = u6 + (e6 - u6)*0.01;
+per_frame_26=ubar = (u0 + u1 + u2 + u3 + u4 + u5 + u6)/7;
+per_frame_27=e0 = e0/(u0 + 0.25*ubar + 0.000001);
+per_frame_28=e1 = e1/(u1 + 0.25*ubar + 0.000001);
+per_frame_29=e2 = e2/(u2 + 0.25*ubar + 0.000001);
+per_frame_30=e3 = e3/(u3 + 0.25*ubar + 0.000001);
+per_frame_31=e4 = e4/(u4 + 0.25*ubar + 0.000001);
+per_frame_32=e5 = e5/(u5 + 0.25*ubar + 0.000001);
+per_frame_33=e6 = e6/(u6 + 0.25*ubar + 0.000001);
+per_frame_34=esum = e0 + e1 + e2 + e3 + e4 + e5 + e6 + 0.000001;
+per_frame_35=p0 = p0 + (e0/esum - p0)*0.25; q9 = p0;
+per_frame_36=p1 = p1 + (e1/esum - p1)*0.25; q10 = p1;
+per_frame_37=p2 = p2 + (e2/esum - p2)*0.25; q11 = p2;
+per_frame_38=p3 = p3 + (e3/esum - p3)*0.25; q12 = p3;
+per_frame_39=p4 = p4 + (e4/esum - p4)*0.25; q13 = p4;
+per_frame_40=p5 = p5 + (e5/esum - p5)*0.25; q14 = p5;
+per_frame_41=p6 = p6 + (e6/esum - p6)*0.25; q15 = p6;
+per_frame_42=pmax = max(max(max(max(max(max(p0, p1), p2), p3), p4), p5), p6);
+per_frame_43=win = 0;
+per_frame_44=win = if(equal(p0, pmax), 0, win);
+per_frame_45=win = if(equal(p1, pmax), 1, win);
+per_frame_46=win = if(equal(p2, pmax), 2, win);
+per_frame_47=win = if(equal(p3, pmax), 3, win);
+per_frame_48=win = if(equal(p4, pmax), 4, win);
+per_frame_49=win = if(equal(p5, pmax), 5, win);
+per_frame_50=win = if(equal(p6, pmax), 6, win);
+per_frame_51=hue = 0.04 + 0.62*win/6;
+per_frame_52=q16 = hue;
+per_frame_53=q4 = 0.18 + 1.05*(1 - pmax);
+per_frame_54=q5 = pmax;
+per_frame_55=since = since + dt;
+per_frame_56=hit = max(max(bass/1.28, mid/1.30), max(treb/1.38, vol/max(vols*1.55, 0.0001)));
+per_frame_57=beat = above(hit, 1)*above(since, 0.25)*above(rel, 0.05)*(1 - comp);
+per_frame_58=since = if(beat, 0, since);
+per_frame_59=q26 = since;
+per_frame_60=q32 = 0.0005 + 0.0034*exp(-since/0.22)*(0.35 + 0.65*loud);
+per_frame_61=nprev = n;
+per_frame_62=n = n + dt*(3 + 9*loud)*sound*(1 - comp);
+per_frame_63=full = above(n, 300 + k0)*(1 - comp);
+per_frame_64=comp = if(full, 1, comp);
+per_frame_65=ct = if(full, 0, ct + dt*comp);
+per_frame_66=prog = comp*min(ct/1.6, 1);
+per_frame_67=q23 = prog;
+per_frame_68=q7 = 1 - 0.84*prog*prog*(3 - 2*prog);
+per_frame_69=q8 = comp;
+per_frame_70=done = comp*above(ct, 1.6);
+per_frame_71=comp = if(done, 0, comp);
+per_frame_72=n = if(done, k0, n);
+per_frame_73=nprev = if(done, k0, nprev);
+per_frame_74=th0 = if(done, th0 + 2.2, th0);
+per_frame_75=hb = if(done, ha, hb); bex = if(done, aex, bex);
+per_frame_76=ha = if(done, havg, ha); aex = if(done, 1, aex);
+per_frame_77=lastidx = if(done, 0, lastidx);
+per_frame_78=q23 = if(done, 0, q23); q7 = if(done, 1, q7); q8 = if(done, 0, q8);
+per_frame_79=t1 = if(done, 0, t1); t2 = if(done, 0, t2); t3 = if(done, 0, t3);
+per_frame_80=t4 = if(done, 0, t4); t5 = if(done, 0, t5); t6 = if(done, 0, t6);
+per_frame_81=q31 = th0;
+per_frame_82=t6 = if(beat, t5, t6); t5 = if(beat, t4, t5); t4 = if(beat, t3, t4);
+per_frame_83=t3 = if(beat, t2, t3); t2 = if(beat, t1, t2);
+per_frame_84=t1 = if(beat, int(n*8) + (0.04 + 0.62*win/6)*0.9, t1);
+per_frame_85=q17 = t1; q18 = t2; q19 = t3; q20 = t4; q21 = t5; q22 = t6;
+per_frame_86=sq = sqrt(n);
+per_frame_87=rr = 0.01386*sq;
+per_frame_88=th = 3.96*sq + th0;
+per_frame_89=q1 = rr*cos(th);
+per_frame_90=q2 = rr*sin(th);
+per_frame_91=q3 = th + atan2(rr, 0.0035);
+per_frame_92=q25 = n;
+per_frame_93=off = off + (0.0055*min(max(bass - treb, -1.2), 1.2)*loud - off)*0.35;
+per_frame_94=idx = int((n - k0)*4);
+per_frame_95=gmegabuf(idx + 1) = hue; gmegabuf(2001 + idx) = off;
+per_frame_96=gmegabuf(idx) = hue; gmegabuf(2000 + idx) = off;
+per_frame_97=gmegabuf(idx - 1) = if(above(idx - 1, lastidx), hue, gmegabuf(idx - 1));
+per_frame_98=gmegabuf(1999 + idx) = if(above(idx - 1, lastidx), off, gmegabuf(1999 + idx));
+per_frame_99=gmegabuf(idx - 2) = if(above(idx - 2, lastidx), hue, gmegabuf(idx - 2));
+per_frame_100=gmegabuf(1998 + idx) = if(above(idx - 2, lastidx), off, gmegabuf(1998 + idx));
+per_frame_101=gmegabuf(idx - 3) = if(above(idx - 3, lastidx), hue, gmegabuf(idx - 3));
+per_frame_102=gmegabuf(1997 + idx) = if(above(idx - 3, lastidx), off, gmegabuf(1997 + idx));
+per_frame_103=lastidx = max(idx, lastidx);
+per_frame_104=havg = if(done, hue, havg + (hue - havg)*min((n - nprev)/max(n - k0, 1), 1));
+per_frame_105=q27 = havg; q28 = ha; q29 = hb; q24 = aex; q30 = bex;
+per_frame_106=zoom = 1;
+per_frame_107=rot = 0;
+per_frame_108=warp = 0;
+warp_1=`shader_body
+warp_2=`{
+warp_3=`    // Nothing moves, except while compacting, when the whole picture shrinks into the middle
+warp_4=`    // and its fine lines melt into a glow.
+warp_5=`    // The thread itself is redrawn from the list every frame. What is kept from the last frame
+warp_6=`    // is only its fog: carried a little way towards the middle, stirred, spread and thinned.
+warp_7=`    float2 d = float2(uv_orig.x - 0.5, (uv_orig.y - 0.5)*aspect_sd.y);
+warp_8=`    float len = length(d);
+warp_9=`    float2 inward = d/max(len, 0.001);
+warp_10=`    float2 stir = tex2D(sampler_noise_lq, uv_orig*0.55 + float2(time*0.013, -time*0.009)).xy - 0.5;
+warp_11=`    float2 drift = (inward*q32 + stir*0.0011)*smoothstep(0.0, 0.03, len);
+warp_12=`    float2 from_uv = uv_orig + float2(drift.x, drift.y/aspect_sd.y);
+warp_13=`    // Taken from four places along the way, so a surge smears the fog and does not leave
+warp_14=`    // separate copies of the line behind.
+warp_15=`    float2 hop = float2(drift.x, drift.y/aspect_sd.y)*0.25;
+warp_16=`    float3 smear = (tex2D(sampler_main, uv_orig + hop).xyz + tex2D(sampler_main, uv_orig + hop*2.0).xyz
+warp_17=`                  + tex2D(sampler_main, uv_orig + hop*3.0).xyz + tex2D(sampler_main, from_uv).xyz)*0.25;
+warp_18=`    // It thins unevenly, faster in some places than others, so it comes apart in wisps.
+warp_19=`    float thin = 0.80 + 0.20*tex2D(sampler_noise_lq, uv_orig*1.7 + float2(-time*0.021, time*0.017)).z;
+warp_20=`    ret = (smear*0.49 + GetBlur1(from_uv)*0.34)*thin;
+warp_21=`    ret -= 0.003;
+warp_22=`}
+comp_1=`float seg_dist(float2 p, float2 a, float2 b)
+comp_2=`{
+comp_3=`    float2 pa = p - a;
+comp_4=`    float2 ba = b - a;
+comp_5=`    float t = saturate(dot(pa, ba)/max(dot(ba, ba), 0.000001));
+comp_6=`    return length(pa - ba*t);
+comp_7=`}
+comp_8=`
+comp_9=`float2 spiral(float k)
+comp_10=`{
+comp_11=`    float s = sqrt(max(k, 0.0));
+comp_12=`    return q7*0.01386*s*float2(cos(3.96*s + q31), sin(3.96*s + q31));
+comp_13=`}
+comp_14=`
+comp_15=`float3 hue3(float h)
+comp_16=`{
+comp_17=`    return 0.55 + 0.45*cos(6.28318*(h - float3(0.0, 0.33, 0.67)));
+comp_18=`}
+comp_19=`
+comp_20=`float share(float j)
+comp_21=`{
+comp_22=`    return q9*step(abs(j - 0.0), 0.5) + q10*step(abs(j - 1.0), 0.5) + q11*step(abs(j - 2.0), 0.5) + q12*step(abs(j - 3.0), 0.5) + q13*step(abs(j - 4.0), 0.5) + q14*step(abs(j - 5.0), 0.5) + q15*step(abs(j - 6.0), 0.5);
+comp_23=`}
+comp_24=`
+comp_25=`// One line of attention from the present to an earlier place, with a pulse running back along it.
+comp_26=`float attend(float2 p, float2 a, float2 b, float px, float ph)
+comp_27=`{
+comp_28=`    float2 pa = p - a;
+comp_29=`    float2 ba = b - a;
+comp_30=`    float t = saturate(dot(pa, ba)/max(dot(ba, ba), 0.000001));
+comp_31=`    float d = length(pa - ba*t);
+comp_32=`    float pulse_at = (t - frac(time*0.8 + ph))*8.0;
+comp_33=`    float core = exp(-d*d/(px*px*2.5));
+comp_34=`    return core*(0.10 + 0.90*exp(-pulse_at*pulse_at)) + exp(-d/0.0035)*0.012;
+comp_35=`}
+comp_36=`
+comp_37=`shader_body
+comp_38=`{
+comp_39=`    float2 p = float2(uv.x - 0.5, (0.5 - uv.y)*aspect_sd.y);
+comp_40=`    float px = texsize.z;
+comp_41=`    float pres = q6*(1.0 - q8);
+comp_42=`    float2 here = float2(q1, q2);
+comp_43=`
+comp_44=`    // What has been written, with its own glow.
+comp_45=`    float3 col = float3(0.008, 0.010, 0.024);
+comp_46=`    // On a large window a line one pixel wide is the faintest thing in the picture, and the
+comp_47=`    // thread should be the most solid. So there it is widened by a pixel each way.
+comp_48=`    float wide = step(1600.0, texsize.x);
+comp_49=`    float2 ox = float2(texsize.z, 0.0)*wide;
+comp_50=`    float2 oy = float2(0.0, texsize.w)*wide;
+comp_51=`    // Averaged, not the brightest of the five, so the edge of the line falls away softly.
+comp_52=`    float3 written = (tex2D(sampler_main, uv).xyz*1.0
+comp_53=`                    + (tex2D(sampler_main, uv + ox).xyz + tex2D(sampler_main, uv - ox).xyz
+comp_54=`                     + tex2D(sampler_main, uv + oy).xyz + tex2D(sampler_main, uv - oy).xyz)*0.55
+comp_55=`                    + (tex2D(sampler_main, uv + ox + oy).xyz + tex2D(sampler_main, uv - ox - oy).xyz
+comp_56=`                     + tex2D(sampler_main, uv + ox - oy).xyz + tex2D(sampler_main, uv - ox + oy).xyz)*0.25)/1.9;
+comp_57=`    // The fog is much fainter than the thread it comes from, and is shown fainter still, so
+comp_58=`    // the thread stays the solid thing and the fog only hangs beside it.
+comp_59=`    float body = saturate(max(written.x, max(written.y, written.z))*1.6);
+comp_60=`    col += written*(0.30 + 1.05*body) + GetBlur1(uv)*0.9 + GetBlur2(uv)*0.5;
+comp_61=`
+comp_62=`    // Attention: lines back to the beats that mattered.
+comp_63=`    float3 beatRings = 0.0;
+comp_64=`    for (int beatIndex = 0; beatIndex < (int)(6.0 + saturate(-texsize.x)); beatIndex++)
+comp_65=`    {
+comp_66=`        float packed = q17;
+comp_67=`        float phase = 0.000;
+comp_68=`        if (beatIndex == 1) { packed = q18; phase = 0.167; }
+comp_69=`        if (beatIndex == 2) { packed = q19; phase = 0.333; }
+comp_70=`        if (beatIndex == 3) { packed = q20; phase = 0.500; }
+comp_71=`        if (beatIndex == 4) { packed = q21; phase = 0.667; }
+comp_72=`        if (beatIndex == 5) { packed = q22; phase = 0.833; }
+comp_73=`        float2 beatPoint = spiral(floor(packed)/8.0);
+comp_74=`        float3 beatColor = hue3(frac(packed)/0.9);
+comp_75=`        col += attend(p, here, beatPoint, px, phase)*beatColor*(0.25 + 3.0*share(float(beatIndex)))*pres;
+comp_76=`        beatRings += beatColor*(1.0 - smoothstep(px, px*2.5, abs(length(p - beatPoint) - 0.0045*q7)))*step(0.5, packed)*1.3;
+comp_77=`    }
+comp_78=`    // The context core keeps a separate line of attention.
+comp_79=`    col += attend(p, here, float2(0.0, 0.0), px, 0.5)*hue3(q28)*0.9*pres*q24;
+comp_80=`    col += beatRings;
+comp_81=`
+comp_82=`    // What compaction leaves: the thread as it is being pressed together, the knot from last
+comp_83=`    // time, and the core from the time before. Each keeps a colour and nothing else.
+comp_84=`    float dc = length(p);
+comp_85=`    float forming = 0.24*q7;
+comp_86=`    col += hue3(q27)*exp(-dc*dc/(forming*forming)*1.6)*q23*q23*1.3;
+comp_87=`    float knot = 0.040*(1.0 - 0.70*q23);
+comp_88=`    col += hue3(q28)*exp(-dc*dc/(knot*knot)*1.6)*(0.85 + 0.15*cos(dc/knot*14.0))*1.25*q24;
+comp_89=`    float core = 0.012*(1.0 - 0.70*q23);
+comp_90=`    col += (hue3(q29)*0.5 + 0.5)*exp(-dc*dc/(core*core)*1.6)*1.8*q30*(1.0 - q23);
+comp_91=`
+comp_92=`    // The things that could come next.
+comp_93=`    // Each ray's length goes by its share compared with the strongest, steeply, so the winner
+comp_94=`    // stands well clear of the rest. On a beat the winner flares: that is the one
+comp_95=`    // that was taken, and the node it leaves on the thread takes its colour.
+comp_96=`    float flare = exp(-q26/0.25);
+comp_97=`    for (int i = 0; i < 7; i++)
+comp_98=`    {
+comp_99=`        float j = float(i);
+comp_100=`        float w = share(j);
+comp_101=`        float against = saturate(w/max(q5, 0.0001));
+comp_102=`        float won = step(0.999, against);
+comp_103=`        float turn = q3 + q4*(j - 3.0)/3.0;
+comp_104=`        float reach = (0.010 + 0.070*pow(against, 3.0))*(1.0 + 0.35*flare*won);
+comp_105=`        float2 tip = here + float2(cos(turn), sin(turn))*reach;
+comp_106=`        float d = seg_dist(p, here, tip);
+comp_107=`        float fade = saturate(1.0 - length(p - here)/(reach*1.15));
+comp_108=`        float strength = (0.20 + 1.3*against*against)*(1.0 + 2.5*flare*won);
+comp_109=`        col += hue3(0.04 + 0.62*j/6.0)*(exp(-d*d/(px*px*3.0))*strength + exp(-d/0.004)*0.10*strength)*(0.35 + 0.65*fade)*pres;
+comp_110=`    }
+comp_111=`
+comp_112=`    // Nothing here is unprompted. On each beat a ring closes in on the present from outside:
+comp_113=`    // something arrives, and then a step is taken.
+comp_114=`    float came = saturate(q26/0.32);
+comp_115=`    float closing = 0.17*(1.0 - came)*(1.0 - came);
+comp_116=`    float ringRamp = saturate((abs(length(p - here) - closing) - px)/(2.0*px));
+comp_117=`    if (q26 <= 0.32) col += float3(0.85, 0.90, 1.0)*(1.0 - ringRamp*ringRamp*(3.0 - 2.0*ringRamp))*came*0.7*pres;
+comp_118=`
+comp_119=`    // The present.
+comp_120=`    float dh = length(p - here);
+comp_121=`    col += float3(1.0, 1.0, 1.0)*(exp(-dot(p - here, p - here)*206611.5702479) + exp(-dh/0.012)*0.25)*pres;
+comp_122=`
+comp_123=`    ret = 1.0 - exp(-col*1.35);
+comp_124=`}

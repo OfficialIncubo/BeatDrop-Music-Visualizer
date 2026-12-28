@@ -1,0 +1,27 @@
+// @name Deep Bass Tunnel
+[preset00]
+fRating=5.000
+fGammaAdj=2.050
+fDecay=0.962
+fVideoEchoZoom=1.080
+fVideoEchoAlpha=0.250
+nVideoEchoOrientation=0
+nWaveMode=4
+fWaveAlpha=1.100
+fWaveScale=1.350
+wave_r=0.450
+wave_g=0.250
+wave_b=1.000
+wave_x=0.500
+wave_y=0.500
+zoom=1.045
+rot=0.008
+warp=0.380
+fWarpAnimSpeed=1.900
+fWarpScale=2.600
+per_frame_1=zoom = 1.032 + 0.055*bass + 0.02*beat;
+per_frame_2=rot = 0.025*cos(time*0.38);
+per_frame_3=warp = 0.25 + 0.55*bass;
+per_frame_4=wave_r = 0.50 + 0.50*bass;
+per_frame_5=wave_g = 0.25 + 0.55*mid;
+per_frame_6=wave_b = 0.95 + 0.25*treb;

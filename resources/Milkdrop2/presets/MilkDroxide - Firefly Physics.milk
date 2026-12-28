@@ -1,0 +1,73 @@
+[preset00]
+MILKDROP_PRESET_VERSION=201
+PSVERSION=3
+PSVERSION_WARP=0
+PSVERSION_COMP=0
+fRating=5.000
+fWaveAlpha=0.000
+fDecay=0.955
+fGammaAdj=1.800
+zoom=1.002
+warp=0.100
+fVideoEchoAlpha=0.000
+nMotionVectorsX=24.000
+nMotionVectorsY=18.000
+mv_l=1.200
+mv_r=0.200
+mv_g=0.350
+mv_b=0.700
+mv_a=0.120
+wavecode_0_enabled=1
+wavecode_0_bAdditive=1
+wavecode_0_bDrawThick=1
+wavecode_0_samples=512
+wavecode_0_bUseDots=1
+wavecode_0_scaling=1.000
+wavecode_0_smoothing=0.000
+wave_0_per_point1=// megabuf keeps the place and speed of every firefly
+wave_0_per_point2=k = floor(sample*511 + 0.5)*4;
+wave_0_per_point3=fresh = equal(megabuf(k), 0);
+wave_0_per_point4=px = if(fresh, rand(1000)/1000 + 0.001, megabuf(k));
+wave_0_per_point5=py = if(fresh, rand(1000)/1000, megabuf(k + 1));
+wave_0_per_point6=vx = megabuf(k + 2); vy = megabuf(k + 3);
+wave_0_per_point7=second = above(k % 8, 3);
+wave_0_per_point8=tx = if(second, q3, q1) - px; ty = if(second, q4, q2) - py;
+wave_0_per_point9=near = 0.012 + tx*tx + ty*ty;
+wave_0_per_point10=pull = 0.000035/near + 0.0006 - q5*0.00008/near;
+wave_0_per_point11=spin = if(second, -1, 1)*0.00003/near;
+wave_0_per_point12=// q7 is the length of this frame in sixtieths of a second
+wave_0_per_point13=drag = pow(0.975, q7);
+wave_0_per_point14=vx = vx*drag + (tx*pull - ty*spin + (rand(100) - 49.5)*0.000008)*q7;
+wave_0_per_point15=vy = vy*drag + (ty*pull + tx*spin + (rand(100) - 49.5)*0.000008)*q7;
+wave_0_per_point16=px = px + vx*q7; py = py + vy*q7;
+wave_0_per_point17=lost = above(abs(px - 0.5), 0.7) + above(abs(py - 0.5), 0.7);
+wave_0_per_point18=megabuf(k) = if(lost, 0.5 + 0.4*sin(k), px); megabuf(k + 1) = if(lost, 0.5 + 0.4*cos(k), py);
+wave_0_per_point19=megabuf(k + 2) = if(lost, 0, vx); megabuf(k + 3) = if(lost, 0, vy);
+wave_0_per_point20=x = px; y = py;
+wave_0_per_point21=speed = min(sqrt(vx*vx + vy*vy)*110, 1);
+wave_0_per_point22=r = if(second, 0.35 + 0.65*speed, 1); g = 0.55 + 0.35*speed; b = if(second, 1, 0.15 + 0.6*speed);
+wave_0_per_point23=a = 0.35 + 0.65*speed;
+shapecode_0_enabled=1
+shapecode_0_additive=1
+shapecode_0_border_a=0.000
+shapecode_0_num_inst=2
+shapecode_0_sides=32
+shapecode_0_a=0.5
+shapecode_0_a2=0.0
+shape_0_per_frame1=x = if(instance, q3, q1); y = if(instance, q4, q2);
+shape_0_per_frame2=rad = 0.03 + 0.06*q6;
+shape_0_per_frame3=r = if(instance, 0.3, 1); g = 0.6; b = if(instance, 1, 0.2); r2 = r; g2 = 0.2; b2 = b;
+shape_0_per_frame4=a = 0.25 + 0.4*q6;
+per_frame_1=// a beat is bass well above its recent level
+per_frame_2=dt = min(60/fps, 4);
+per_frame_3=level = level + (bass - level)*(1 - pow(0.96, dt));
+per_frame_4=beat = above(bass, level*1.25 + 0.1)*above(time, last + 0.25);
+per_frame_5=last = if(beat, time, last);
+per_frame_6=pulse = max(pulse*pow(0.9, dt), beat);
+per_frame_7=// two lanterns the fireflies chase, and a push away from them on each beat
+per_frame_8=q1 = 0.5 + 0.26*sin(time*0.61); q2 = 0.5 + 0.26*cos(time*0.47);
+per_frame_9=q3 = 0.5 + 0.26*sin(time*0.53 + 3); q4 = 0.5 + 0.26*cos(time*0.71 + 2);
+per_frame_10=q5 = pulse;
+per_frame_11=q6 = pulse;
+per_frame_12=q7 = dt;
+per_frame_13=rot = 0.004*sin(time*0.3);

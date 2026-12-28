@@ -1,0 +1,172 @@
+MILKDROP_PRESET_VERSION=201
+PSVERSION=3
+PSVERSION_WARP=2
+PSVERSION_COMP=3
+[preset00]
+fRating=5
+fGammaAdj=1
+fDecay=1
+fVideoEchoAlpha=0
+nWaveMode=0
+fWaveAlpha=0
+fWaveScale=1
+fWaveSmoothing=0
+fWarpScale=1
+zoom=1
+rot=0
+warp=0
+sx=1
+sy=1
+wave_a=0
+ob_size=0
+ob_a=0
+ib_size=0
+ib_a=0
+mv_a=0
+bTexWrap=0
+per_frame_1=dt = min(max(time-last,0.004),0.1);
+per_frame_2=last = time;
+per_frame_3=age = age+dt;
+per_frame_4=rise = if(below(age,1),40,6);
+per_frame_5=i = 0;
+per_frame_6=top = 0;
+per_frame_7=loop(64,
+per_frame_8=n = i; o = 0;
+per_frame_9=lo = 1+12.8*(pow(30,n/64)-1);
+per_frame_10=hi = 1+12.8*(pow(30,(n+1)/64)-1);
+per_frame_11=s = 0; k = lo;
+per_frame_12=loop(16, b=floor(k); f=k-b; s = max(s, gmegabuf(o+b)*(1-f)+gmegabuf(o+b+1)*f); k = k+(hi-lo)/15; );
+per_frame_13=v = s*pow(lo+2,-0.28);
+per_frame_14=megabuf(300+i) = v;
+per_frame_15=top = max(top,v);
+per_frame_16=i = i+1;
+per_frame_17=);
+per_frame_18=ref = max(if(above(top,ref), ref+(top-ref)*(1-exp(-dt*rise)), ref*exp(-dt*0.12)), 0.01);
+per_frame_19=i = 0;
+per_frame_20=loop(64,
+per_frame_21=v = min(log10(1+9*megabuf(300+i)/ref*0.8),1);
+per_frame_22=o = gmegabuf(2000+i);
+per_frame_23=gmegabuf(2000+i) = if(above(v,o), o+(v-o)*(1-exp(-dt*45)), max(v, o-dt*1.6));
+per_frame_24=p = gmegabuf(2200+i);
+per_frame_25=h = if(above(gmegabuf(2000+i),p), 0.45, megabuf(200+i)-dt);
+per_frame_26=gmegabuf(2200+i) = max(gmegabuf(2000+i), if(below(h,0), p-dt*0.5, p));
+per_frame_27=megabuf(200+i) = h;
+per_frame_28=i = i+1;
+per_frame_29=);
+per_frame_30=q1 = 1/aspectx;
+per_frame_31=q2 = 1/aspecty;
+per_frame_32=q3 = 1/pixelsy;
+wavecode_0_enabled=1
+wavecode_0_samples=512
+wavecode_0_sep=0
+wavecode_0_bSpectrum=1
+wavecode_0_bUseDots=0
+wavecode_0_bDrawThick=0
+wavecode_0_bAdditive=0
+wavecode_0_scaling=1
+wavecode_0_smoothing=0
+wavecode_0_r=1
+wavecode_0_g=1
+wavecode_0_b=1
+wavecode_0_a=1
+wave_0_per_point1=gmegabuf(floor(sample*511+0.5)) = (value1+value2)*0.5;
+wave_0_per_point2=a=0;
+wave_0_per_point3=x=-1;
+wave_0_per_point4=y=-1;
+wavecode_1_enabled=1
+wavecode_1_samples=512
+wavecode_1_sep=0
+wavecode_1_bSpectrum=0
+wavecode_1_bUseDots=0
+wavecode_1_bDrawThick=0
+wavecode_1_bAdditive=0
+wavecode_1_scaling=1
+wavecode_1_smoothing=0
+wavecode_1_r=1
+wavecode_1_g=1
+wavecode_1_b=1
+wavecode_1_a=1
+wave_1_per_point1=i = min(floor(sample*64),63);
+wave_1_per_point2=v = min(max(gmegabuf(2000+i),0),1)*255;
+wave_1_per_point3=r = floor(v)/255;
+wave_1_per_point4=g = v-floor(v);
+wave_1_per_point5=b = 0;
+wave_1_per_point6=x = 0.5+(sample-0.5)*q1;
+wave_1_per_point7=y = 0.5-(0.5-1.5*q3)*q2;
+wavecode_2_enabled=1
+wavecode_2_samples=512
+wavecode_2_sep=0
+wavecode_2_bSpectrum=0
+wavecode_2_bUseDots=0
+wavecode_2_bDrawThick=0
+wavecode_2_bAdditive=0
+wavecode_2_scaling=1
+wavecode_2_smoothing=0
+wavecode_2_r=1
+wavecode_2_g=1
+wavecode_2_b=1
+wavecode_2_a=1
+wave_2_per_point1=i = min(floor(sample*64),63);
+wave_2_per_point2=v = min(max(gmegabuf(2200+i),0),1)*255;
+wave_2_per_point3=r = floor(v)/255;
+wave_2_per_point4=g = v-floor(v);
+wave_2_per_point5=b = 0;
+wave_2_per_point6=x = 0.5+(sample-0.5)*q1;
+wave_2_per_point7=y = 0.5-(0.5-4.5*q3)*q2;
+warp_1=`shader_body { ret = 0; }
+comp_1=`float level(float i) {
+comp_2=` float2 c = tex2D(sampler_main, float2((clamp(i,0,63)+0.5)/64, 1-1.5*texsize.w)).xy;
+comp_3=` return c.x + c.y/255;
+comp_4=`}
+comp_5=`float peak(float i) {
+comp_6=` float2 c = tex2D(sampler_main, float2((clamp(i,0,63)+0.5)/64, 1-4.5*texsize.w)).xy;
+comp_7=` return c.x + c.y/255;
+comp_8=`}
+comp_9=`float2 dims() {
+comp_10=` return texsize.xy/min(texsize.x,texsize.y);
+comp_11=`}
+comp_12=`float2 spot(float2 u) {
+comp_13=` return (u*texsize.xy-0.5)/min(texsize.x,texsize.y);
+comp_14=`}
+comp_15=`float3 hue(float t) {
+comp_16=` return saturate(0.55+0.55*cos(6.2831853*(t*0.82+float3(0.0,0.67,0.33))));
+comp_17=`}
+comp_18=`float smoothed(float x, float hold) {
+comp_19=` float t = clamp(x*64-0.5,0,63);
+comp_20=` float i = floor(t);
+comp_21=` float f = t-i;
+comp_22=` return (hold > 0.5) ? lerp(peak(i),peak(i+1),f) : lerp(level(i),level(i+1),f);
+comp_23=`}
+comp_24=`shader_body {
+comp_25=` float2 p = spot(uv);
+comp_26=` float2 z = dims();
+comp_27=` float2 e = min(p,z-p);
+comp_28=` float d = min(e.x,e.y);
+comp_29=` float px = 1/min(texsize.x,texsize.y);
+comp_30=` float across = max(floor(z.x*0.5/0.036+0.5),1);
+comp_31=` float down = max(floor(z.y/0.036+0.5),1);
+comp_32=` float wide = z.x*0.5/across;
+comp_33=` float n = abs(p.x-z.x*0.5)/wide;
+comp_34=` if (p.y < z.y*0.5) n = 2*across+down-n;
+comp_35=` if (e.x < e.y) { wide = z.y/down; n = across+(z.y-p.y)/wide; }
+comp_36=` float i = floor(n);
+comp_37=` float side = (e.x < e.y) ? p.y : p.x;
+comp_38=` float whole = (e.x < e.y) ? z.y : z.x;
+comp_39=` float room = floor(min(side,whole-side)/wide+0.001)*wide-0.014;
+comp_40=` float x = (i+0.5)/(2*across+down);
+comp_41=` float h = smoothed(x,0);
+comp_42=` float k = smoothed(x,1);
+comp_43=` float off = (abs(n-i-0.5)-0.32)*wide;
+comp_44=` float in_x = saturate(0.5-off/px);
+comp_45=` float base = 0.006;
+comp_46=` float tall = 0.115;
+comp_47=` h = min(h,max(room,0)/tall);
+comp_48=` float y = d-base-0.006;
+comp_49=` float bar = saturate(0.5+(h*tall-y)/px)*step(0,y)*smoothstep(0,0.03,h);
+comp_50=` float cap = saturate(0.5+(0.0016+px*0.3-abs(y-k*tall-0.005))/px)*step(0.03,k)*step(k*tall+0.006,room);
+comp_51=` float3 c = hue(x);
+comp_52=` float glow = exp(-max(y-h*tall,0)*55)*0.16*h*step(0,y);
+comp_53=` ret = c*(in_x*bar*(0.5+0.6*saturate(y/max(h*tall,0.01)))+glow)+in_x*cap*lerp(c,1,0.6)*0.9;
+comp_54=` ret += lerp(c,1,0.25)*saturate(0.5+(base-d)/px)*0.75;
+comp_55=` ret *= 1-smoothstep(0.14,0.17,d);
+comp_56=`}

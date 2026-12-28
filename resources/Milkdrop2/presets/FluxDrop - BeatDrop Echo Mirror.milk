@@ -1,0 +1,40 @@
+// @name BeatDrop Echo Mirror
+[preset00]
+fRating=5.000
+fGammaAdj=2.000
+fDecay=0.945
+fVideoEchoZoom=1.020
+fVideoEchoAlpha=0.520
+nVideoEchoOrientation=3
+nWaveMode=5
+fWaveAlpha=1.100
+fWaveScale=1.350
+fWaveParam=0.000
+wave_r=1.000
+wave_g=0.300
+wave_b=0.850
+wave_x=0.500
+wave_y=0.500
+zoom=1.035
+rot=0.015
+warp=0.160
+fWarpAnimSpeed=1.600
+fWarpScale=2.200
+shapecode_0_enabled=1
+shapecode_0_sides=4
+shapecode_0_x=0.500
+shapecode_0_y=0.500
+shapecode_0_rad=0.280
+shapecode_0_r=1.000
+shapecode_0_g=0.150
+shapecode_0_b=0.650
+shapecode_0_a=0.550
+shapecode_0_r2=0.100
+shapecode_0_g2=0.950
+shapecode_0_b2=1.000
+per_frame_1=zoom = 1.025 + 0.045*bass + 0.025*beat;
+per_frame_2=rot = 0.028*cos(time*0.65) * (0.5 + 0.5*mid_att);
+per_frame_3=echo_orient = if(above(bass_att, 1.45), 1, 3);
+per_frame_4=wave_r = 0.65 + 0.35*sin(time*1.7);
+per_frame_5=wave_g = 0.40 + 0.45*cos(time*1.2 + treb);
+per_frame_6=wave_b = 0.70 + 0.30*sin(time*0.8 + 2.0);

@@ -1,0 +1,106 @@
+MILKDROP_PRESET_VERSION=201
+PSVERSION=3
+PSVERSION_WARP=2
+PSVERSION_COMP=3
+[preset00]
+fRating=5
+fGammaAdj=1
+fDecay=1
+fVideoEchoAlpha=0
+nWaveMode=0
+fWaveAlpha=0
+fWaveScale=1
+fWaveSmoothing=0
+fWarpScale=1
+zoom=1
+rot=0
+warp=0
+sx=1
+sy=1
+wave_a=0
+ob_size=0
+ob_a=0
+ib_size=0
+ib_a=0
+mv_a=0
+bTexWrap=0
+per_frame_1=dt = min(max(time-last,0.004),0.1);
+per_frame_2=last = time;
+per_frame_3=pk = gmegabuf(3000);
+per_frame_4=gmegabuf(3000) = 0;
+per_frame_5=ref = max(if(above(pk,ref), ref+(pk-ref)*(1-exp(-dt*12)), ref*exp(-dt*0.15)), 0.01);
+per_frame_6=lvl = min(pk/ref*1.4,1);
+per_frame_7=env = env+(lvl-env)*(1-exp(-dt*if(above(lvl,env),12,2.5)));
+per_frame_8=hit = min(max(bass-1.15,0)*1.2,1)*env;
+per_frame_9=kick = if(above(hit,kick), kick+(hit-kick)*(1-exp(-dt*40)), kick*exp(-dt*4.5));
+per_frame_10=tw = tw+(min(treb_att*0.6,1)*env-tw)*(1-exp(-dt*6));
+per_frame_11=flow = flow+dt*(0.35+0.65*env+0.8*kick);
+per_frame_12=flow = if(above(flow,289),flow-289,flow);
+per_frame_13=turn = turn+dt*0.05;
+per_frame_14=turn = if(above(turn,1),turn-1,turn);
+per_frame_15=lap = lap+dt*(0.05+0.05*env+0.08*kick);
+per_frame_16=lap = if(above(lap,1),lap-1,lap);
+per_frame_17=q1 = env;
+per_frame_18=q2 = kick;
+per_frame_19=q3 = flow;
+per_frame_20=q4 = tw;
+per_frame_21=q5 = turn;
+per_frame_22=q6 = lap;
+wavecode_0_enabled=1
+wavecode_0_samples=480
+wavecode_0_sep=0
+wavecode_0_bSpectrum=0
+wavecode_0_bUseDots=0
+wavecode_0_bDrawThick=0
+wavecode_0_bAdditive=1
+wavecode_0_scaling=1
+wavecode_0_smoothing=0
+wavecode_0_r=1
+wavecode_0_g=1
+wavecode_0_b=1
+wavecode_0_a=1
+wave_0_per_point1=m = (value1+value2)*0.5;
+wave_0_per_point2=gmegabuf(3000) = max(gmegabuf(3000),abs(m));
+wave_0_per_point3=a = 0;
+wave_0_per_point4=x = -1;
+wave_0_per_point5=y = -1;
+warp_1=`shader_body { ret = 0; }
+comp_1=`float2 dims() {
+comp_2=` return texsize.xy/min(texsize.x,texsize.y);
+comp_3=`}
+comp_4=`float2 spot(float2 u) {
+comp_5=` return (u*texsize.xy-0.5)/min(texsize.x,texsize.y);
+comp_6=`}
+comp_7=`float3 edge(float2 p) {
+comp_8=` float2 z = dims();
+comp_9=` float2 e = min(p,z-p);
+comp_10=` float d = min(e.x,e.y);
+comp_11=` float2 u = p-d*saturate(1-(p-d)/0.3)+d*saturate(1-(z-p-d)/0.3);
+comp_12=` float s = u.x;
+comp_13=` if (e.x < e.y) s = (p.x < z.x*0.5) ? 2*z.x+z.y+z.y-u.y : z.x+u.y;
+comp_14=` else if (p.y > z.y*0.5) s = z.x+z.y+z.x-u.x;
+comp_15=` return float3(d, s, 2*(z.x+z.y));
+comp_16=`}
+comp_17=`float3 hue(float t) {
+comp_18=` return 0.5+0.5*cos(6.2831853*(t+float3(0.0,0.67,0.33)));
+comp_19=`}
+comp_20=`shader_body {
+comp_21=` float3 e = edge(spot(uv));
+comp_22=` float a = 6.2831853*e.y/e.z;
+comp_23=` float px = 1/min(texsize.x,texsize.y);
+comp_24=` float q = 6.2831853*q5;
+comp_25=` float beats = floor(e.z*0.7+0.5);
+comp_26=` float3 c = 0;
+comp_27=` for (int i=0; i<6; i++) {
+comp_28=`  float k = beats+i;
+comp_29=`  float way = (i==1 || i==3 || i==5) ? -1 : 1;
+comp_30=`  float wave = sin(a*k+way*q*(2+i)+i*1.7)*0.6+sin(a*(k*2+1)-way*q*3+i*2.3)*0.4;
+comp_31=`  float at = 0.022+0.011*i+wave*(0.010+0.004*i)*(0.65+0.6*q1+0.5*q2);
+comp_32=`  float x = e.x-at;
+comp_33=`  float3 tint = saturate(hue(0.52+0.085*i+0.10*sin(a+q)+0.05*sin(a*3-q*2))+0.08);
+comp_34=`  float thread = exp(-x*x/(0.000004+px*px*0.5));
+comp_35=`  float veil = (x < 0) ? exp(x*30) : exp(-x*190);
+comp_36=`  c += tint*(thread*0.55+veil*0.26)*(0.75+0.35*q1+0.3*q2);
+comp_37=` }
+comp_38=` ret = c*(1-smoothstep(0.12,0.18,e.x));
+comp_39=`}

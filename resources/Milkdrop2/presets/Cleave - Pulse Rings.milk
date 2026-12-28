@@ -1,0 +1,121 @@
+MILKDROP_PRESET_VERSION=201
+PSVERSION=3
+PSVERSION_WARP=2
+PSVERSION_COMP=3
+[preset00]
+fRating=5
+fGammaAdj=1
+fDecay=1
+fVideoEchoAlpha=0
+nWaveMode=0
+fWaveAlpha=0
+fWaveScale=1
+fWaveSmoothing=0
+fWarpScale=1
+zoom=1
+rot=0
+warp=0
+sx=1
+sy=1
+wave_a=0
+ob_size=0
+ob_a=0
+ib_size=0
+ib_a=0
+mv_a=0
+bTexWrap=0
+per_frame_1=dt = min(max(time-last,0.004),0.1);
+per_frame_2=last = time;
+per_frame_3=pk = gmegabuf(3000);
+per_frame_4=gmegabuf(3000) = 0;
+per_frame_5=ref = max(if(above(pk,ref), ref+(pk-ref)*(1-exp(-dt*12)), ref*exp(-dt*0.15)), 0.01);
+per_frame_6=lvl = min(pk/ref*1.4,1);
+per_frame_7=env = env+(lvl-env)*(1-exp(-dt*if(above(lvl,env),12,2.5)));
+per_frame_8=slow = slow+(bass-slow)*(1-exp(-dt*5));
+per_frame_9=cool = cool+dt;
+per_frame_10=go = above(bass,1.2)*above(bass,slow*1.15)*above(cool,0.24)*above(env,0.2);
+per_frame_11=cool = if(go,0,cool);
+per_frame_12=i = 0;
+per_frame_13=loop(8, megabuf(i) = megabuf(i)+dt; i = i+1; );
+per_frame_14=slot = if(go, (slot+1)-floor((slot+1)/8)*8, slot);
+per_frame_15=tone = if(go, tone+0.09-floor(tone+0.09), tone);
+per_frame_16=megabuf(slot) = if(go, 0.0001, megabuf(slot));
+per_frame_17=megabuf(20+slot) = if(go, min(0.35+0.3*bass,1), megabuf(20+slot));
+per_frame_18=megabuf(40+slot) = if(go, tone, megabuf(40+slot));
+per_frame_19=flash = if(go, 1, flash*exp(-dt*5));
+per_frame_20=q1 = megabuf(0);
+per_frame_21=q2 = megabuf(1);
+per_frame_22=q3 = megabuf(2);
+per_frame_23=q4 = megabuf(3);
+per_frame_24=q5 = megabuf(4);
+per_frame_25=q6 = megabuf(5);
+per_frame_26=q7 = megabuf(6);
+per_frame_27=q8 = megabuf(7);
+per_frame_28=q9 = megabuf(20);
+per_frame_29=q10 = megabuf(21);
+per_frame_30=q11 = megabuf(22);
+per_frame_31=q12 = megabuf(23);
+per_frame_32=q13 = megabuf(24);
+per_frame_33=q14 = megabuf(25);
+per_frame_34=q15 = megabuf(26);
+per_frame_35=q16 = megabuf(27);
+per_frame_36=q17 = megabuf(40);
+per_frame_37=q18 = megabuf(41);
+per_frame_38=q19 = megabuf(42);
+per_frame_39=q20 = megabuf(43);
+per_frame_40=q21 = megabuf(44);
+per_frame_41=q22 = megabuf(45);
+per_frame_42=q23 = megabuf(46);
+per_frame_43=q24 = megabuf(47);
+per_frame_44=q25 = env;
+per_frame_45=q26 = flash;
+per_frame_46=q27 = tone;
+wavecode_0_enabled=1
+wavecode_0_samples=480
+wavecode_0_sep=0
+wavecode_0_bSpectrum=0
+wavecode_0_bUseDots=0
+wavecode_0_bDrawThick=0
+wavecode_0_bAdditive=1
+wavecode_0_scaling=1
+wavecode_0_smoothing=0
+wavecode_0_r=1
+wavecode_0_g=1
+wavecode_0_b=1
+wavecode_0_a=1
+wave_0_per_point1=m = (value1+value2)*0.5;
+wave_0_per_point2=gmegabuf(3000) = max(gmegabuf(3000),abs(m));
+wave_0_per_point3=a = 0;
+wave_0_per_point4=x = -1;
+wave_0_per_point5=y = -1;
+warp_1=`shader_body { ret = 0; }
+comp_1=`float3 hue(float t) {
+comp_2=` return 0.55+0.45*cos(6.2831853*(t+float3(0.0,0.67,0.33)));
+comp_3=`}
+comp_4=`float3 ring(float r, float age, float hit, float t) {
+comp_5=` float life = saturate(1-age/2.1)*step(0.00005,hit);
+comp_6=` float at = 0.09+0.92*age;
+comp_7=` float x = r-at;
+comp_8=` float wide = 0.006+0.016*hit+0.006*age;
+comp_9=` float line1 = 1-smoothstep(wide,wide+0.006,abs(x));
+comp_10=` float tail = exp(min(x,0)*7)*step(x,0)*0.38;
+comp_11=` float glow = exp(-abs(x)*32)*0.45;
+comp_12=` return (lerp(hue(t),1,0.45)*line1+hue(t)*(tail+glow))*hit*pow(life,1.2)*1.25;
+comp_13=`}
+comp_14=`shader_body {
+comp_15=` float2 d = (uv-0.5)*2*texsize.xy/min(texsize.x,texsize.y);
+comp_16=` float r = length(d);
+comp_17=` float3 c = 0;
+comp_18=` c += ring(r,_qa.x,_qc.x,_qe.x);
+comp_19=` c += ring(r,_qa.y,_qc.y,_qe.y);
+comp_20=` c += ring(r,_qa.z,_qc.z,_qe.z);
+comp_21=` c += ring(r,_qa.w,_qc.w,_qe.w);
+comp_22=` c += ring(r,_qb.x,_qd.x,_qf.x);
+comp_23=` c += ring(r,_qb.y,_qd.y,_qf.y);
+comp_24=` c += ring(r,_qb.z,_qd.z,_qf.z);
+comp_25=` c += ring(r,_qb.w,_qd.w,_qf.w);
+comp_26=` float core = 0.05+0.035*q26;
+comp_27=` c += lerp(hue(q27),1,0.35+0.5*q26)*(1-smoothstep(core-0.004,core+0.004,r))*q25*(0.45+0.55*q26);
+comp_28=` c += hue(q27)*exp(-max(r-core,0)*16)*0.35*q25*(0.4+0.6*q26);
+comp_29=` ret = 1-exp(-1.4*c);
+comp_30=`}

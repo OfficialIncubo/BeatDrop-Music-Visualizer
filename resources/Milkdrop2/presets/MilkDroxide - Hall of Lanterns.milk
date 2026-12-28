@@ -1,0 +1,58 @@
+[preset00]
+MILKDROP_PRESET_VERSION=201
+PSVERSION=3
+PSVERSION_WARP=0
+PSVERSION_COMP=0
+fRating=5.000
+fWaveAlpha=0.000
+fDecay=0.965
+fGammaAdj=1.300
+zoom=1.012
+warp=0.150
+ob_size=0.006
+ob_a=0.500
+shapecode_0_enabled=1
+shapecode_0_additive=0
+shapecode_0_textured=1
+shapecode_0_num_inst=6
+shapecode_0_sides=6
+shapecode_0_border_a=0.9
+shapecode_0_thickOutline=1
+shapecode_0_a=0.92
+shapecode_0_a2=0.92
+shape_0_per_frame1=// each lantern shows the whole hall inside it, slightly smaller
+shape_0_per_frame2=turn = q2 + instance*1.0472;
+shape_0_per_frame3=x = 0.5 + 0.30*cos(turn)/q8;
+shape_0_per_frame4=y = 0.5 + 0.30*sin(turn)/q7;
+shape_0_per_frame5=rad = 0.12 + 0.03*sin(time + instance*1.7) + 0.03*q1;
+shape_0_per_frame6=ang = -q2*1.5;
+shape_0_per_frame7=tex_zoom = 1.05; tex_ang = 0.4*sin(q2 + instance);
+shape_0_per_frame8=r = 1; g = 0.85 + 0.15*sin(instance*2); b = 0.7 + 0.3*cos(instance*2);
+shape_0_per_frame9=r2 = 0.9; g2 = 0.6; b2 = 0.9;
+shape_0_per_frame10=border_r = 1; border_g = 0.6 + 0.4*sin(turn); border_b = 0.25 + 0.25*cos(turn);
+shapecode_1_enabled=1
+shapecode_1_additive=1
+shapecode_1_border_a=0.000
+shapecode_1_num_inst=8
+shapecode_1_sides=20
+shapecode_1_a=0.9
+shapecode_1_a2=0.0
+shape_1_per_frame1=turn = instance*0.7854 - q2*2.2;
+shape_1_per_frame2=x = 0.5 + (0.08 + 0.05*q3)*cos(turn)/q8;
+shape_1_per_frame3=y = 0.5 + (0.08 + 0.05*q3)*sin(turn)/q7;
+shape_1_per_frame4=rad = 0.035 + 0.05*q1;
+shape_1_per_frame5=r = 1; g = 0.45 + 0.3*sin(instance + time); b = 0.15; r2 = 0.9; g2 = 0.1; b2 = 0.3;
+per_frame_1=// a beat is bass well above its recent level
+per_frame_2=dt = min(60/fps, 4);
+per_frame_3=level = level + (bass - level)*(1 - pow(0.96, dt));
+per_frame_4=beat = above(bass, level*1.25 + 0.1)*above(time, last + 0.25);
+per_frame_5=last = if(beat, time, last);
+per_frame_6=pulse = max(pulse*pow(0.9, dt), beat);
+per_frame_7=q1 = pulse;
+per_frame_8=q2 = time*0.21;
+per_frame_9=q3 = treb_att;
+per_frame_10=q7 = aspectx; q8 = aspecty;
+per_frame_11=rot = 0.006*sin(time*0.2);
+per_frame_12=ob_r = 0.5 + 0.5*sin(time*0.5); ob_g = 0.3; ob_b = 0.5 + 0.5*cos(time*0.4);
+per_pixel_1=// the corridor narrows towards the middle
+per_pixel_2=zoom = zoom + 0.02*(rad - 0.4);

@@ -1,0 +1,168 @@
+MILKDROP_PRESET_VERSION=201
+PSVERSION=2
+PSVERSION_WARP=2
+PSVERSION_COMP=2
+[preset00]
+fRating=3.000
+fGammaAdj=1.000
+fDecay=1.000
+fVideoEchoZoom=1.000
+fVideoEchoAlpha=0.000
+nVideoEchoOrientation=0
+nWaveMode=0
+bAdditiveWaves=0
+bWaveDots=0
+bWaveThick=0
+bModWaveAlphaByVolume=0
+bMaximizeWaveColor=0
+bTexWrap=0
+bDarkenCenter=0
+bRedBlueStereo=0
+bBrighten=0
+bDarken=0
+bSolarize=0
+bInvert=0
+fWaveAlpha=0.000
+fWaveScale=1.000
+fWaveSmoothing=0.500
+fWaveParam=0.000
+fModWaveAlphaStart=0.750
+fModWaveAlphaEnd=0.950
+fWarpAnimSpeed=1.000
+fWarpScale=1.000
+fZoomExponent=1.00000
+fShader=0.000
+zoom=1.00000
+rot=0.00000
+cx=0.500
+cy=0.500
+dx=0.00000
+dy=0.00000
+warp=0.00000
+sx=1.00000
+sy=1.00000
+wave_r=1.000
+wave_g=1.000
+wave_b=1.000
+wave_x=0.500
+wave_y=0.500
+ob_size=0.000
+ob_r=0.000
+ob_g=0.000
+ob_b=0.000
+ob_a=0.000
+ib_size=0.000
+ib_r=0.000
+ib_g=0.000
+ib_b=0.000
+ib_a=0.000
+nMotionVectorsX=12.000
+nMotionVectorsY=9.000
+mv_dx=0.000
+mv_dy=0.000
+mv_l=0.900
+mv_r=1.000
+mv_g=1.000
+mv_b=1.000
+mv_a=0.000
+b1n=0.000
+b2n=0.000
+b3n=0.000
+b1x=1.000
+b2x=1.000
+b3x=1.000
+b1ed=0.000
+wavecode_0_enabled=1
+wavecode_0_samples=512
+wavecode_0_sep=0
+wavecode_0_bSpectrum=0
+wavecode_0_bUseDots=0
+wavecode_0_bDrawThick=1
+wavecode_0_bAdditive=1
+wavecode_0_scaling=1.00000
+wavecode_0_smoothing=0.20000
+wavecode_0_r=1.000
+wavecode_0_g=1.000
+wavecode_0_b=1.000
+wavecode_0_a=1.000
+wave_0_per_frame1=hr = 0.5 + 0.5*sin(q3*6.2832);
+wave_0_per_frame2=hg = 0.5 + 0.5*sin(q3*6.2832 + 2.2);
+wave_0_per_frame3=hb = 0.5 + 0.5*sin(q3*6.2832 + 4.1);
+wave_0_per_frame4=t1 = 1.00 - 0.80*hb*hb;
+wave_0_per_frame5=t2 = 0.30 + 0.25*hg + 0.30*hb;
+wave_0_per_frame6=t3 = 0.10 + 0.25*hr*hg + 0.85*hb;
+wave_0_per_frame7=t4 = 0.90 + 0.10*q2;
+wave_0_per_frame8=t5 = 12/(0.30 + q1);
+wave_0_per_point1=x = -0.01 + 1.02*sample;
+wave_0_per_point2=v = (value1 + value2)*0.5*t5;
+wave_0_per_point3=v = v/(1 + abs(v));
+wave_0_per_point4=y = 0.5 - 0.22*q5 + v*0.17*q5;
+wave_0_per_point5=r = t1;
+wave_0_per_point6=g = t2;
+wave_0_per_point7=b = t3;
+wave_0_per_point8=a = t4;
+per_frame_init_1=loud = 0;
+per_frame_init_2=kick = 0;
+per_frame_1=loud = loud*0.92 + 0.08*min((bass + mid + treb)*0.333, 2);
+per_frame_2=kick = max(kick*0.90, min(max(bass_att - 1.05, 0)*2.2, 1));
+per_frame_3=q1 = loud;
+per_frame_4=q2 = kick;
+per_frame_5=q3 = time*0.045;
+per_frame_6=q4 = sin(time*0.11)*0.06 + sin(time*0.047)*0.04;
+per_frame_7=q5 = 1/max(aspecty, 0.01);
+per_frame_8=zoom = 1;
+per_frame_9=rot = 0;
+per_frame_10=dy = 0;
+per_frame_11=warp = 0;
+warp_1=`shader_body
+warp_2=`{
+warp_3=`    // Turbulence: large slow billows plus a finer layer, both scrolling upwards with the smoke.
+warp_4=`    float2 n_uv = uv_orig*float2(0.050, 0.030) + float2(time*0.0012, time*0.0030);
+warp_5=`    float2 turb = tex2D(sampler_noise_lq, n_uv).xy - 0.5;
+warp_6=`    turb += (tex2D(sampler_noise_lq, n_uv*3.7 + float2(-time*0.0020, time*0.0045)).yz - 0.5)*0.45;
+warp_7=`
+warp_8=`    // Rise: each pixel takes what was just below it. Beats give the smoke a small extra lift.
+warp_9=`    float2 my_uv = uv + float2(0.0, 0.0021 + 0.0006*q2) + turb*(0.0026 + 0.0012*q2);
+warp_10=`
+warp_11=`    // Nothing flows in from beyond the screen edges; without this the border pixels would smear inwards.
+warp_12=`    float2 inside = step(0.0, my_uv)*step(my_uv, 1.0);
+warp_13=`
+warp_14=`    ret = lerp(tex2D(sampler_main, my_uv).xyz, GetBlur1(my_uv), 0.012);
+warp_15=`
+warp_16=`    // Cap the brightness without changing the colour. Whatever the line left behind becomes
+warp_17=`    // smoke of the same hue, never brighter than this.
+warp_18=`    float peak = max(ret.x, max(ret.y, ret.z));
+warp_19=`    ret *= min(1.0, 0.15/max(peak, 0.001));
+warp_20=`
+warp_21=`    // Fade evenly, so the hue holds until the smoke is gone.
+warp_22=`    ret = ret*0.9955*inside.x*inside.y;
+warp_23=`    ret = max(ret - 0.00008, 0.0);
+warp_24=`}
+comp_1=`shader_body
+comp_2=`{
+comp_3=`    float3 buf = tex2D(sampler_main, uv).xyz;
+comp_4=`
+comp_5=`    // Only the freshly drawn line is brighter than the cap the warp shader applies to smoke.
+comp_6=`    float peak = max(buf.x, max(buf.y, buf.z));
+comp_7=`    float line_amt = saturate((peak - 0.17)/0.50);
+comp_8=`
+comp_9=`    // Smoke: translucent, with a little of its own blur mixed in to keep it soft.
+comp_10=`    float3 smoke = lerp(buf, GetBlur1(uv), 0.35)*(1.0 - line_amt);
+comp_11=`    // Push the smoke's colour away from grey, so it reads as the line's colour even when thin.
+comp_12=`    float grey = dot(smoke, float3(0.32, 0.49, 0.29));
+comp_13=`    smoke = max(lerp(float3(grey, grey, grey), smoke, 1.5), 0.0);
+comp_14=`    ret = smoke*1.25;
+comp_15=`
+comp_16=`    // The line: its own colour, deepened and at full strength, with a glow around it.
+comp_17=`    float3 line_col = buf/max(peak, 0.001);
+comp_18=`    line_col = line_col*line_col;
+comp_19=`    ret += line_col*line_amt*2.2 + line_amt*0.06;
+comp_20=`    ret += GetBlur1(uv)*0.25 + GetBlur2(uv)*0.20;
+comp_21=`
+comp_22=`    // A faint cold backdrop so the smoke has something to rise into.
+comp_23=`    ret += float3(0.008, 0.012, 0.026)*(1.1 - uv.y);
+comp_24=`
+comp_25=`    float2 c = uv - 0.5;
+comp_26=`    ret *= 1.0 - dot(c, c)*0.75;
+comp_27=`    ret = 1.0 - exp(-ret*1.25);
+comp_28=`}

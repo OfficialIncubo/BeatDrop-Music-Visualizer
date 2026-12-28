@@ -1,0 +1,66 @@
+[preset00]
+MILKDROP_PRESET_VERSION=201
+PSVERSION=3
+PSVERSION_WARP=3
+PSVERSION_COMP=3
+fRating=5.000
+fWaveAlpha=0.000
+fDecay=0.900
+zoom=0.985
+warp=0.000
+shapecode_0_enabled=1
+shapecode_0_additive=1
+shapecode_0_border_a=0.000
+shapecode_0_num_inst=36
+shapecode_0_sides=24
+shapecode_0_a=0.5
+shapecode_0_a2=0.0
+shape_0_per_frame1=// one drop per instance, in three rings: bass moves the inner, mid the middle, treble the outer
+shape_0_per_frame2=ring = instance % 3;
+shape_0_per_frame3=turn = int(instance/3)*0.5236 + ring*0.26 + q3*(1 - 2*(ring % 2));
+shape_0_per_frame4=bnd = if(equal(ring, 0), q1, if(equal(ring, 1), q4, q5));
+shape_0_per_frame5=reach = 0.07 + ring*0.12 + 0.07*bnd + 0.025*sin(time*1.3 + instance);
+shape_0_per_frame6=x = 0.5 + reach*cos(turn)/q8;
+shape_0_per_frame7=y = 0.5 + reach*sin(turn)/q7;
+shape_0_per_frame8=rad = 0.055 + 0.035*q2 + 0.02*sin(instance*2.4 + time);
+shape_0_per_frame9=r = 0.5; g = 0.5; b = 0.5; r2 = 0.4; g2 = 0.4; b2 = 0.4;
+shapecode_1_enabled=1
+shapecode_1_additive=1
+shapecode_1_border_a=0.000
+shapecode_1_sides=48
+shapecode_1_a=0.8
+shapecode_1_a2=0.0
+shape_1_per_frame1=rad = 0.10 + 0.07*q1;
+shape_1_per_frame2=r = 0.7; g = 0.7; b = 0.7; r2 = 0.4; g2 = 0.4; b2 = 0.4;
+per_frame_1=// a beat is bass well above its recent level
+per_frame_2=dt = min(60/fps, 4);
+per_frame_3=level = level + (bass - level)*(1 - pow(0.96, dt));
+per_frame_4=beat = above(bass, level*1.25 + 0.1)*above(time, last + 0.25);
+per_frame_5=last = if(beat, time, last);
+per_frame_6=pulse = max(pulse*pow(0.9, dt), beat);
+per_frame_7=swell = swell + (bass_att - swell)*(1 - pow(0.88, dt));
+per_frame_8=q1 = swell;
+per_frame_9=q2 = pulse;
+per_frame_10=q3 = time*0.17;
+per_frame_11=q4 = mid_att; q5 = treb_att;
+per_frame_12=q7 = aspectx; q8 = aspecty;
+warp_1=`shader_body
+warp_2=`{
+warp_3=`    ret = lerp(tex2D(sampler_main, uv).xyz, GetBlur1(uv), 0.25)*0.93 - 0.003;
+warp_4=`}
+comp_1=`// treat brightness as the height of a pool of liquid metal
+comp_2=`shader_body
+comp_3=`{
+comp_4=`    float2 d = texsize.zw*4;
+comp_5=`    float2 slope = float2(lum(GetBlur1(uv + float2(d.x, 0))) - lum(GetBlur1(uv - float2(d.x, 0))),
+comp_6=`                          lum(GetBlur1(uv + float2(0, d.y))) - lum(GetBlur1(uv - float2(0, d.y))));
+comp_7=`    float3 n = normalize(float3(-slope*5, 1));
+comp_8=`    float2 sky = n.xy*0.9 + (uv - 0.5)*aspect.xy*0.5;
+comp_9=`    float bands = 0.5 + 0.5*sin(sky.y*9 + sky.x*4 + time*0.4);
+comp_10=`    bands = pow(bands, 5) + 0.35*pow(0.5 + 0.5*sin(sky.x*13 - time*0.3), 9);
+comp_11=`    float h = saturate(lum(GetBlur1(uv))*1.6);
+comp_12=`    float3 steel = lerp(float3(0.02, 0.025, 0.045), float3(0.55, 0.68, 0.95), bands);
+comp_13=`    float3 heat = float3(1.0, 0.38, 0.10)*pow(h, 3)*(0.5 + q2);
+comp_14=`    ret = steel*(0.25 + 0.95*smoothstep(0.0, 0.35, h)) + heat;
+comp_15=`    ret += pow(saturate(dot(n, normalize(float3(-0.5, -0.6, 0.65)))), 60);
+comp_16=`}

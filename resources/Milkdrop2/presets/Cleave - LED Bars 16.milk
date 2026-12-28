@@ -1,0 +1,121 @@
+MILKDROP_PRESET_VERSION=201
+PSVERSION=3
+PSVERSION_WARP=2
+PSVERSION_COMP=3
+[preset00]
+fRating=5
+fGammaAdj=1
+fDecay=1
+fVideoEchoAlpha=0
+nWaveMode=0
+fWaveAlpha=0
+fWaveScale=1
+fWaveSmoothing=0
+fWarpScale=1
+zoom=1
+rot=0
+warp=0
+sx=1
+sy=1
+wave_a=0
+ob_size=0
+ob_a=0
+ib_size=0
+ib_a=0
+mv_a=0
+bTexWrap=0
+per_frame_1=dt = min(max(time-last,0.004),0.1);
+per_frame_2=last = time;
+per_frame_3=age = age+dt;
+per_frame_4=rise = if(below(age,1),40,6);
+per_frame_5=i = 0;
+per_frame_6=top = 0;
+per_frame_7=loop(16,
+per_frame_8=lo = 1+12.8*(pow(30,i/16)-1);
+per_frame_9=hi = 1+12.8*(pow(30,(i+1)/16)-1);
+per_frame_10=s = 0; k = lo;
+per_frame_11=loop(48, b=floor(k); f=k-b; s = max(s, gmegabuf(b)*(1-f)+gmegabuf(b+1)*f); k = k+(hi-lo)/47; );
+per_frame_12=v = s*pow(lo+2,-0.28);
+per_frame_13=megabuf(300+i) = v;
+per_frame_14=top = max(top,v);
+per_frame_15=i = i+1;
+per_frame_16=);
+per_frame_17=ref = max(if(above(top,ref), ref+(top-ref)*(1-exp(-dt*rise)), ref*exp(-dt*0.12)), 0.01);
+per_frame_18=i = 0;
+per_frame_19=loop(16,
+per_frame_20=v = min(log10(1+9*megabuf(300+i)/ref*0.8),1);
+per_frame_21=o = megabuf(i);
+per_frame_22=megabuf(i) = if(above(v,o), o+(v-o)*(1-exp(-dt*45)), max(v, o-dt*1.6));
+per_frame_23=p = megabuf(100+i);
+per_frame_24=h = if(above(megabuf(i),p), 0.45, megabuf(200+i)-dt);
+per_frame_25=megabuf(100+i) = max(megabuf(i), if(below(h,0), p-dt*0.5, p));
+per_frame_26=megabuf(200+i) = h;
+per_frame_27=i = i+1;
+per_frame_28=);
+per_frame_29=q1 = floor(megabuf(0)*1000) + min(megabuf(100),0.999);
+per_frame_30=q2 = floor(megabuf(1)*1000) + min(megabuf(101),0.999);
+per_frame_31=q3 = floor(megabuf(2)*1000) + min(megabuf(102),0.999);
+per_frame_32=q4 = floor(megabuf(3)*1000) + min(megabuf(103),0.999);
+per_frame_33=q5 = floor(megabuf(4)*1000) + min(megabuf(104),0.999);
+per_frame_34=q6 = floor(megabuf(5)*1000) + min(megabuf(105),0.999);
+per_frame_35=q7 = floor(megabuf(6)*1000) + min(megabuf(106),0.999);
+per_frame_36=q8 = floor(megabuf(7)*1000) + min(megabuf(107),0.999);
+per_frame_37=q9 = floor(megabuf(8)*1000) + min(megabuf(108),0.999);
+per_frame_38=q10 = floor(megabuf(9)*1000) + min(megabuf(109),0.999);
+per_frame_39=q11 = floor(megabuf(10)*1000) + min(megabuf(110),0.999);
+per_frame_40=q12 = floor(megabuf(11)*1000) + min(megabuf(111),0.999);
+per_frame_41=q13 = floor(megabuf(12)*1000) + min(megabuf(112),0.999);
+per_frame_42=q14 = floor(megabuf(13)*1000) + min(megabuf(113),0.999);
+per_frame_43=q15 = floor(megabuf(14)*1000) + min(megabuf(114),0.999);
+per_frame_44=q16 = floor(megabuf(15)*1000) + min(megabuf(115),0.999);
+wavecode_0_enabled=1
+wavecode_0_samples=512
+wavecode_0_sep=0
+wavecode_0_bSpectrum=1
+wavecode_0_bUseDots=0
+wavecode_0_bDrawThick=0
+wavecode_0_bAdditive=0
+wavecode_0_scaling=1
+wavecode_0_smoothing=0
+wavecode_0_r=1
+wavecode_0_g=1
+wavecode_0_b=1
+wavecode_0_a=1
+wave_0_per_point1=gmegabuf(floor(sample*511+0.5)) = (value1+value2)*0.5;
+wave_0_per_point2=a=0;
+wave_0_per_point3=x=-1;
+wave_0_per_point4=y=-1;
+warp_1=`shader_body { ret = 0; }
+comp_1=`float4 pick(float i) {
+comp_2=` float4 v = _qa;
+comp_3=` if (i>3.5) v = _qb;
+comp_4=` if (i>7.5) v = _qc;
+comp_5=` if (i>11.5) v = _qd;
+comp_6=` return v;
+comp_7=`}
+comp_8=`float2 band(float i) {
+comp_9=` float4 v = pick(i);
+comp_10=` float m = i - 4*floor(i/4);
+comp_11=` float q = v.x;
+comp_12=` if (m>0.5) q = v.y;
+comp_13=` if (m>1.5) q = v.z;
+comp_14=` if (m>2.5) q = v.w;
+comp_15=` return float2(floor(q)*0.001, frac(q));
+comp_16=`}
+comp_17=`shader_body {
+comp_18=` float2 p = float2((uv.x-0.05)/0.9, (0.92-uv.y)/0.84);
+comp_19=` float i = clamp(floor(p.x*16),0,15);
+comp_20=` float2 b = band(i);
+comp_21=` float fx = abs(frac(p.x*16)-0.5);
+comp_22=` float in_x = step(0,p.x)*step(p.x,1)*(1-smoothstep(0.40,0.42,fx));
+comp_23=` float row = floor(p.y*20);
+comp_24=` float fy = abs(frac(p.y*20)-0.5);
+comp_25=` float in_y = step(0,p.y)*step(p.y,1)*(1-smoothstep(0.36,0.40,fy));
+comp_26=` float lit = step(row+0.5, b.x*20);
+comp_27=` float cap = step(abs(row-min(floor(b.y*20),19)),0.5)*step(0.03,b.y);
+comp_28=` float h = row/20;
+comp_29=` float3 c = lerp(float3(0.05,0.9,0.25), float3(1,0.8,0.05), smoothstep(0.4,0.65,h));
+comp_30=` c = lerp(c, float3(1,0.12,0.08), smoothstep(0.7,0.88,h));
+comp_31=` float halo = in_x*step(0,p.y)*exp(-14*max(p.y-b.x,0))*0.10;
+comp_32=` ret = in_x*in_y*(c*(0.035+0.95*lit) + cap*float3(0.9,0.95,1)*(1-lit)) + halo*c;
+comp_33=`}

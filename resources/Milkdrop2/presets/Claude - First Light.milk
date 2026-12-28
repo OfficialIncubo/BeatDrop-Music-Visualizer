@@ -1,0 +1,428 @@
+MILKDROP_PRESET_VERSION=201
+PSVERSION=4
+PSVERSION_WARP=2
+PSVERSION_COMP=4
+[preset00]
+fRating=3.000
+fGammaAdj=1.000
+fDecay=1.000
+fVideoEchoZoom=1.000
+fVideoEchoAlpha=0.000
+nVideoEchoOrientation=0
+nWaveMode=0
+bAdditiveWaves=0
+bWaveDots=0
+bWaveThick=0
+bModWaveAlphaByVolume=0
+bMaximizeWaveColor=0
+bTexWrap=0
+bDarkenCenter=0
+bRedBlueStereo=0
+bBrighten=0
+bDarken=0
+bSolarize=0
+bInvert=0
+fWaveAlpha=0.000
+fWaveScale=1.000
+fWaveSmoothing=0.500
+fWaveParam=0.000
+fModWaveAlphaStart=0.750
+fModWaveAlphaEnd=0.950
+fWarpAnimSpeed=1.000
+fWarpScale=1.000
+fZoomExponent=1.00000
+fShader=0.000
+zoom=1.00000
+rot=0.00000
+cx=0.500
+cy=0.500
+dx=0.00000
+dy=0.00000
+warp=0.00000
+sx=1.00000
+sy=1.00000
+wave_r=1.000
+wave_g=1.000
+wave_b=1.000
+wave_x=0.500
+wave_y=0.500
+ob_size=0.000
+ob_r=0.000
+ob_g=0.000
+ob_b=0.000
+ob_a=0.000
+ib_size=0.000
+ib_r=0.000
+ib_g=0.000
+ib_b=0.000
+ib_a=0.000
+nMotionVectorsX=12.000
+nMotionVectorsY=9.000
+mv_dx=0.000
+mv_dy=0.000
+mv_l=0.900
+mv_r=1.000
+mv_g=1.000
+mv_b=1.000
+mv_a=0.000
+b1n=0.000
+b2n=0.000
+b3n=0.000
+b1x=1.000
+b2x=1.000
+b3x=1.000
+b1ed=0.250
+wavecode_0_enabled=1
+wavecode_0_samples=512
+wavecode_0_sep=0
+wavecode_0_bSpectrum=1
+wavecode_0_bUseDots=0
+wavecode_0_bDrawThick=1
+wavecode_0_bAdditive=1
+wavecode_0_scaling=1.00000
+wavecode_0_smoothing=0.60000
+wavecode_0_r=1.000
+wavecode_0_g=1.000
+wavecode_0_b=1.000
+wavecode_0_a=1.000
+wave_0_per_point1=ang = 6.28318*5*pow(sample, 0.38);
+wave_0_per_point2=rr = 0.029;
+wave_0_per_point3=x = q6 + rr*cos(ang);
+wave_0_per_point4=y = 0.5 - (q7 - 0.5)*q5 + rr*sin(ang);
+wave_0_per_point5=lvl = value1*(2 + 60*sample)*6;
+wave_0_per_point6=lvl = lvl/(1 + lvl);
+wave_0_per_point7=lobe = pow(0.5 + 0.5*cos(ang*7 + q11*7), 4);
+wave_0_per_point8=r = 1.0;
+wave_0_per_point9=g = 0.84;
+wave_0_per_point10=b = 0.58;
+wave_0_per_point11=a = lvl*lobe*(0.50 + 0.50*q1);
+wavecode_1_enabled=1
+wavecode_1_samples=256
+wavecode_1_sep=0
+wavecode_1_bSpectrum=0
+wavecode_1_bUseDots=0
+wavecode_1_bDrawThick=0
+wavecode_1_bAdditive=1
+wavecode_1_scaling=1.00000
+wavecode_1_smoothing=0.70000
+wavecode_1_r=1.000
+wavecode_1_g=1.000
+wavecode_1_b=1.000
+wavecode_1_a=1.000
+wave_1_per_point1=x = sample;
+wave_1_per_point2=y = 0.5 - (q8 - 0.5)*q5 + value1*0.02*q5;
+wave_1_per_point3=r = 1.0;
+wave_1_per_point4=g = 0.7;
+wave_1_per_point5=b = 0.45;
+wave_1_per_point6=a = 0.10 + 0.10*q1;
+wavecode_2_enabled=1
+wavecode_2_samples=512
+wavecode_2_sep=0
+wavecode_2_bSpectrum=0
+wavecode_2_bUseDots=0
+wavecode_2_bDrawThick=1
+wavecode_2_bAdditive=1
+wavecode_2_scaling=1.00000
+wavecode_2_smoothing=0.00000
+wavecode_2_r=1.000
+wavecode_2_g=1.000
+wavecode_2_b=1.000
+wavecode_2_a=1.000
+wave_2_per_point1=reg20 = reg20 + abs(value1) + abs(value2);
+wave_2_per_point2=reg21 = reg21 + 1;
+wave_2_per_point3=x = -1;
+wave_2_per_point4=y = -1;
+wave_2_per_point5=a = 0;
+wavecode_3_enabled=1
+wavecode_3_samples=512
+wavecode_3_sep=0
+wavecode_3_bSpectrum=0
+wavecode_3_bUseDots=0
+wavecode_3_bDrawThick=1
+wavecode_3_bAdditive=1
+wavecode_3_scaling=1.00000
+wavecode_3_smoothing=0.30000
+wavecode_3_r=1.000
+wavecode_3_g=1.000
+wavecode_3_b=1.000
+wavecode_3_a=1.000
+wave_3_per_point1=ang = 6.28318*sample;
+wave_3_per_point2=ends = min(min(sample, 1 - sample)*12, 1);
+wave_3_per_point3=v = value1*q13*ends;
+wave_3_per_point4=v = v/(1 + abs(v));
+wave_3_per_point5=rr = 0.046 + 0.018*v;
+wave_3_per_point6=x = q6 + rr*cos(ang);
+wave_3_per_point7=y = 0.5 - (q7 - 0.5)*q5 + rr*sin(ang);
+wave_3_per_point8=r = 1.0;
+wave_3_per_point9=g = 0.95;
+wave_3_per_point10=b = 0.85;
+wave_3_per_point11=a = q10*(0.60 + 0.40*q1);
+per_frame_init_1=swell = 0.10;
+per_frame_init_2=vol = 0;
+per_frame_init_3=vols = 0;
+per_frame_init_4=mark = 0.004;
+per_frame_init_5=rel = 0;
+per_frame_init_6=since = 1;
+per_frame_init_7=kick = 0;
+per_frame_init_8=rough = 0.15;
+per_frame_init_9=flux = 0;
+per_frame_init_10=chop = 0;
+per_frame_init_11=seat = 0;
+per_frame_1=dt = 1/max(fps, 15);
+per_frame_2=vol = if(above(reg21, 0.5), reg20/reg21*0.5, vol);
+per_frame_3=reg20 = 0;
+per_frame_4=reg21 = 0;
+per_frame_5=vols = vols*0.90 + vol*0.10;
+per_frame_6=mark = max(max(mark*pow(0.5, dt/90), vols), 0.004);
+per_frame_7=rel = vols/mark;
+per_frame_8=target = (sqrt(rel) - 0.25)/0.75;
+per_frame_9=target = min(max(pow(max(target, 0), 1.3), 0.04), 1);
+per_frame_10=swell = swell + (target - swell)*0.0025;
+per_frame_11=kick = max(kick*0.90, min(max(bass_att - 1.05, 0)*2.2, 1)*above(rel, 0.05));
+per_frame_12=flux = flux*0.95 + 0.05*(abs(bass - bass_att) + abs(mid - mid_att) + abs(treb - treb_att))*0.3333;
+per_frame_13=rt = min(max(0.85*sqrt(rel) - 0.12 + flux*1.2*above(rel, 0.05), 0.04), 1);
+per_frame_14=rough = rough + (rt - rough)*0.012;
+per_frame_15=chop = chop*0.94 + 0.06*min(max(treb_att - 0.6, 0)*0.7, 1);
+per_frame_16=seat = seat + (0.35 + 0.90*rough)/max(fps, 15);
+per_frame_17=q3 = rough;
+per_frame_18=q4 = seat;
+per_frame_19=q9 = chop;
+per_frame_20=q1 = swell*swell*(3 - 2*swell);
+per_frame_21=q2 = kick;
+per_frame_22=skyturn = skyturn + dt*0.01047;
+per_frame_23=skyturn = if(above(skyturn, 6.28318), skyturn - 6.28318, skyturn);
+per_frame_24=q14 = skyturn;
+per_frame_25=since = since + dt;
+per_frame_26=hit = max(max(bass/1.28, mid/1.30), max(treb/1.38, vol/max(vols*1.55, 0.0001)));
+per_frame_27=beat = above(hit, 1)*above(since, 0.2)*above(rel, 0.05);
+per_frame_28=idle = above(since, 1/(0.4 + 1.6*min(rel, 1)))*above(rel, 0.03);
+per_frame_29=q10 = if(beat, 1, if(idle, 0.55, 0))*min(0.35 + 0.75*sqrt(rel), 1);
+per_frame_30=since = if(above(q10, 0), 0, since);
+per_frame_31=q13 = 0.85/mark;
+per_frame_32=q11 = time*0.05;
+per_frame_33=q5 = 1/max(aspecty, 0.01);
+per_frame_34=q8 = 0.62;
+per_frame_35=q6 = 0.5 + 0.05*sin(time*0.021);
+per_frame_36=q7 = q8 + 0.05 - 0.53*q1;
+per_frame_37=q12 = 1.035 + 0.025*kick;
+per_frame_38=zoom = 1;
+per_frame_39=rot = 0;
+per_frame_40=warp = 0;
+warp_1=`shader_body
+warp_2=`{
+warp_3=`    // Each point takes what was a little nearer the sun, so everything moves outwards from it.
+warp_4=`    float2 sun = float2(q6, q7);
+warp_5=`    float2 from_uv = sun + (uv_orig - sun)/q12;
+warp_6=`    // Flares and rings soften and fade as they travel.
+warp_7=`    ret = tex2D(sampler_main, from_uv).xyz*0.72 + GetBlur1(from_uv)*0.255;
+warp_8=`    ret -= 0.001;
+warp_9=`}
+comp_1=`// A distant galaxy seen at a slant: a bright core, a faint disc and two spiral arms.
+comp_2=`// "at" is the position measured from its centre, in units of the window's width.
+comp_3=`float3 galaxy(float2 at, float tilt, float squash, float size, float wind)
+comp_4=`{
+comp_5=`    float ct = cos(tilt);
+comp_6=`    float sn = sin(tilt);
+comp_7=`    float2 e = float2(at.x*ct + at.y*sn, (at.y*ct - at.x*sn)/squash)/size;
+comp_8=`    float r = length(e);
+comp_9=`    float arms = 0.5 + 0.5*cos(2.0*atan2(e.y, e.x) - wind*log(r + 0.06));
+comp_10=`    float core = exp(-r*r*22.0);
+comp_11=`    float disc = exp(-r*3.2)*(0.30 + 0.70*arms*smoothstep(0.10, 0.45, r));
+comp_12=`    return float3(1.00, 0.86, 0.66)*core*1.2 + float3(0.62, 0.72, 1.00)*disc*0.55;
+comp_13=`}
+comp_14=`
+comp_15=`// One train of waves: rounded when the sea is calm, narrow crests and wide troughs when it is rough.
+comp_16=`float wave_train(float2 w, float2 dir, float len, float t, float sharp)
+comp_17=`{
+comp_18=`    float k = 6.2832/len;
+comp_19=`    float ph = dot(w, dir)*k + t*1.25*sqrt(k);
+comp_20=`    return 2.0*pow(0.5 + 0.5*cos(ph), 1.0 + 2.2*sharp) - 1.0;
+comp_21=`}
+comp_22=`
+comp_23=`// Height of the sea at a point, in units of the camera's height above the water.
+comp_24=`// "fine" is the size of a pixel there: wave trains smaller than that are left out.
+comp_25=`float sea_height(float2 w, float t, float rough, float chop, float fine)
+comp_26=`{
+comp_27=`    float sharp = rough*0.75;
+comp_28=`    float h = 0.0;
+comp_29=`    // Bend the wave fronts, so the crests are not ruler-straight lines running to the horizon.
+comp_30=`    w += (tex2D(sampler_noise_lq, w*0.0007 + 0.3).xy - 0.5)*float2(2.4, 1.6)*saturate(1.0 - fine*0.8);
+comp_31=`    h += wave_train(w, float2(0.12, 0.993), 7.0, t, sharp)*0.200*rough;
+comp_32=`    h += wave_train(w, float2(-0.45, 0.893), 3.1, t, sharp)*0.095*rough*saturate(1.0 - fine/1.2);
+comp_33=`    h += wave_train(w, float2(0.62, 0.785), 1.45, t, sharp)*0.045*(0.25 + 0.75*rough)*saturate(1.0 - fine/0.55);
+comp_34=`    h += wave_train(w, float2(-0.80, 0.600), 0.62, t, sharp)*0.016*(0.25 + rough + chop)*saturate(1.0 - fine/0.22);
+comp_35=`    h += wave_train(w, float2(0.93, 0.370), 0.29, t, sharp)*0.007*(0.15 + 0.5*rough + 1.2*chop)*saturate(1.0 - fine/0.10);
+comp_36=`    return h;
+comp_37=`}
+comp_38=`
+comp_39=`shader_body
+comp_40=`{
+comp_41=`    float s = q1;
+comp_42=`    float hy = q8;
+comp_43=`    float2 sun = float2(q6, q7);
+comp_44=`
+comp_45=`    // The ocean. The camera stands one unit above the water and looks at the horizon.
+comp_46=`    float water = step(hy, uv.y);
+comp_47=`    float depth = max(uv.y - hy, 0.0015);
+comp_48=`    float focal = 0.25;
+comp_49=`    float ar = aspect.x/aspect.y;
+comp_50=`    float side = (uv.x - 0.5)*ar/focal;
+comp_51=`
+comp_52=`    // Find the point of the surface this pixel sees: start on the flat sea, then correct the
+comp_53=`    // distance for the height of the water found there, a few times over.
+comp_54=`    float z = focal/depth;
+comp_55=`    float fine = z*z/(focal*texsize.y)*3.0;
+comp_56=`    float sh = sea_height(float2(side*z, z), q4, q3, q9, fine);
+comp_57=`    z = focal*(1.0 - sh)/depth;
+comp_58=`    sh = sea_height(float2(side*z, z), q4, q3, q9, fine);
+comp_59=`    z = focal*(1.0 - sh)/depth;
+comp_60=`    sh = sea_height(float2(side*z, z), q4, q3, q9, fine);
+comp_61=`    z = focal*(1.0 - sh)/depth;
+comp_62=`    float2 w = float2(side*z, z);
+comp_63=`    sh = sea_height(w, q4, q3, q9, fine);
+comp_64=`
+comp_65=`    // Slope of the surface there, plus a fine ripple texture so calm water is not a perfect mirror.
+comp_66=`    float e = 0.012 + fine*0.5;
+comp_67=`    float sx = (sea_height(w + float2(e, 0.0), q4, q3, q9, fine) - sh)/e;
+comp_68=`    float sz = (sea_height(w + float2(0.0, e), q4, q3, q9, fine) - sh)/e;
+comp_69=`    float2 rip = tex2D(sampler_noise_lq, w*float2(0.035, 0.035) + float2(q4*0.004, q4*0.011)).xy - 0.5;
+comp_70=`    float ripamt = (0.05 + 0.10*q3 + 0.20*q9)*saturate(1.0 - fine*1.5);
+comp_71=`    sx += rip.x*ripamt;
+comp_72=`    sz += rip.y*ripamt;
+comp_73=`    float3 nrm = normalize(float3(-sx, 1.0, -sz));
+comp_74=`
+comp_75=`    // Look along the view direction, bounce off the surface, and see which part of the sky that hits.
+comp_76=`    float3 view = normalize(float3(w.x, sh - 1.0, w.y));
+comp_77=`    float3 refl = view - 2.0*dot(view, nrm)*nrm;
+comp_78=`    float rz = max(refl.z, 0.08);
+comp_79=`    float2 skypos = float2(0.5 + focal*(refl.x/rz)/ar, hy - clamp(focal*refl.y/rz, 0.002, hy));
+comp_80=`    float facing = saturate(dot(-view, nrm));
+comp_81=`    float2 p = lerp(uv, skypos, water);
+comp_82=`
+comp_83=`    // Sky: night, then dawn, then day.
+comp_84=`    float h = saturate((hy - p.y)/hy);
+comp_85=`    float a = saturate(s*2.0);
+comp_86=`    float b = saturate(s*2.0 - 1.0);
+comp_87=`    float3 top = lerp(lerp(float3(0.010, 0.014, 0.042), float3(0.085, 0.120, 0.320), a), float3(0.075, 0.200, 0.470), b);
+comp_88=`    float3 hor = lerp(lerp(float3(0.040, 0.055, 0.130), float3(1.000, 0.420, 0.200), a), float3(0.560, 0.540, 0.500), b);
+comp_89=`    float3 col = lerp(hor, top, pow(h, 0.55));
+comp_90=`
+comp_91=`    // The Milky Way: a band leaning up from the horizon at the left towards the top of the sky.
+comp_92=`    // Measured in units of the window's width so that it keeps its shape on any window.
+comp_93=`    // The whole night sky (stars, Milky Way, galaxies) is one field that turns clockwise about
+comp_94=`    // the point on the horizon straight ahead, so stars rise at the left, arc over and set at
+comp_95=`    // the right, as they do when you face away from the pole. "fld" is a position in that field.
+comp_96=`    float2 mp = float2(p.x - 0.5, (p.y - hy)*aspect.y);
+comp_97=`    float skc = cos(q14);
+comp_98=`    float sks = sin(q14);
+comp_99=`    float2 fld = float2(mp.x*skc + mp.y*sks, mp.y*skc - mp.x*sks);
+comp_100=`    float2 mrel = fld + float2(0.42, 0.0);
+comp_101=`    float along = dot(mrel, float2(0.6, -0.8));
+comp_102=`    float across = dot(mrel, float2(0.8, 0.6));
+comp_103=`    float mn1 = tex2D(sampler_noise_lq, fld*0.05 + 0.37).x;
+comp_104=`    float mn2 = tex2D(sampler_noise_lq, fld*0.19 + 0.11).x;
+comp_105=`    float mn3 = tex2D(sampler_noise_lq, fld*0.55 + 0.53).x;
+comp_106=`    // The band wanders a little, and swells into the bright bulge of the galaxy's centre low
+comp_107=`    // in the sky.
+comp_108=`    across += (mn1 - 0.5)*0.035;
+comp_109=`    float bulge_at = (along - 0.10)/0.11;
+comp_110=`    float bulge = exp(-bulge_at*bulge_at);
+comp_111=`    float mwidth = 0.028 + 0.030*bulge;
+comp_112=`    float band = exp(-across*across/(mwidth*mwidth));
+comp_113=`    // Clouds of stars along it, and the dark rift of dust that splits it down the middle.
+comp_114=`    float rift_at = (across - 0.004 - (mn2 - 0.5)*0.026)/(0.010 + 0.010*bulge);
+comp_115=`    float rift = exp(-rift_at*rift_at)*smoothstep(0.15, 0.50, mn1 + mn3*0.5);
+comp_116=`    float milky = band*(0.35 + 1.1*mn2*(0.5 + mn3))*(1.0 - 0.88*rift);
+comp_117=`    // It is the first thing to go as the sky lightens, and haze hides it near the horizon.
+comp_118=`    float mfade = (1.0 - a)*(1.0 - a)*smoothstep(0.02, 0.30, h);
+comp_119=`    col += milky*mfade*lerp(float3(0.50, 0.56, 0.80), float3(0.95, 0.78, 0.58), bulge*0.8)*(0.070 + 0.085*bulge);
+comp_120=`
+comp_121=`    // Two galaxies on the far side of the field from the Milky Way, so that there is something
+comp_122=`    // to find when it has set: a large one seen at a slant and a smaller one nearly face on.
+comp_123=`    float3 gal = galaxy(fld - float2(0.21, 0.11), 0.6, 0.36, 0.050, 5.0)
+comp_124=`               + galaxy(fld - float2(0.06, 0.17), -0.9, 0.80, 0.026, 6.5)*0.8;
+comp_125=`    col += gal*mfade*0.16;
+comp_126=`
+comp_127=`    // Stars, fading as the light comes. Treble makes them glitter.
+comp_128=`    // One candidate star per grid cell; a hash decides which cells are lit and how brightly.
+comp_129=`    float2 sg = fld*150.0;
+comp_130=`    float2 cell = floor(sg);
+comp_131=`    float st = frac(sin(dot(cell, float2(12.9898, 78.233)))*43758.5453);
+comp_132=`    float2 sf = frac(sg) - 0.5 - (frac(st*float2(37.0, 91.0)) - 0.5)*0.6;
+comp_133=`    float tw = 0.60 + 0.40*sin(time*(1.5 + st*3.0) + st*90.0);
+comp_134=`    // Each star is sized in pixels, not as a share of the window, so it stays a sharp point on
+comp_135=`    // a large window: a core about a pixel across, a little wider for the brightest, with only
+comp_136=`    // a trace of glow round it.
+comp_137=`    float spx = length(sf)*texsize.x/150.0;
+comp_138=`    float mag = smoothstep(0.965, 1.0, st);
+comp_139=`    float star = mag*(exp(-spx*spx/(0.45 + 0.9*mag)) + 0.07*mag*exp(-spx*spx/10.0));
+comp_140=`    col += star*tw*(1.0 - a)*(0.30 + 0.70*h)*(0.8 + 0.5*treb)*float3(0.85, 0.92, 1.0)*2.6;
+comp_141=`
+comp_142=`    // A second, much finer field of faint stars. Few of its cells are lit in the open sky, and
+comp_143=`    // more than half of them in the thick of the Milky Way. Most are dim, a few are not, and
+comp_144=`    // their colours run from blue-white to a warm yellow.
+comp_145=`    float2 dg = fld*430.0;
+comp_146=`    float2 dcell = floor(dg);
+comp_147=`    float dh = frac(sin(dot(dcell, float2(41.317, 17.731)))*24634.6345);
+comp_148=`    float2 dfr = frac(dg) - 0.5 - (frac(dh*float2(53.0, 71.0)) - 0.5)*0.6;
+comp_149=`    float dpx = length(dfr)*texsize.x/430.0;
+comp_150=`    float dbr = frac(dh*57.0);
+comp_151=`    float dstar = step(1.0 - 0.012 - 0.60*saturate(milky), dh)*(0.10 + 0.90*dbr*dbr*dbr)*exp(-dpx*dpx/0.40);
+comp_152=`    float dtw = 0.80 + 0.20*sin(time*(1.0 + dbr*2.5) + dh*70.0);
+comp_153=`    col += dstar*dtw*(1.0 - a)*(0.30 + 0.70*h)*lerp(float3(0.78, 0.86, 1.0), float3(1.0, 0.88, 0.70), frac(dh*113.0))*1.5;
+comp_154=`
+comp_155=`    // Thin clouds, dark at night and lit from below at dawn.
+comp_156=`    float cl = tex2D(sampler_noise_lq, float2(p.x*0.030 + time*0.0010, p.y*0.110 + 0.2)).x*0.65
+comp_157=`             + tex2D(sampler_noise_lq, float2(p.x*0.085 - time*0.0006, p.y*0.330 + 0.7)).x*0.35;
+comp_158=`    cl = smoothstep(0.50, 0.72, cl)*smoothstep(0.03, 0.25, h)*(1.0 - smoothstep(0.45, 0.90, h));
+comp_159=`    float3 suncol = lerp(float3(1.0, 0.34, 0.12), float3(1.0, 0.90, 0.66), s);
+comp_160=`    col = lerp(col, lerp(top*0.5, suncol*(0.25 + 0.75*a), 0.25 + 0.55*a*(1.0 - h)), cl*0.55);
+comp_161=`
+comp_162=`    // The sun: halo, then disc.
+comp_163=`    float d = length((p - sun)*aspect.xy);
+comp_164=`    // By day the wide glow shrinks, so the sky stays blue and the disc stands clear of it.
+comp_165=`    float halo = exp(-d*9.0)*(0.90 - 0.35*b) + exp(-d*2.6)*(0.45 - 0.33*b);
+comp_166=`    col += suncol*halo*(0.10 + 0.90*s)*(1.0 + 0.35*q2);
+comp_167=`    // On the water the disc is softer and dimmer, so its reflection breaks into a path of light
+comp_168=`    // rather than hard white patches.
+comp_169=`
+comp_170=`    // A soft crown at the edge of the disc, strongest where the seven flares leave it, so that
+comp_171=`    // the flares are joined to the sun and do not start across a gap.
+comp_172=`    float crown_at = atan2(-(p.y - sun.y)*aspect.y, (p.x - sun.x)*aspect.x);
+comp_173=`    float crown = pow(0.5 + 0.5*cos(crown_at*7.0 + q11*7.0), 2.0);
+comp_174=`    col += suncol*(0.10 + 0.34*crown)*exp(-max(d - 0.030, 0.0)*42.0)*(0.25 + 0.75*s);
+comp_175=`
+comp_176=`    // Rays from the feedback buffer.
+comp_177=`    // The water only picks the rays up as a soft glow.
+comp_178=`    float3 rays = lerp(tex2D(sampler_main, p).xyz, GetBlur2(p)*0.5, water);
+comp_179=`    col += pow(rays, 0.7)*suncol*(0.35 + 0.90*s)*(1.0 - 0.45*b);
+comp_180=`
+comp_181=`    // The disc itself is never pure white: deep orange near the horizon, warming through gold
+comp_182=`    // to a pale yellow at its highest, as an early-morning sun is. In the sky it replaces what
+comp_183=`    // is behind it, so the glow around it cannot wash its colour out; on the water it is added
+comp_184=`    // to the reflection as before. It comes after the flares and rings, which start just inside
+comp_185=`    // its edge and would otherwise show on its face.
+comp_186=`    float3 disc_col = lerp(float3(3.0, 0.85, 0.34), float3(3.6, 2.25, 1.15), smoothstep(0.0, 0.85, s));
+comp_187=`    float disc = (1.0 - smoothstep(0.026, 0.033, d))*saturate(s*3.0);
+comp_188=`    col = lerp(col, disc_col, disc*(1.0 - water));
+comp_189=`    col += disc_col*0.30*(1.0 - smoothstep(0.012, 0.063, d))*saturate(s*3.0)*water;
+comp_190=`
+comp_191=`    // Water mirrors the sky where it is seen at a shallow angle. Slopes that face the viewer
+comp_192=`    // show the dark water itself, which is what gives the waves their shape.
+comp_193=`    float mirror = 0.10 + 0.90*pow(1.0 - facing, 3.0);
+comp_194=`    float3 body = lerp(float3(0.004, 0.009, 0.020), float3(0.020, 0.105, 0.150), s);
+comp_195=`    float3 sea = lerp(body, col*float3(0.62, 0.72, 0.86), mirror);
+comp_196=`    // Foam on the crests once the sea is rough, lit by whatever light there is.
+comp_197=`    float crest = sh/(0.30*q3 + 0.03);
+comp_198=`    float foam = smoothstep(0.45, 1.10, crest)*saturate(q3*1.6 - 0.45)
+comp_199=`               *(0.55 + 0.45*tex2D(sampler_noise_lq, w*0.11 + q4*0.01).z)*saturate(1.0 - fine*0.6);
+comp_200=`    sea += foam*(float3(0.10, 0.12, 0.16) + suncol*(0.15 + 0.60*s));
+comp_201=`    col = lerp(col, sea, water);
+comp_202=`
+comp_203=`    // A line of haze where sky meets water.
+comp_204=`    col += hor*exp(-abs(uv.y - hy)*70.0)*0.22;
+comp_205=`
+comp_206=`    float2 c = uv - 0.5;
+comp_207=`    col *= 1.0 - dot(c, c)*0.55;
+comp_208=`    ret = 1.0 - exp(-col*(1.7 - 0.35*b));
+comp_209=`}

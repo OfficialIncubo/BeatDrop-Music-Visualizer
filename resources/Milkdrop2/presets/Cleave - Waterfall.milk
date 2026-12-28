@@ -1,0 +1,82 @@
+MILKDROP_PRESET_VERSION=201
+PSVERSION=2
+PSVERSION_WARP=2
+PSVERSION_COMP=2
+[preset00]
+fRating=5
+fGammaAdj=1
+fDecay=1
+fVideoEchoAlpha=0
+nWaveMode=0
+fWaveAlpha=0
+fWaveScale=1
+fWaveSmoothing=0
+fWarpScale=1
+zoom=1
+rot=0
+warp=0
+sx=1
+sy=1
+wave_a=0
+ob_size=0
+ob_a=0
+ib_size=0
+ib_a=0
+mv_a=0
+bTexWrap=0
+per_frame_1=dt = min(max(time-last,0.004),0.1);
+per_frame_2=last = time;
+per_frame_3=age = age+dt;
+per_frame_4=rise = if(below(age,1),40,6);
+per_frame_5=top = gmegabuf(3000);
+per_frame_6=gmegabuf(3000) = 0;
+per_frame_7=ref = max(if(above(top,ref), ref+(top-ref)*(1-exp(-dt*rise)), ref*exp(-dt*0.12)), 0.01);
+per_frame_8=acc = acc + dt*pixelsy/9;
+per_frame_9=q3 = floor(acc);
+per_frame_10=acc = acc - q3;
+per_frame_11=q1 = 1/aspecty;
+per_frame_12=q2 = 1/ref;
+wavecode_0_enabled=1
+wavecode_0_samples=512
+wavecode_0_sep=0
+wavecode_0_bSpectrum=1
+wavecode_0_bUseDots=0
+wavecode_0_bDrawThick=0
+wavecode_0_bAdditive=0
+wavecode_0_scaling=1
+wavecode_0_smoothing=0
+wavecode_0_r=1
+wavecode_0_g=1
+wavecode_0_b=1
+wavecode_0_a=1
+wave_0_per_point1=gmegabuf(floor(sample*511+0.5)) = (value1+value2)*0.5;
+wave_0_per_point2=a=0;
+wave_0_per_point3=x=-1;
+wave_0_per_point4=y=-1;
+wavecode_1_enabled=1
+wavecode_1_samples=512
+wavecode_1_sep=0
+wavecode_1_bSpectrum=1
+wavecode_1_bUseDots=0
+wavecode_1_bDrawThick=1
+wavecode_1_bAdditive=0
+wavecode_1_scaling=1
+wavecode_1_smoothing=0
+wavecode_1_r=1
+wavecode_1_g=1
+wavecode_1_b=1
+wavecode_1_a=1
+wave_1_per_point1=k = 1+12.8*(pow(30,sample)-1);
+wave_1_per_point2=f = k-floor(k);
+wave_1_per_point3=v = (gmegabuf(floor(k))*(1-f)+gmegabuf(floor(k)+1)*f)*pow(k+2,-0.28);
+wave_1_per_point4=gmegabuf(3000) = max(gmegabuf(3000),v);
+wave_1_per_point5=v = min(log10(1+9*v*q2),1);
+wave_1_per_point6=v = min(max((v-0.12)*1.15,0),1);
+wave_1_per_point7=x = sample;
+wave_1_per_point8=y = 0.5-0.497*q1;
+wave_1_per_point9=r = min(max(v*2.1-0.45,0),1);
+wave_1_per_point10=g = min(max(v*2.2-1.05,0),1);
+wave_1_per_point11=b = min(max(if(below(v,0.4),v*1.7,1.36-v*1.7),0),1)+max(v*4-3,0);
+wave_1_per_point12=a = 1;
+warp_1=`shader_body { ret = tex2D(sampler_main, float2(uv_orig.x, min(uv_orig.y + q3*texsize.w, 0.997))).xyz; }
+comp_1=`shader_body { ret = tex2D(sampler_main, uv).xyz; }

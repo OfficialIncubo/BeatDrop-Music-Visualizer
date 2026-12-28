@@ -1,0 +1,49 @@
+[preset00]
+MILKDROP_PRESET_VERSION=201
+PSVERSION=3
+PSVERSION_WARP=0
+PSVERSION_COMP=0
+fRating=5.000
+fDecay=0.965
+fGammaAdj=1.900
+nWaveMode=6
+bAdditiveWaves=1
+bWaveThick=1
+bMaximizeWaveColor=1
+fWaveAlpha=1.200
+fWaveScale=1.500
+fWaveSmoothing=0.600
+fVideoEchoZoom=1.000
+fVideoEchoAlpha=0.500
+nVideoEchoOrientation=1
+bDarkenCenter=1
+zoom=1.020
+warp=0.600
+fShader=0.600
+wave_x=0.500
+wave_y=0.500
+nMotionVectorsX=16.000
+nMotionVectorsY=12.000
+mv_l=0.600
+ib_size=0.012
+ib_a=0.120
+ob_size=0.005
+ob_a=0.000
+per_frame_1=// a beat is treb well above its recent level
+per_frame_2=dt = min(60/fps, 4);
+per_frame_3=level = level + (treb - level)*(1 - pow(0.96, dt));
+per_frame_4=beat = above(treb, level*1.25 + 0.1)*above(time, last + 0.25);
+per_frame_5=last = if(beat, time, last);
+per_frame_6=pulse = max(pulse*pow(0.9, dt), beat);
+per_frame_7=// no shaders here: only what MilkDrop could draw in its first version
+per_frame_8=count = count + beat;
+per_frame_9=wave_mode = 6 + (int(count/4) % 2);
+per_frame_10=wave_mystery = 0.5*sin(time*0.37);
+per_frame_11=wave_r = 0.6 + 0.4*sin(time*1.1); wave_g = 0.5 + 0.4*sin(time*0.83 + 2); wave_b = 0.6 + 0.4*sin(time*0.97 + 4);
+per_frame_12=rot = 0.045*sin(time*0.27);
+per_frame_13=echo_orient = int(count/8) % 4;
+per_frame_14=ib_r = wave_r; ib_g = wave_g; ib_b = wave_b; ib_a = 0.12*pulse;
+per_frame_15=mv_r = wave_b; mv_g = wave_r; mv_b = wave_g; mv_a = 0.35*pulse;
+per_pixel_1=// petals that open outwards
+per_pixel_2=zoom = zoom + 0.035*sin(ang*6 + time*0.7)*rad;
+per_pixel_3=rot = rot + 0.03*cos(rad*9 - time*0.9);

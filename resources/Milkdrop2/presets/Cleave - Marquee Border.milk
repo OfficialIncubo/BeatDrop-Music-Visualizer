@@ -1,0 +1,105 @@
+MILKDROP_PRESET_VERSION=201
+PSVERSION=3
+PSVERSION_WARP=2
+PSVERSION_COMP=3
+[preset00]
+fRating=5
+fGammaAdj=1
+fDecay=1
+fVideoEchoAlpha=0
+nWaveMode=0
+fWaveAlpha=0
+fWaveScale=1
+fWaveSmoothing=0
+fWarpScale=1
+zoom=1
+rot=0
+warp=0
+sx=1
+sy=1
+wave_a=0
+ob_size=0
+ob_a=0
+ib_size=0
+ib_a=0
+mv_a=0
+bTexWrap=0
+per_frame_1=dt = min(max(time-last,0.004),0.1);
+per_frame_2=last = time;
+per_frame_3=pk = gmegabuf(3000);
+per_frame_4=gmegabuf(3000) = 0;
+per_frame_5=ref = max(if(above(pk,ref), ref+(pk-ref)*(1-exp(-dt*12)), ref*exp(-dt*0.15)), 0.01);
+per_frame_6=lvl = min(pk/ref*1.4,1);
+per_frame_7=env = env+(lvl-env)*(1-exp(-dt*if(above(lvl,env),12,2.5)));
+per_frame_8=hit = min(max(bass-1.15,0)*1.2,1)*env;
+per_frame_9=kick = if(above(hit,kick), kick+(hit-kick)*(1-exp(-dt*40)), kick*exp(-dt*4.5));
+per_frame_10=tw = tw+(min(treb_att*0.6,1)*env-tw)*(1-exp(-dt*6));
+per_frame_11=flow = flow+dt*(0.35+0.65*env+0.8*kick);
+per_frame_12=flow = if(above(flow,289),flow-289,flow);
+per_frame_13=turn = turn+dt*0.05;
+per_frame_14=turn = if(above(turn,1),turn-1,turn);
+per_frame_15=lap = lap+dt*(0.05+0.05*env+0.08*kick);
+per_frame_16=lap = if(above(lap,1),lap-1,lap);
+per_frame_17=q1 = env;
+per_frame_18=q2 = kick;
+per_frame_19=q3 = flow;
+per_frame_20=q4 = tw;
+per_frame_21=q5 = turn;
+per_frame_22=q6 = lap;
+wavecode_0_enabled=1
+wavecode_0_samples=480
+wavecode_0_sep=0
+wavecode_0_bSpectrum=0
+wavecode_0_bUseDots=0
+wavecode_0_bDrawThick=0
+wavecode_0_bAdditive=1
+wavecode_0_scaling=1
+wavecode_0_smoothing=0
+wavecode_0_r=1
+wavecode_0_g=1
+wavecode_0_b=1
+wavecode_0_a=1
+wave_0_per_point1=m = (value1+value2)*0.5;
+wave_0_per_point2=gmegabuf(3000) = max(gmegabuf(3000),abs(m));
+wave_0_per_point3=a = 0;
+wave_0_per_point4=x = -1;
+wave_0_per_point5=y = -1;
+warp_1=`shader_body { ret = 0; }
+comp_1=`float2 dims() {
+comp_2=` return texsize.xy/min(texsize.x,texsize.y);
+comp_3=`}
+comp_4=`float2 spot(float2 u) {
+comp_5=` return (u*texsize.xy-0.5)/min(texsize.x,texsize.y);
+comp_6=`}
+comp_7=`shader_body {
+comp_8=` float2 z = dims();
+comp_9=` float2 p = spot(uv);
+comp_10=` float px = 1/min(texsize.x,texsize.y);
+comp_11=` float2 e = min(p,z-p);
+comp_12=` float d = min(e.x,e.y);
+comp_13=` float at = 0.036;
+comp_14=` float2 span = z-2*at;
+comp_15=` float2 n = max(floor(span/0.058+0.5),1);
+comp_16=` float2 gap = span/n;
+comp_17=` float2 i = clamp(floor((p-at)/gap+0.5),0,n);
+comp_18=` float2 near_x = float2(p.x-at-i.x*gap.x, e.y-at);
+comp_19=` float2 near_y = float2(e.x-at, p.y-at-i.y*gap.y);
+comp_20=` float rx = length(near_x);
+comp_21=` float ry = length(near_y);
+comp_22=` float across = (p.y < z.y*0.5) ? i.x : 2*n.x+n.y-i.x;
+comp_23=` float down = (p.x > z.x*0.5) ? n.x+i.y : 2*n.x+2*n.y-i.y;
+comp_24=` float id = (rx < ry) ? across : down;
+comp_25=` float r = min(rx,ry);
+comp_26=` float total = 2*(n.x+n.y);
+comp_27=` float waves = floor(total/4+0.5);
+comp_28=` float on = pow(0.5+0.5*cos(6.2831853*(id*waves/total-q6*6)),2);
+comp_29=` on = saturate(on*(0.65+0.35*q1)+q2*0.6);
+comp_30=` float bulb = 1-smoothstep(0.0125-px,0.0125+px,r);
+comp_31=` float hot = exp(-r*r*16000);
+comp_32=` float3 amber = float3(1.0,0.62,0.18);
+comp_33=` float3 c = bulb*(amber*(0.16+0.75*on)+hot*on*float3(1.0,0.9,0.7));
+comp_34=` c += amber*exp(-r*42)*on*0.95*smoothstep(0.029,0.012,r);
+comp_35=` float rail = 1-smoothstep(0.0013,0.0013+max(0.002,px*1.2),min(abs(d-0.007),abs(d-0.065)));
+comp_36=` c += rail*float3(0.95,0.32,0.12)*(0.6+0.4*q1);
+comp_37=` ret = c*(1-smoothstep(0.075,0.11,d));
+comp_38=`}

@@ -1,0 +1,145 @@
+MILKDROP_PRESET_VERSION=201
+PSVERSION=4
+PSVERSION_WARP=2
+PSVERSION_COMP=4
+[preset00]
+fRating=5
+fGammaAdj=1
+fDecay=1
+fVideoEchoAlpha=0
+nWaveMode=0
+fWaveAlpha=0
+fWaveScale=1
+fWaveSmoothing=0
+fWarpScale=1
+zoom=1
+rot=0
+warp=0
+sx=1
+sy=1
+wave_a=0
+ob_size=0
+ob_a=0
+ib_size=0
+ib_a=0
+mv_a=0
+bTexWrap=0
+per_frame_1=dt = min(max(time-last,0.004),0.1);
+per_frame_2=last = time;
+per_frame_3=age = age+dt;
+per_frame_4=rise = if(below(age,1),40,6);
+per_frame_5=el = sqrt(gmegabuf(3000)/480);
+per_frame_6=er = sqrt(gmegabuf(3001)/480);
+per_frame_7=gmegabuf(3000) = 0;
+per_frame_8=gmegabuf(3001) = 0;
+per_frame_9=sl = sl+(el-sl)*(1-exp(-dt*7));
+per_frame_10=sr = sr+(er-sr)*(1-exp(-dt*7));
+per_frame_11=top = max(sl,sr);
+per_frame_12=ref = max(if(above(top,ref), ref+(top-ref)*(1-exp(-dt*rise)), ref*exp(-dt*0.08)), 0.01);
+per_frame_13=tl = min(el/ref*0.70,1.04);
+per_frame_14=tr = min(er/ref*0.70,1.04);
+per_frame_15=h = dt/8;
+per_frame_16=loop(8,
+per_frame_17=vl = vl+((tl-nl)*220-vl*22)*h; nl = nl+vl*h;
+per_frame_18=vr = vr+((tr-nr)*220-vr*22)*h; nr = nr+vr*h;
+per_frame_19=);
+per_frame_20=nl = min(max(nl,0),1.06);
+per_frame_21=nr = min(max(nr,0),1.06);
+per_frame_22=pl = if(above(nl,0.708),1,pl*exp(-dt*5));
+per_frame_23=pr = if(above(nr,0.708),1,pr*exp(-dt*5));
+per_frame_24=q1 = nl;
+per_frame_25=q2 = nr;
+per_frame_26=q3 = pl;
+per_frame_27=q4 = pr;
+wavecode_0_enabled=1
+wavecode_0_samples=480
+wavecode_0_sep=0
+wavecode_0_bSpectrum=0
+wavecode_0_bUseDots=0
+wavecode_0_bDrawThick=0
+wavecode_0_bAdditive=0
+wavecode_0_scaling=1
+wavecode_0_smoothing=0
+wavecode_0_r=1
+wavecode_0_g=1
+wavecode_0_b=1
+wavecode_0_a=1
+wave_0_per_point1=gmegabuf(3000) = gmegabuf(3000)+value1*value1;
+wave_0_per_point2=gmegabuf(3001) = gmegabuf(3001)+value2*value2;
+wave_0_per_point3=a=0;
+wave_0_per_point4=x=-1;
+wave_0_per_point5=y=-1;
+warp_1=`shader_body { ret = 0; }
+comp_1=`float tickCoverage(float2 v, float2 direction, float tickEnd, float px) {
+comp_2=`    float along = dot(v, direction);
+comp_3=`    float across = abs(dot(v, float2(direction.y, -direction.x)));
+comp_4=`    float halfLength = (tickEnd - 0.80) * 0.5;
+comp_5=`    float endDistance = abs(along - (0.80 + halfLength));
+comp_6=`    return saturate(0.5 + (0.0045-across)/px) * saturate(0.5 + (halfLength-endDistance)/px);
+comp_7=`}
+comp_8=`shader_body {
+comp_9=` float2 size = texsize.xy;
+comp_10=` float2 p = float2(uv.x-0.5,0.5-uv.y)*size;
+comp_11=` float s = 0;
+comp_12=` float right = 0;
+comp_13=` if (size.x>size.y*1.2) {
+comp_14=`  s = min(size.x/3.24,size.y/1.12);
+comp_15=`  right = p.x >= 0.0 ? 1.0 : 0.0;
+comp_16=`  p.x = p.x-(right*2-1)*s*0.79;
+comp_17=` } else {
+comp_18=`  s = min(size.x/1.6,size.y/2.2);
+comp_19=`  right = p.y <= 0.0 ? 1.0 : 0.0;
+comp_20=`  p.y = p.y-(1-right*2)*s*0.54;
+comp_21=` }
+comp_22=` p = p/s;
+comp_23=` float px = 1/s;
+comp_24=` float needle = lerp(q1,q2,right);
+comp_25=` float lamp = lerp(q3,q4,right);
+comp_26=` float2 b = abs(p)-float2(0.75,0.5)+0.05;
+comp_27=` float box = length(max(b,0))+min(max(b.x,b.y),0)-0.05;
+comp_28=` float2 f = abs(p)-float2(0.70,0.45)+0.03;
+comp_29=` float inner = length(max(f,0))+min(max(f.x,f.y),0)-0.03;
+comp_30=` float body = saturate(0.5-box/px);
+comp_31=` float face = saturate(0.5-inner/px);
+comp_32=` float2 v = p-float2(0,-0.60);
+comp_33=` float r = length(v);
+comp_34=` float3 paper = float3(1.0,0.80,0.47)*(0.80*exp(-1.5*dot(p-float2(0,0.05),p-float2(0,0.05)))+0.10);
+comp_35=` float arcEdge = 0.681638760*v.y - 0.731688869*abs(v.x);
+comp_36=` float in_arc = saturate(0.5 + arcEdge/px);
+comp_37=` float red = 0.951722808*v.x >= 0.306963116*v.y ? 1.0 : 0.0;
+comp_38=` float arc = in_arc*saturate((lerp(0.004,0.014,red)-abs(r-0.80-lerp(0,0.012,red)))/px+0.5);
+comp_39=` float3 ink = lerp(float3(0.07,0.05,0.04),float3(0.75,0.06,0.03),red);
+comp_40=` float ticks = tickCoverage(v, float2(-0.600251083, 0.799811626), 0.875, px)
+comp_41=`             + tickCoverage(v, float2(-0.402470109, 0.915433128), 0.875, px)
+comp_42=`             + tickCoverage(v, float2(-0.272210010, 0.962237866), 0.850, px)
+comp_43=`             + tickCoverage(v, float2(-0.152283058, 0.988336921), 0.875, px)
+comp_44=`             + tickCoverage(v, float2(0.001732230, 0.999998500), 0.850, px)
+comp_45=`             + tickCoverage(v, float2(0.093321448, 0.995636032), 0.850, px)
+comp_46=`             + tickCoverage(v, float2(0.195115104, 0.980780351), 0.850, px)
+comp_47=`             + tickCoverage(v, float2(0.306819931, 0.951767582), 0.900, px)
+comp_48=`             + tickCoverage(v, float2(0.427219529, 0.904147927), 0.850, px)
+comp_49=`             + tickCoverage(v, float2(0.553690799, 0.832722342), 0.850, px)
+comp_50=`             + tickCoverage(v, float2(0.681567777, 0.731754990), 0.900, px);
+comp_51=` float3 c = lerp(paper,ink,saturate(arc+ticks));
+comp_52=` float na = (needle-0.5)*1.5;
+comp_53=` float2 dir = float2(sin(na),cos(na));
+comp_54=` float2 sv = v-float2(0.018,-0.012);
+comp_55=` float shadowAlong = dot(sv, dir);
+comp_56=` float shadowEnd = saturate(0.5 + min(shadowAlong, 0.90-shadowAlong)/px);
+comp_57=` float shade = shadowEnd*(1.0-smoothstep(0.0,0.020,abs(dot(sv,float2(dir.y,-dir.x)))));
+comp_58=` c *= 1-0.35*shade;
+comp_59=` float handAlong = dot(v, dir);
+comp_60=` float handEdge = min(0.0055-abs(dot(v,float2(dir.y,-dir.x))), min(handAlong,0.90-handAlong));
+comp_61=` float hand = saturate(0.5 + handEdge/px);
+comp_62=` c = lerp(c,float3(0.05,0.03,0.03),hand);
+comp_63=` float skirt = saturate((-0.30-p.y)/px+0.5);
+comp_64=` c = lerp(c,float3(0.06,0.055,0.05)*(1+2*saturate((p.y+0.45)*4)),skirt);
+comp_65=` float hub = saturate((0.13-length(p-float2(0,-0.44)))/px+0.5);
+comp_66=` c = lerp(c,float3(0.13,0.12,0.11),hub);
+comp_67=` float ld = length(p-float2(0.56,-0.375));
+comp_68=` float bulb = saturate((0.026-ld)/px+0.5);
+comp_69=` c = lerp(c,lerp(float3(0.16,0.02,0.01),float3(1.0,0.22,0.10),lamp),bulb);
+comp_70=` c += float3(1.0,0.12,0.05)*lamp*exp(-ld*16)*0.7;
+comp_71=` float3 rimc = float3(0.13,0.125,0.12)*(0.7+0.6*(p.y+0.5));
+comp_72=` ret = body*lerp(rimc,c,face);
+comp_73=`}

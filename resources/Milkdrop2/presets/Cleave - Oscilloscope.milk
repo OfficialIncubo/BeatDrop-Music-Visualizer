@@ -1,0 +1,94 @@
+MILKDROP_PRESET_VERSION=201
+PSVERSION=2
+PSVERSION_WARP=2
+PSVERSION_COMP=2
+[preset00]
+fRating=5
+fGammaAdj=1
+fDecay=1
+fVideoEchoAlpha=0
+nWaveMode=0
+fWaveAlpha=0
+fWaveScale=1
+fWaveSmoothing=0
+fWarpScale=1
+zoom=1
+rot=0
+warp=0
+sx=1
+sy=1
+wave_a=0
+ob_size=0
+ob_a=0
+ib_size=0
+ib_a=0
+mv_a=0
+bTexWrap=0
+per_frame_1=dt = min(max(time-last,0.004),0.1);
+per_frame_2=last = time;
+per_frame_3=age = age+dt;
+per_frame_4=rise = if(below(age,1),40,6);
+per_frame_5=pk = gmegabuf(3000);
+per_frame_6=gmegabuf(3000) = 0;
+per_frame_7=ref = max(if(above(pk,ref), ref+(pk-ref)*(1-exp(-dt*12)), ref*exp(-dt*0.15)), 0.01);
+per_frame_8=q1 = 1/aspecty;
+per_frame_9=q2 = 1/ref;
+per_frame_10=q3 = max(1/pixelsy,1/900);
+per_frame_11=q4 = exp(-dt*45);
+wavecode_0_enabled=1
+wavecode_0_samples=480
+wavecode_0_sep=0
+wavecode_0_bSpectrum=0
+wavecode_0_bUseDots=0
+wavecode_0_bDrawThick=1
+wavecode_0_bAdditive=0
+wavecode_0_scaling=1
+wavecode_0_smoothing=0.1
+wavecode_0_r=0.3
+wavecode_0_g=1
+wavecode_0_b=0.5
+wavecode_0_a=1
+wave_0_per_point1=gmegabuf(3000) = max(gmegabuf(3000), abs(value1+value2)*0.5);
+wave_0_per_point2=x = sample;
+wave_0_per_point3=y = 0.5 + ((value1+value2)*0.5*q2*0.40 + (-1.6)*q3)*q1;
+wavecode_1_enabled=1
+wavecode_1_samples=480
+wavecode_1_sep=0
+wavecode_1_bSpectrum=0
+wavecode_1_bUseDots=0
+wavecode_1_bDrawThick=1
+wavecode_1_bAdditive=0
+wavecode_1_scaling=1
+wavecode_1_smoothing=0.1
+wavecode_1_r=0.3
+wavecode_1_g=1
+wavecode_1_b=0.5
+wavecode_1_a=1
+wave_1_per_point1=x = sample;
+wave_1_per_point2=y = 0.5 + ((value1+value2)*0.5*q2*0.40 + (0)*q3)*q1;
+wavecode_2_enabled=1
+wavecode_2_samples=480
+wavecode_2_sep=0
+wavecode_2_bSpectrum=0
+wavecode_2_bUseDots=0
+wavecode_2_bDrawThick=1
+wavecode_2_bAdditive=0
+wavecode_2_scaling=1
+wavecode_2_smoothing=0.1
+wavecode_2_r=0.3
+wavecode_2_g=1
+wavecode_2_b=0.5
+wavecode_2_a=1
+wave_2_per_point1=x = sample;
+wave_2_per_point2=y = 0.5 + ((value1+value2)*0.5*q2*0.40 + (1.6)*q3)*q1;
+warp_1=`shader_body { ret = tex2D(sampler_main, uv_orig).xyz*q4 - 0.002; }
+comp_1=`shader_body {
+comp_2=` float3 c = tex2D(sampler_main, uv).xyz;
+comp_3=` float3 g = GetBlur1(uv)*1.3 + GetBlur2(uv)*1.3;
+comp_4=` float2 n = float2(10,8);
+comp_5=` float2 cell = abs(frac(uv*n+0.5)-0.5)/n;
+comp_6=` float grid = max(step(cell.x,texsize.z*0.75), step(cell.y,texsize.w*0.75));
+comp_7=` float2 ctr = abs(uv-0.5);
+comp_8=` float axis = max(step(ctr.x,texsize.z), step(ctr.y,texsize.w));
+comp_9=` ret = c + g*float3(0.3,1,0.5) + (grid*0.7+axis*0.6)*float3(0.02,0.09,0.05);
+comp_10=`}

@@ -1,0 +1,93 @@
+[preset00]
+MILKDROP_PRESET_VERSION=201
+PSVERSION=3
+PSVERSION_WARP=0
+PSVERSION_COMP=0
+fRating=5.000
+fWaveAlpha=0.000
+fDecay=0.940
+fGammaAdj=1.300
+warp=0.200
+fWarpAnimSpeed=0.500
+fWarpScale=1.800
+bTexWrap=0
+bDarkenCenter=0
+wavecode_0_enabled=1
+wavecode_0_bAdditive=1
+wavecode_0_bDrawThick=1
+wavecode_0_samples=256
+wavecode_0_bSpectrum=1
+wavecode_0_scaling=1.000
+wavecode_0_smoothing=0.700
+wavecode_0_a=0.800
+wave_0_per_point1=// low notes sway at the root, high notes flick the tip
+wave_0_per_point2=stem = 0*0.22 + 0.17;
+wave_0_per_point3=bend = 0.06*sin(sample*4 + time*0.9 + 0*1.7)*sample;
+wave_0_per_point4=x = stem + bend + (value1 + value2)*0.35*-1*(0.12 + sample*1.5)*(1 + 2*sample);
+wave_0_per_point5=y = 0.02 + sample*(0.55 + 0.12*sin(0*2.1 + time*0.3));
+wave_0_per_point6=r = 1; g = 0.35 + 0.4*sample; b = 0.35;
+wave_0_per_point7=a = 1 - 0.6*sample;
+wavecode_1_enabled=1
+wavecode_1_bAdditive=1
+wavecode_1_bDrawThick=1
+wavecode_1_samples=256
+wavecode_1_bSpectrum=1
+wavecode_1_scaling=1.000
+wavecode_1_smoothing=0.700
+wavecode_1_a=0.800
+wave_1_per_point1=// low notes sway at the root, high notes flick the tip
+wave_1_per_point2=stem = 1*0.22 + 0.17;
+wave_1_per_point3=bend = 0.06*sin(sample*4 + time*0.9 + 1*1.7)*sample;
+wave_1_per_point4=x = stem + bend + (value1 + value2)*0.35*1*(0.12 + sample*1.5)*(1 + 2*sample);
+wave_1_per_point5=y = 0.02 + sample*(0.55 + 0.12*sin(1*2.1 + time*0.3));
+wave_1_per_point6=r = 0.2; g = 0.9; b = 0.55 + 0.4*sample;
+wave_1_per_point7=a = 1 - 0.6*sample;
+wavecode_2_enabled=1
+wavecode_2_bAdditive=1
+wavecode_2_bDrawThick=1
+wavecode_2_samples=256
+wavecode_2_bSpectrum=1
+wavecode_2_scaling=1.000
+wavecode_2_smoothing=0.700
+wavecode_2_a=0.800
+wave_2_per_point1=// low notes sway at the root, high notes flick the tip
+wave_2_per_point2=stem = 2*0.22 + 0.17;
+wave_2_per_point3=bend = 0.06*sin(sample*4 + time*0.9 + 2*1.7)*sample;
+wave_2_per_point4=x = stem + bend + (value1 + value2)*0.35*-1*(0.12 + sample*1.5)*(1 + 2*sample);
+wave_2_per_point5=y = 0.02 + sample*(0.55 + 0.12*sin(2*2.1 + time*0.3));
+wave_2_per_point6=r = 0.95; g = 0.75 - 0.3*sample; b = 0.2;
+wave_2_per_point7=a = 1 - 0.6*sample;
+wavecode_3_enabled=1
+wavecode_3_bAdditive=1
+wavecode_3_bDrawThick=1
+wavecode_3_samples=256
+wavecode_3_bSpectrum=1
+wavecode_3_scaling=1.000
+wavecode_3_smoothing=0.700
+wavecode_3_a=0.800
+wave_3_per_point1=// low notes sway at the root, high notes flick the tip
+wave_3_per_point2=stem = 3*0.22 + 0.17;
+wave_3_per_point3=bend = 0.06*sin(sample*4 + time*0.9 + 3*1.7)*sample;
+wave_3_per_point4=x = stem + bend + (value1 + value2)*0.35*1*(0.12 + sample*1.5)*(1 + 2*sample);
+wave_3_per_point5=y = 0.02 + sample*(0.55 + 0.12*sin(3*2.1 + time*0.3));
+wave_3_per_point6=r = 0.55; g = 0.35 + 0.3*sample; b = 1;
+wave_3_per_point7=a = 1 - 0.6*sample;
+shapecode_0_enabled=1
+shapecode_0_additive=1
+shapecode_0_border_a=0.000
+shapecode_0_num_inst=14
+shapecode_0_sides=16
+shapecode_0_a=0.0
+shapecode_0_a2=0.25
+shape_0_per_frame1=// bubbles
+shape_0_per_frame2=rise = time*(0.05 + 0.01*(instance % 5)) + instance*0.37;
+shape_0_per_frame3=rise = rise - int(rise);
+shape_0_per_frame4=x = 0.5 + 0.46*sin(instance*2.4) + 0.015*sin(time*2 + instance);
+shape_0_per_frame5=y = rise*1.1 - 0.05;
+shape_0_per_frame6=rad = 0.008 + 0.012*((instance*7 % 5)/5) + 0.006*q1;
+shape_0_per_frame7=r = 0.6; g = 0.9; b = 1; r2 = 0.6; g2 = 0.9; b2 = 1;
+per_frame_1=dy = -0.002 - 0.0015*bass_att;
+per_frame_2=q1 = bass_att;
+per_pixel_1=// a current that sways more near the surface
+per_pixel_2=dx = dx + 0.004*sin(y*6 + time*0.8)*(1 - y);
+per_pixel_3=rot = rot + 0.01*sin(x*7 + time*0.5);

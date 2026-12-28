@@ -1,0 +1,168 @@
+MILKDROP_PRESET_VERSION=201
+PSVERSION=4
+PSVERSION_WARP=2
+PSVERSION_COMP=4
+[preset00]
+fRating=5
+fGammaAdj=1
+fDecay=1
+fVideoEchoAlpha=0
+nWaveMode=0
+fWaveAlpha=0
+fWaveScale=1
+fWaveSmoothing=0
+fWarpScale=1
+zoom=1
+rot=0
+warp=0
+sx=1
+sy=1
+wave_a=0
+ob_size=0
+ob_a=0
+ib_size=0
+ib_a=0
+mv_a=0
+bTexWrap=0
+per_frame_1=dt = min(max(time-last,0.004),0.1);
+per_frame_2=last = time;
+per_frame_3=age = age+dt;
+per_frame_4=rise = if(below(age,1),40,6);
+per_frame_5=pk = gmegabuf(3000);
+per_frame_6=gmegabuf(3000) = 0;
+per_frame_7=ref = max(if(above(pk,ref), ref+(pk-ref)*(1-exp(-dt*12)), ref*exp(-dt*0.15)), 0.01);
+per_frame_8=env = env+(min(pk/ref*2.5,1)-env)*(1-exp(-dt*if(above(pk/ref*2.5,env),30,5)));
+per_frame_9=q1 = 1/aspectx;
+per_frame_10=q2 = 1/aspecty;
+per_frame_11=q3 = min(pixelsx,pixelsy)/pixelsx/aspectx;
+per_frame_12=q4 = min(pixelsx,pixelsy)/pixelsy/aspecty;
+per_frame_13=q5 = 1/ref;
+per_frame_14=q6 = env;
+per_frame_15=p = gmegabuf(3001);
+per_frame_16=r1 = max(if(above(p,r1), r1+(p-r1)*(1-exp(-dt*12)), r1*exp(-dt*0.15)), max(ref*0.04,0.004));
+per_frame_17=gmegabuf(3011) = 1/r1;
+per_frame_18=p = gmegabuf(3002);
+per_frame_19=r2 = max(if(above(p,r2), r2+(p-r2)*(1-exp(-dt*12)), r2*exp(-dt*0.15)), max(ref*0.04,0.004));
+per_frame_20=gmegabuf(3012) = 1/r2;
+per_frame_21=p = gmegabuf(3003);
+per_frame_22=r3 = max(if(above(p,r3), r3+(p-r3)*(1-exp(-dt*12)), r3*exp(-dt*0.15)), max(ref*0.04,0.004));
+per_frame_23=gmegabuf(3013) = 1/r3;
+per_frame_24=q7 = exp(-dt*30);
+wavecode_0_enabled=1
+wavecode_0_samples=480
+wavecode_0_sep=0
+wavecode_0_bSpectrum=0
+wavecode_0_bUseDots=0
+wavecode_0_bDrawThick=0
+wavecode_0_bAdditive=1
+wavecode_0_scaling=1
+wavecode_0_smoothing=0
+wavecode_0_r=1
+wavecode_0_g=1
+wavecode_0_b=1
+wavecode_0_a=1
+wave_0_per_point1=m = (value1+value2)*0.5;
+wave_0_per_point2=gmegabuf(3000) = max(gmegabuf(3000),abs(m));
+wave_0_per_point3=gmegabuf(4000+floor(sample*479+0.5)) = m;
+wave_0_per_point4=a = 0;
+wave_0_per_point5=x = -1;
+wave_0_per_point6=y = -1;
+wavecode_1_enabled=1
+wavecode_1_samples=480
+wavecode_1_sep=0
+wavecode_1_bSpectrum=0
+wavecode_1_bUseDots=0
+wavecode_1_bDrawThick=1
+wavecode_1_bAdditive=1
+wavecode_1_scaling=1
+wavecode_1_smoothing=0
+wavecode_1_r=1
+wavecode_1_g=1
+wavecode_1_b=1
+wavecode_1_a=1
+wave_1_per_frame1=lo = gmegabuf(4000);
+wave_1_per_frame2=lo2 = lo;
+wave_1_per_frame3=hi = lo;
+wave_1_per_frame4=i = 0;
+wave_1_per_frame5=loop(480, s = gmegabuf(4000+i); lo = lo+(s-lo)*0.05; lo2 = lo2+(lo-lo2)*0.05; hi = hi+(s-hi)*0.30; gmegabuf(5000+i) = lo2; gmegabuf(6000+i) = hi; i = i+1; );
+wave_1_per_frame6=lo = gmegabuf(5479);
+wave_1_per_frame7=hi = gmegabuf(6479);
+wave_1_per_frame8=i = 479;
+wave_1_per_frame9=p1 = 0; p2 = 0; p3 = 0;
+wave_1_per_frame10=loop(480, s = gmegabuf(4000+i); lo = lo+(gmegabuf(5000+i)-lo)*0.05; hi = hi+(gmegabuf(6000+i)-hi)*0.30; gmegabuf(5000+i) = lo; gmegabuf(6000+i) = hi-lo; gmegabuf(7000+i) = s-hi; p1 = max(p1,abs(lo)); p2 = max(p2,abs(hi-lo)); p3 = max(p3,abs(s-hi)); i = i-1; );
+wave_1_per_frame11=gmegabuf(3001) = p1;
+wave_1_per_frame12=gmegabuf(3002) = p2;
+wave_1_per_frame13=gmegabuf(3003) = p3;
+wave_1_per_point1=v = gmegabuf(5000+floor(sample*479+0.5))*gmegabuf(3011);
+wave_1_per_point2=e = 1.35*v/(1+abs(v)*0.4);
+wave_1_per_point3=x = 0.5+(sample-0.5)*q1;
+wave_1_per_point4=y = 0.5+(-0.31+0.14*e)*q2;
+wave_1_per_point5=r = 1;
+wave_1_per_point6=g = 0;
+wave_1_per_point7=b = 0;
+wave_1_per_point8=a = 1;
+wavecode_2_enabled=1
+wavecode_2_samples=480
+wavecode_2_sep=0
+wavecode_2_bSpectrum=0
+wavecode_2_bUseDots=0
+wavecode_2_bDrawThick=1
+wavecode_2_bAdditive=1
+wavecode_2_scaling=1
+wavecode_2_smoothing=0
+wavecode_2_r=1
+wavecode_2_g=1
+wavecode_2_b=1
+wavecode_2_a=1
+wave_2_per_point1=v = gmegabuf(6000+floor(sample*479+0.5))*gmegabuf(3012);
+wave_2_per_point2=e = 1.35*v/(1+abs(v)*0.4);
+wave_2_per_point3=x = 0.5+(sample-0.5)*q1;
+wave_2_per_point4=y = 0.5+(0+0.14*e)*q2;
+wave_2_per_point5=r = 0;
+wave_2_per_point6=g = 1;
+wave_2_per_point7=b = 0;
+wave_2_per_point8=a = 1;
+wavecode_3_enabled=1
+wavecode_3_samples=480
+wavecode_3_sep=0
+wavecode_3_bSpectrum=0
+wavecode_3_bUseDots=0
+wavecode_3_bDrawThick=1
+wavecode_3_bAdditive=1
+wavecode_3_scaling=1
+wavecode_3_smoothing=0
+wavecode_3_r=1
+wavecode_3_g=1
+wavecode_3_b=1
+wavecode_3_a=1
+wave_3_per_point1=v = gmegabuf(7000+floor(sample*479+0.5))*gmegabuf(3013);
+wave_3_per_point2=e = 1.35*v/(1+abs(v)*0.4);
+wave_3_per_point3=x = 0.5+(sample-0.5)*q1;
+wave_3_per_point4=y = 0.5+(0.31+0.14*e)*q2;
+wave_3_per_point5=r = 0;
+wave_3_per_point6=g = 0;
+wave_3_per_point7=b = 1;
+wave_3_per_point8=a = 1;
+warp_1=`shader_body { ret = max(tex2D(sampler_main, uv_orig).xyz*q7-0.002,0); }
+comp_1=`float3 fat(float2 u) {
+comp_2=` float wide = max(texsize.y/900,0.5)*4.5;
+comp_3=` int taps = int(clamp(wide*wide*1.1,28,130));
+comp_4=` float3 c = tex2D(sampler_main, u).xyz;
+comp_5=` for (int i=0; i<130; i++) {
+comp_6=`  if (i < taps) {
+comp_7=`   float s = sqrt((i+0.5)/taps);
+comp_8=`   float t = i*2.39996323;
+comp_9=`   c = max(c, tex2D(sampler_main, u+s*wide*texsize.zw*float2(cos(t),sin(t))).xyz*saturate((1-s)*wide+0.4));
+comp_10=`  }
+comp_11=` }
+comp_12=` return c;
+comp_13=`}
+comp_14=`shader_body {
+comp_15=` float3 c = fat(uv);
+comp_16=` float3 g = GetBlur1(uv)*0.9+GetBlur2(uv)*0.9;
+comp_17=` float3 lo = float3(1.0,0.25,0.38);
+comp_18=` float3 mi = float3(1.0,0.78,0.20);
+comp_19=` float3 hi = float3(0.22,0.78,1.0);
+comp_20=` float3 s = c*c*c*0.25;
+comp_21=` ret = lo*(c.x+g.x)+mi*(c.y+g.y)+hi*(c.z+g.z)+s.x+s.y+s.z;
+comp_22=`}

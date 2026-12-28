@@ -1,0 +1,180 @@
+MILKDROP_PRESET_VERSION=201
+PSVERSION=4
+PSVERSION_WARP=2
+PSVERSION_COMP=4
+[preset00]
+fRating=5
+fGammaAdj=1
+fDecay=1
+fVideoEchoAlpha=0
+nWaveMode=0
+fWaveAlpha=0
+fWaveScale=1
+fWaveSmoothing=0
+fWarpScale=1
+zoom=1
+rot=0
+warp=0
+sx=1
+sy=1
+wave_a=0
+ob_size=0
+ob_a=0
+ib_size=0
+ib_a=0
+mv_a=0
+bTexWrap=0
+per_frame_1=dt = min(max(time-last,0.004),0.1);
+per_frame_2=last = time;
+per_frame_3=age = age+dt;
+per_frame_4=rise = if(below(age,1),40,6);
+per_frame_5=i = 0;
+per_frame_6=top = 0;
+per_frame_7=loop(64,
+per_frame_8=n = i; o = 0;
+per_frame_9=lo = 1+12.8*(pow(30,n/64)-1);
+per_frame_10=hi = 1+12.8*(pow(30,(n+1)/64)-1);
+per_frame_11=s = 0; k = lo;
+per_frame_12=loop(16, b=floor(k); f=k-b; s = max(s, gmegabuf(o+b)*(1-f)+gmegabuf(o+b+1)*f); k = k+(hi-lo)/15; );
+per_frame_13=v = s*pow(lo+2,-0.28);
+per_frame_14=megabuf(300+i) = v;
+per_frame_15=top = max(top,v);
+per_frame_16=i = i+1;
+per_frame_17=);
+per_frame_18=ref = max(if(above(top,ref), ref+(top-ref)*(1-exp(-dt*rise)), ref*exp(-dt*0.12)), 0.01);
+per_frame_19=i = 0;
+per_frame_20=loop(64,
+per_frame_21=v = min(log10(1+9*megabuf(300+i)/ref*0.8),1);
+per_frame_22=o = gmegabuf(2000+i);
+per_frame_23=gmegabuf(2000+i) = if(above(v,o), o+(v-o)*(1-exp(-dt*40)), max(v, o-dt*1.7));
+per_frame_24=p = gmegabuf(2200+i);
+per_frame_25=h = if(above(gmegabuf(2000+i),p), 0.45, megabuf(200+i)-dt);
+per_frame_26=gmegabuf(2200+i) = max(gmegabuf(2000+i), if(below(h,0), p-dt*0.5, p));
+per_frame_27=megabuf(200+i) = h;
+per_frame_28=i = i+1;
+per_frame_29=);
+per_frame_30=q1 = 1/aspectx;
+per_frame_31=q2 = 1/aspecty;
+per_frame_32=q3 = 1/pixelsy;
+per_frame_33=want = min(top/ref*2.5,1);
+per_frame_34=env = env+(want-env)*(1-exp(-dt*if(above(want,env),20,4)));
+per_frame_35=q4 = env;
+per_frame_36=q5 = dt;
+per_frame_37=held = held+dt;
+per_frame_38=fade = if(above(held,0.0325),held,0);
+per_frame_39=held = if(above(fade,0),0,held);
+per_frame_40=low = (gmegabuf(2001)+gmegabuf(2003)+gmegabuf(2005)+gmegabuf(2007))*0.25;
+per_frame_41=a = 0.785398+0.30*sin(time*0.19);
+per_frame_42=q6 = sin(a);
+per_frame_43=q7 = cos(a);
+per_frame_44=q8 = low;
+wavecode_0_enabled=1
+wavecode_0_samples=512
+wavecode_0_sep=0
+wavecode_0_bSpectrum=1
+wavecode_0_bUseDots=0
+wavecode_0_bDrawThick=0
+wavecode_0_bAdditive=0
+wavecode_0_scaling=1
+wavecode_0_smoothing=0
+wavecode_0_r=1
+wavecode_0_g=1
+wavecode_0_b=1
+wavecode_0_a=1
+wave_0_per_point1=gmegabuf(floor(sample*511+0.5)) = (value1+value2)*0.5;
+wave_0_per_point2=a=0;
+wave_0_per_point3=x=-1;
+wave_0_per_point4=y=-1;
+wavecode_1_enabled=1
+wavecode_1_samples=512
+wavecode_1_sep=0
+wavecode_1_bSpectrum=0
+wavecode_1_bUseDots=0
+wavecode_1_bDrawThick=0
+wavecode_1_bAdditive=0
+wavecode_1_scaling=1
+wavecode_1_smoothing=0
+wavecode_1_r=1
+wavecode_1_g=1
+wavecode_1_b=1
+wavecode_1_a=1
+wave_1_per_point1=i = min(floor(sample*64),63);
+wave_1_per_point2=v = min(max(gmegabuf(2000+i),0),1)*255;
+wave_1_per_point3=r = floor(v)/255;
+wave_1_per_point4=g = v-floor(v);
+wave_1_per_point5=b = 0;
+wave_1_per_point6=x = 0.5+(sample-0.5)*q1;
+wave_1_per_point7=y = 0.5-(0.5-1.5*q3)*q2;
+warp_1=`shader_body { ret = 0; }
+comp_1=`float level(float i) {
+comp_2=` float2 c = tex2D(sampler_main, float2((clamp(i,0,63)+0.5)/64, 1-1.5*texsize.w)).xy;
+comp_3=` return c.x + c.y/255;
+comp_4=`}
+comp_5=`float3 hue(float t) {
+comp_6=` return saturate(0.55+0.5*cos(6.2831853*(t+float3(0.0,0.67,0.33))));
+comp_7=`}
+comp_8=`float3 city(float2 p, float zoom) {
+comp_9=` float sp = 0.5736;
+comp_10=` float cp = 0.8192;
+comp_11=` float3 f = float3(q6*cp,-sp,q7*cp);
+comp_12=` float3 rt = float3(q7,0,-q6);
+comp_13=` float3 up = float3(q6*sp,cp,q7*sp);
+comp_14=` float3 o = float3(4,0.95,4)+rt*p.x*zoom+up*p.y*zoom;
+comp_15=` o += f*((o.y-4.2)/sp);
+comp_16=` float2 cell = floor(o.xz);
+comp_17=` float2 inv = 1/f.xz;
+comp_18=` float2 next = (cell+1-o.xz)*inv;
+comp_19=` float3 c = 0;
+comp_20=` float done = 0;
+comp_21=` for (int k=0; k<16; k++) {
+comp_22=`  if (done<0.5) {
+comp_23=`   if (min(cell.x,cell.y)>-0.5 && max(cell.x,cell.y)<7.5) {
+comp_24=`    float n = (7-cell.y)*8+cell.x;
+comp_25=`    float v = level(n);
+comp_26=`    float h = 4.0*pow(v,1.7)+0.05*v;
+comp_27=`    float2 a = (cell+0.10-o.xz)*inv;
+comp_28=`    float2 b = (cell+0.90-o.xz)*inv;
+comp_29=`    float ty = (h-o.y)/f.y;
+comp_30=`    float tin = max(max(a.x,a.y),ty);
+comp_31=`    float tout = min(min(b.x,b.y),-o.y/f.y);
+comp_32=`    if (tin<tout && v>0.01) {
+comp_33=`     float3 q = o+f*tin;
+comp_34=`     float2 w = (q.xz-cell-0.10)/0.80;
+comp_35=`     float3 hu = hue(n/64*0.80);
+comp_36=`     float glow = smoothstep(0.02,0.30,v);
+comp_37=`     if (ty>=max(a.x,a.y)) {
+comp_38=`      float2 ed = min(w,1-w);
+comp_39=`      float rim = 1-smoothstep(0.05,0.10,min(ed.x,ed.y));
+comp_40=`      c = lerp(hu*0.62,lerp(hu,1,0.55),rim)*(0.55+0.65*v);
+comp_41=`     } else {
+comp_42=`      float side = step(a.y,a.x);
+comp_43=`      float s = lerp(w.x,w.y,side);
+comp_44=`      float shade = lerp(0.50,0.24,side);
+comp_45=`      float2 g = float2(s*4,q.y*5.5);
+comp_46=`      float2 fr = abs(frac(g)-0.5);
+comp_47=`      float id = frac(sin(dot(floor(g),float2(12.99,78.23))+n*3.7)*43758.55);
+comp_48=`      float win = (1-smoothstep(0.24,0.32,fr.x))*(1-smoothstep(0.22,0.30,fr.y))*step(0.35,id);
+comp_49=`      float rim = 1-smoothstep(0.03,0.07,min(min(s,1-s),(h-q.y)/0.8));
+comp_50=`      c = hu*shade*(0.35+0.75*saturate(q.y/max(h,0.1)));
+comp_51=`      c += lerp(hu,float3(1.0,0.92,0.7),0.6)*win*shade*0.95;
+comp_52=`      c += hu*rim*shade*0.9;
+comp_53=`     }
+comp_54=`     c *= glow;
+comp_55=`     done = 1;
+comp_56=`    }
+comp_57=`   }
+comp_58=`   if (next.x<next.y) { next.x += inv.x; cell.x += 1; } else { next.y += inv.y; cell.y += 1; }
+comp_59=`  }
+comp_60=` }
+comp_61=` return c;
+comp_62=`}
+comp_63=`shader_body {
+comp_64=` float s = min(texsize.x,texsize.y);
+comp_65=` float2 p = (float2(uv.x,1-uv.y)-0.5)*texsize.xy/s;
+comp_66=` float zoom = 8.7;
+comp_67=` if (texsize.x<texsize.y*1.3) zoom = 12.2;
+comp_68=` float e = 0.25/s;
+comp_69=` float3 c = city(p+float2(-e*0.5,-e*1.5),zoom)+city(p+float2(e*1.5,-e*0.5),zoom);
+comp_70=` c += city(p+float2(-e*1.5,e*0.5),zoom)+city(p+float2(e*0.5,e*1.5),zoom);
+comp_71=` ret = 1-exp(-0.70*c);
+comp_72=`}

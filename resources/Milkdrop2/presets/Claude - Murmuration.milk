@@ -1,0 +1,550 @@
+MILKDROP_PRESET_VERSION=201
+PSVERSION=4
+PSVERSION_WARP=4
+PSVERSION_COMP=4
+[preset00]
+fRating=3.000
+fGammaAdj=1.000
+fDecay=1.000
+fVideoEchoZoom=1.000
+fVideoEchoAlpha=0.000
+nVideoEchoOrientation=0
+nWaveMode=0
+bAdditiveWaves=0
+bWaveDots=0
+bWaveThick=0
+bModWaveAlphaByVolume=0
+bMaximizeWaveColor=0
+bTexWrap=0
+bDarkenCenter=0
+bRedBlueStereo=0
+bBrighten=0
+bDarken=0
+bSolarize=0
+bInvert=0
+fWaveAlpha=0.000
+fWaveScale=1.000
+fWaveSmoothing=0.500
+fWaveParam=0.000
+fModWaveAlphaStart=0.750
+fModWaveAlphaEnd=0.950
+fWarpAnimSpeed=1.000
+fWarpScale=1.000
+fZoomExponent=1.00000
+fShader=0.000
+zoom=1.00000
+rot=0.00000
+cx=0.500
+cy=0.500
+dx=0.00000
+dy=0.00000
+warp=0.00000
+sx=1.00000
+sy=1.00000
+wave_r=1.000
+wave_g=1.000
+wave_b=1.000
+wave_x=0.500
+wave_y=0.500
+ob_size=0.000
+ob_r=0.000
+ob_g=0.000
+ob_b=0.000
+ob_a=0.000
+ib_size=0.000
+ib_r=0.000
+ib_g=0.000
+ib_b=0.000
+ib_a=0.000
+nMotionVectorsX=12.000
+nMotionVectorsY=9.000
+mv_dx=0.000
+mv_dy=0.000
+mv_l=0.900
+mv_r=1.000
+mv_g=1.000
+mv_b=1.000
+mv_a=0.000
+b1n=0.000
+b2n=0.000
+b3n=0.000
+b1x=1.000
+b2x=1.000
+b3x=1.000
+b1ed=0.250
+wavecode_0_enabled=1
+wavecode_0_samples=512
+wavecode_0_sep=0
+wavecode_0_bSpectrum=0
+wavecode_0_bUseDots=0
+wavecode_0_bDrawThick=1
+wavecode_0_bAdditive=1
+wavecode_0_scaling=1.00000
+wavecode_0_smoothing=0.00000
+wavecode_0_r=1.000
+wavecode_0_g=1.000
+wavecode_0_b=1.000
+wavecode_0_a=1.000
+wave_0_per_point1=reg10 = reg10 + abs(value1) + abs(value2);
+wave_0_per_point2=reg11 = reg11 + 1;
+wave_0_per_point3=x = -1;
+wave_0_per_point4=y = -1;
+wave_0_per_point5=a = 0;
+shapecode_0_enabled=1
+shapecode_0_sides=24
+shapecode_0_additive=1
+shapecode_0_thickOutline=0
+shapecode_0_textured=0
+shapecode_0_num_inst=1
+shapecode_0_x=0.500
+shapecode_0_y=0.500
+shapecode_0_rad=0.10000
+shapecode_0_ang=0.00000
+shapecode_0_tex_ang=0.00000
+shapecode_0_tex_zoom=1.00000
+shapecode_0_r=1.000
+shapecode_0_g=1.000
+shapecode_0_b=1.000
+shapecode_0_a=1.000
+shapecode_0_r2=1.000
+shapecode_0_g2=1.000
+shapecode_0_b2=1.000
+shapecode_0_a2=0.000
+shapecode_0_border_r=1.000
+shapecode_0_border_g=1.000
+shapecode_0_border_b=1.000
+shapecode_0_border_a=0.000
+shape_0_per_frame1=an = q9*0.90;
+shape_0_per_frame2=x = q3 + q10*1.5*cos(an);
+shape_0_per_frame3=ys = q4 + q10*0.65*sin(an*1.3)*(1 - q11);
+shape_0_per_frame4=y = 1 - ys;
+shape_0_per_frame5=rad = (0.095 + 0.095*(1 - q1))*(1 - 0.6*q11);
+shape_0_per_frame6=r = 1; g = 0; b = 0; a = 0.150;
+shape_0_per_frame7=r2 = 1; g2 = 0; b2 = 0; a2 = 0;
+shape_0_per_frame8=border_a = 0;
+shapecode_1_enabled=1
+shapecode_1_sides=24
+shapecode_1_additive=1
+shapecode_1_thickOutline=0
+shapecode_1_textured=0
+shapecode_1_num_inst=1
+shapecode_1_x=0.500
+shapecode_1_y=0.500
+shapecode_1_rad=0.10000
+shapecode_1_ang=0.00000
+shapecode_1_tex_ang=0.00000
+shapecode_1_tex_zoom=1.00000
+shapecode_1_r=1.000
+shapecode_1_g=1.000
+shapecode_1_b=1.000
+shapecode_1_a=1.000
+shapecode_1_r2=1.000
+shapecode_1_g2=1.000
+shapecode_1_b2=1.000
+shapecode_1_a2=0.000
+shapecode_1_border_r=1.000
+shapecode_1_border_g=1.000
+shapecode_1_border_b=1.000
+shapecode_1_border_a=0.000
+shape_1_per_frame1=an = q9*1.15 + 1.7;
+shape_1_per_frame2=x = q3 + q10*1.3*cos(an);
+shape_1_per_frame3=ys = q4 + q10*0.70*sin(an*0.8 + 1.0)*(1 - q11);
+shape_1_per_frame4=y = 1 - ys;
+shape_1_per_frame5=rad = (0.085 + 0.085*(1 - q1))*(1 - 0.6*q11);
+shape_1_per_frame6=r = 1; g = 0; b = 0; a = 0.150;
+shape_1_per_frame7=r2 = 1; g2 = 0; b2 = 0; a2 = 0;
+shape_1_per_frame8=border_a = 0;
+shapecode_2_enabled=1
+shapecode_2_sides=24
+shapecode_2_additive=1
+shapecode_2_thickOutline=0
+shapecode_2_textured=0
+shapecode_2_num_inst=1
+shapecode_2_x=0.500
+shapecode_2_y=0.500
+shapecode_2_rad=0.10000
+shapecode_2_ang=0.00000
+shapecode_2_tex_ang=0.00000
+shapecode_2_tex_zoom=1.00000
+shapecode_2_r=1.000
+shapecode_2_g=1.000
+shapecode_2_b=1.000
+shapecode_2_a=1.000
+shapecode_2_r2=1.000
+shapecode_2_g2=1.000
+shapecode_2_b2=1.000
+shapecode_2_a2=0.000
+shapecode_2_border_r=1.000
+shapecode_2_border_g=1.000
+shapecode_2_border_b=1.000
+shapecode_2_border_a=0.000
+shape_2_per_frame1=an = -q9*0.75 + 3.4;
+shape_2_per_frame2=x = q3 + q10*1.9*cos(an);
+shape_2_per_frame3=ys = q4 + q10*0.55*sin(an*1.6 + 2.0)*(1 - q11);
+shape_2_per_frame4=y = 1 - ys;
+shape_2_per_frame5=rad = (0.076 + 0.076*(1 - q1))*(1 - 0.6*q11);
+shape_2_per_frame6=r = 1; g = 0; b = 0; a = 0.140;
+shape_2_per_frame7=r2 = 1; g2 = 0; b2 = 0; a2 = 0;
+shape_2_per_frame8=border_a = 0;
+shapecode_3_enabled=1
+shapecode_3_sides=24
+shapecode_3_additive=1
+shapecode_3_thickOutline=0
+shapecode_3_textured=0
+shapecode_3_num_inst=1
+shapecode_3_x=0.500
+shapecode_3_y=0.500
+shapecode_3_rad=0.10000
+shapecode_3_ang=0.00000
+shapecode_3_tex_ang=0.00000
+shapecode_3_tex_zoom=1.00000
+shapecode_3_r=1.000
+shapecode_3_g=1.000
+shapecode_3_b=1.000
+shapecode_3_a=1.000
+shapecode_3_r2=1.000
+shapecode_3_g2=1.000
+shapecode_3_b2=1.000
+shapecode_3_a2=0.000
+shapecode_3_border_r=1.000
+shapecode_3_border_g=1.000
+shapecode_3_border_b=1.000
+shapecode_3_border_a=0.000
+shape_3_per_frame1=an = q9*1.40 + 5.1;
+shape_3_per_frame2=x = q3 + q10*0.8*cos(an);
+shape_3_per_frame3=ys = q4 + q10*0.45*sin(an*1.1 + 3.0)*(1 - q11);
+shape_3_per_frame4=y = 1 - ys;
+shape_3_per_frame5=rad = (0.104 + 0.095*(1 - q1))*(1 - 0.6*q11);
+shape_3_per_frame6=r = 1; g = 0; b = 0; a = 0.150;
+shape_3_per_frame7=r2 = 1; g2 = 0; b2 = 0; a2 = 0;
+shape_3_per_frame8=border_a = 0;
+per_frame_init_1=fx = 0.5;
+per_frame_init_2=fy = 0.4;
+per_frame_init_3=loud = 0.3;
+per_frame_init_4=wavepos = 2;
+per_frame_init_5=wdir = 0;
+per_frame_init_6=bph = 0;
+per_frame_init_7=fph = 0;
+per_frame_init_8=tilt = 0;
+per_frame_init_9=land = 0;
+per_frame_init_10=quiet = 0;
+per_frame_init_11=vol = 0;
+per_frame_init_12=vols = 0;
+per_frame_init_13=mark = 0.004;
+per_frame_init_14=rel = 0;
+per_frame_init_15=wind = 0;
+per_frame_init_16=s1 = 0; v1 = 0;
+per_frame_init_17=s2 = 0; v2 = 0;
+per_frame_init_18=s3 = 0; v3 = 0;
+per_frame_init_19=gust = 0;
+per_frame_1=dt = 1/max(fps, 15);
+per_frame_2=vol = if(above(reg11, 0.5), reg10/reg11*0.5, vol);
+per_frame_3=reg10 = 0;
+per_frame_4=reg11 = 0;
+per_frame_5=vols = vols*0.90 + vol*0.10;
+per_frame_6=mark = max(max(mark*pow(0.5, dt/45), vols), 0.004);
+per_frame_7=rel = vols/mark;
+per_frame_8=loud = loud + (min(max(0.95*sqrt(rel) - 0.15, 0), 1) - loud)*0.02;
+per_frame_9=k = min(max(bass - 1.25, 0)*2, 1)*above(rel, 0.05);
+per_frame_10=newwave = above(k, 0.3)*above(wavepos, 0.75);
+per_frame_11=wdir = if(newwave, rand(628)*0.01, wdir);
+per_frame_12=wavepos = if(newwave, 0, wavepos + dt*1.5);
+per_frame_13=quiet = below(rel, 0.03);
+per_frame_14=land = land + (quiet - land)*if(quiet, 0.020, 0.03);
+per_frame_15=tilt = tilt*0.98 + 0.02*min(max(treb_att - bass_att, -1), 1);
+per_frame_16=tx = 0.5 + 0.22*sin(time*0.13) + 0.09*sin(time*0.31 + 1.0);
+per_frame_17=ty = 0.40 + 0.10*sin(time*0.17 + 2.0) - 0.16*tilt;
+per_frame_18=ty = ty*(1 - land) + 0.885*land;
+per_frame_19=q17 = (tx - fx)*0.02/dt;
+per_frame_20=q18 = (ty - fy)*0.02/dt;
+per_frame_21=fx = fx + (tx - fx)*0.02;
+per_frame_22=fy = fy + (ty - fy)*0.02;
+per_frame_23=bph = bph + dt*(0.5 + 1.6*loud)*(1 - land);
+per_frame_24=fph = fph + dt*(0.35 + 0.9*loud)*(1 - 0.9*land);
+per_frame_25=wt = min(max((bass_att - 1)*1.3*above(rel, 0.05) + 0.35*(loud - 0.3), -1), 1) + 0.12*sin(time*0.23);
+per_frame_26=wind = wind + (wt*(1 - land) - wind)*0.03;
+per_frame_27=q12 = wind;
+per_frame_28=v1 = v1 + (1.9*1.9*(wind - s1) - 2*0.28*1.9*v1)*dt;
+per_frame_29=s1 = s1 + v1*dt;
+per_frame_30=v2 = v2 + (2.9*2.9*(wind - s2) - 2*0.34*2.9*v2)*dt;
+per_frame_31=s2 = s2 + v2*dt;
+per_frame_32=v3 = v3 + (4.1*4.1*(wind - s3) - 2*0.40*4.1*v3)*dt;
+per_frame_33=s3 = s3 + v3*dt;
+per_frame_34=gust = gust*0.98 + 0.02*min(abs(wind)*1.5, 1);
+per_frame_35=q13 = s1;
+per_frame_36=q14 = s2;
+per_frame_37=q15 = s3;
+per_frame_38=q16 = gust;
+per_frame_39=q1 = loud;
+per_frame_40=q3 = fx;
+per_frame_41=q4 = fy;
+per_frame_42=q6 = wavepos;
+per_frame_43=q7 = wdir;
+per_frame_44=q8 = bph;
+per_frame_45=q9 = fph;
+per_frame_46=q10 = 0.17 - 0.08*loud + 0.10*land;
+per_frame_47=q11 = land;
+per_frame_48=zoom = 1;
+per_frame_49=rot = 0;
+per_frame_50=warp = 0;
+warp_1=`shader_body
+warp_2=`{
+warp_3=`    // Stir: a slow field that pulls the flock into ribbons.
+warp_4=`    float2 n = tex2D(sampler_noise_lq, uv_orig*float2(0.045, 0.045) + float2(q9*0.011, -q9*0.007)).xy - 0.5;
+warp_5=`    float2 my_uv = uv + n*(0.016 + 0.014*q1)*(1.0 - q11);
+warp_6=`
+warp_7=`    // The turning wave: as it passes, the flock is shoved sideways and so its outline buckles.
+warp_8=`    float2 c = float2(q3, q4);
+warp_9=`    float2 dir = float2(cos(q7), sin(q7));
+warp_10=`    float along = dot((uv - c)*float2(aspect.x/aspect.y, 1.0), dir);
+warp_11=`    float band = exp(-pow((along - (q6 - 0.5)*0.9)/0.07, 2.0))*step(q6, 1.0);
+warp_12=`    my_uv += float2(-dir.y, dir.x)*band*0.010;
+warp_13=`
+warp_14=`    float2 inside = step(0.0, my_uv)*step(my_uv, 1.0);
+warp_15=`    ret = tex2D(sampler_main, my_uv).xyz*0.55 + GetBlur1(my_uv)*0.45;
+warp_16=`    ret = ret*(0.966 + 0.012*q11)*inside.x*inside.y;
+warp_17=`}
+comp_1=`float hash1(float2 c, float seed)
+comp_2=`{
+comp_3=`    return frac(sin(dot(c, float2(12.9898, 78.233)) + seed)*43758.5453);
+comp_4=`}
+comp_5=`
+comp_6=`// One sheet of birds. A cell holds a bird only as often as the flock is thick there.
+comp_7=`// "life" runs from 0 to 1 and back over the sheet's turn: the bird grows, flies and shrinks away.
+comp_8=`float bird_layer(float2 pos, float2 drift, float thick, float size, float seed, float life)
+comp_9=`{
+comp_10=`    float2 g = pos + drift;
+comp_11=`    float2 cell = floor(g);
+comp_12=`    float h = hash1(cell, seed);
+comp_13=`    float2 f = frac(g) - 0.5 - (float2(hash1(cell, seed + 3.1), hash1(cell, seed + 7.7)) - 0.5)*0.40;
+comp_14=`    float grown = size*smoothstep(0.0, 0.45, life);
+comp_15=`    // Two wings in a shallow V that beats up and down, and a small body where they meet.
+comp_16=`    float flap = sin(time*(9.0 + 5.0*h) + h*40.0);
+comp_17=`    float wy = abs(f.y - abs(f.x)*0.50*flap);
+comp_18=`    float span = 0.36*grown;
+comp_19=`    float wing = (1.0 - smoothstep(0.040*size, 0.085*size, wy))*(1.0 - smoothstep(span*0.75, span, abs(f.x)));
+comp_20=`    float body = 1.0 - smoothstep(0.070*grown, 0.125*grown, length(f*float2(0.75, 1.0)));
+comp_21=`    return step(h + 0.02, thick)*max(wing, body)*smoothstep(0.0, 0.25, life);
+comp_22=`}
+comp_23=`
+comp_24=`// One bunch of leaves. "p" is measured from the foot of the tree, up positive.
+comp_25=`// Returns how light it is and how much it covers.
+comp_26=`float2 puff(float2 p, float2 c, float r, float h)
+comp_27=`{
+comp_28=`    float2 d = p - c;
+comp_29=`    float theta = atan2(d.y, d.x);
+comp_30=`    // A lumpy outline, so it reads as leaves and not as a disc.
+comp_31=`    float rr = r*(1.0 + 0.07*sin(theta*6.0 + h*30.0) + 0.04*sin(theta*11.0 + h*70.0));
+comp_32=`    float dist = length(d)/rr;
+comp_33=`    float cover = 1.0 - smoothstep(0.92, 1.0, dist);
+comp_34=`    // Each bunch has its own darkness and catches a little light along its upper edge.
+comp_35=`    float light = 0.20 + 0.45*h + 0.55*saturate(d.y/rr)*smoothstep(0.45, 1.0, dist);
+comp_36=`    return float2(light, cover);
+comp_37=`}
+comp_38=`
+comp_39=`// Where one bunch sits: its place in the crown, moved by its own mix of the three wind springs
+comp_40=`// and by a slow drift of its own.
+comp_41=`float2 puff_at(float2 base, float id, float j, float seed, float3 spr, float gust)
+comp_42=`{
+comp_43=`    float h = hash1(float2(id, 10.0 + j), seed);
+comp_44=`    float lean = dot(spr, float3(h, 1.0 - h, frac(h*7.3)))*0.62;
+comp_45=`    float2 drift = float2(sin(time*(0.9 + h) + h*40.0), cos(time*(0.7 + 0.8*h) + h*17.0))*0.0035*(0.25 + gust);
+comp_46=`    float2 jitter = (float2(hash1(float2(id, 20.0 + j), seed), hash1(float2(id, 30.0 + j), seed)) - 0.5)*0.022;
+comp_47=`    return base + jitter + float2(lean*0.020*(0.6 + base.y*7.0), -abs(lean)*0.004) + drift;
+comp_48=`}
+comp_49=`
+comp_50=`float2 over(float2 under, float2 top)
+comp_51=`{
+comp_52=`    return float2(lerp(under.x, top.x, top.y), max(under.y, top.y));
+comp_53=`}
+comp_54=`
+comp_55=`// One tree. Returns how light it is and how much it covers.
+comp_56=`float2 tree(float2 p, float id, float seed, float sc, float3 spr, float gust)
+comp_57=`{
+comp_58=`    float h1 = hash1(float2(id, 1.0), seed);
+comp_59=`    float h2 = hash1(float2(id, 2.0), seed);
+comp_60=`    float h3 = hash1(float2(id, 3.0), seed);
+comp_61=`    p = p/(sc*(0.70 + 0.55*h2));
+comp_62=`    float lean = dot(spr, float3(h1, 1.0 - h1, h3))*0.62;
+comp_63=`    float above_ground = step(0.0, p.y);
+comp_64=`
+comp_65=`    // Conifer: tiers that widen downwards, on a short bare trunk. Only its top sways.
+comp_66=`    float ht = 0.175 + 0.04*h1;
+comp_67=`    float t = 1.0 - p.y/ht;
+comp_68=`    float cdx = abs(p.x - lean*0.016*saturate(1.0 - t)*saturate(1.0 - t));
+comp_69=`    float cw = lerp(0.040*t*(0.45 + 0.55*frac(t*4.6)) + 0.0025, 0.005, step(0.90, t));
+comp_70=`    float2 conifer = float2(0.16, above_ground*step(0.0, t)*(1.0 - smoothstep(cw - 0.0015, cw + 0.0015, cdx)));
+comp_71=`
+comp_72=`    // Broadleaf: a trunk and six bunches of leaves.
+comp_73=`    float up = saturate(p.y/0.085);
+comp_74=`    float tdx = abs(p.x - lean*0.012*up*up);
+comp_75=`    float2 broad = float2(0.10, above_ground*step(p.y, 0.090)*(1.0 - smoothstep(0.0050, 0.0068, tdx)));
+comp_76=`    for (int leaf = 0; leaf < (int)(6.0 + saturate(-texsize.x)); leaf++)
+comp_77=`    {
+comp_78=`        float2 center = float2(-0.046, 0.082); float radius = 0.040; float shade = h1;
+comp_79=`        if (leaf == 1) { center = float2(0.047, 0.086); radius = 0.041; shade = h2; }
+comp_80=`        if (leaf == 2) { center = float2(0.000, 0.118); radius = 0.045; shade = h3; }
+comp_81=`        if (leaf == 3) { center = float2(-0.027, 0.112); radius = 0.035; shade = frac(h1*5.3); }
+comp_82=`        if (leaf == 4) { center = float2(0.030, 0.126); radius = 0.033; shade = frac(h2*5.3); }
+comp_83=`        if (leaf == 5) { center = float2(0.002, 0.078); radius = 0.043; shade = frac(h3*5.3); }
+comp_84=`        broad = over(broad, puff(p, puff_at(center, id, float(leaf), seed, spr, gust), radius, shade));
+comp_85=`    }
+comp_86=`
+comp_87=`    return lerp(broad, conifer, step(h3, 0.30));
+comp_88=`}
+comp_89=`
+comp_90=`// Height of the ground along the screen, for the far row (0) and the near row (1): two gentle rises.
+comp_91=`float ground_y(float xa, float row)
+comp_92=`{
+comp_93=`    float far_y = 0.916 + 0.0055*sin(xa*2.3 + 2.0) + 0.0020*sin(xa*6.1 + 0.5);
+comp_94=`    float near_y = 0.950 + 0.0090*sin(xa*1.7 + 1.0) + 0.0035*sin(xa*4.3 + 2.6);
+comp_95=`    return lerp(far_y, near_y, row);
+comp_96=`}
+comp_97=`
+comp_98=`// One row of forest: the tree in this stretch of ground and its two neighbours. Each tree stands
+comp_99=`// on the ground where its own trunk is, with its foot a little below the surface.
+comp_100=`float2 forest(float2 at, float ar, float cell, float row, float sc, float seed, float3 spr, float gust)
+comp_101=`{
+comp_102=`    float xa = at.x*ar;
+comp_103=`    float ci = floor(xa/cell);
+comp_104=`    float2 res = float2(0.0, 0.0);
+comp_105=`    for (int neighbor = 0; neighbor < (int)(3.0 + saturate(-texsize.x)); neighbor++)
+comp_106=`    {
+comp_107=`        float id = (neighbor == 0) ? ci - 1.0 : ((neighbor == 1) ? ci + 1.0 : ci);
+comp_108=`        float tx = (id + 0.5 + (hash1(float2(id, 0.0), seed) - 0.5)*0.6)*cell;
+comp_109=`        res = over(res, tree(float2(xa - tx, ground_y(tx, row) + 0.006 - at.y), id, seed, sc, spr, gust));
+comp_110=`    }
+comp_111=`    return res;
+comp_112=`}
+comp_113=`
+comp_114=`// One row of wheat. "bend" is how far the wind pushes a tip sideways. Returns whether this is an
+comp_115=`// ear of grain (1) or a stalk (0), how much it covers, and a random number for the stalk.
+comp_116=`float3 wheat(float xa, float y, float spacing, float foot, float tall, float seed, float bend)
+comp_117=`{
+comp_118=`    // Undo the bend to find which stalk passes through this point: tips lean much further
+comp_119=`    // than roots, and the heavy ear droops a little more.
+comp_120=`    float tb = saturate((foot - y)/tall);
+comp_121=`    float x0 = xa - bend*(tb*tb + 0.5*tb*tb*tb*tb);
+comp_122=`    float g = x0/spacing;
+comp_123=`    float cell = floor(g);
+comp_124=`    float h = hash1(float2(cell, 5.0), seed);
+comp_125=`    float f = frac(g) - 0.5 - (hash1(float2(cell, 9.0), seed) - 0.5)*0.5;
+comp_126=`    // Stalks are of uneven height. "ts" runs from 0 at the root to 1 at the top of the ear.
+comp_127=`    float ts = (foot - y)/(tall*(0.72 + 0.50*h));
+comp_128=`    float stalk = 1.0 - smoothstep(0.045, 0.105, abs(f));
+comp_129=`    // The ear: a spindle over the top quarter, its edge notched by the grains, and a thin
+comp_130=`    // bristle carrying on above it.
+comp_131=`    float hd = saturate((ts - 0.74)/0.26);
+comp_132=`    float hw = 0.30*pow(sin(hd*3.1416), 0.6)*(0.78 + 0.22*abs(sin(hd*26.0)));
+comp_133=`    float ear = step(0.001, hd)*step(0.02, hw)*(1.0 - smoothstep(hw*0.75, hw + 0.03, abs(f)));
+comp_134=`    float alive = step(0.0, ts)*step(ts, 1.10);
+comp_135=`    return float3(step(stalk + 0.01, ear), alive*max(stalk, ear), h);
+comp_136=`}
+comp_137=`
+comp_138=`// How far the wind pushes the wheat at this place along the field: the springs, mixed
+comp_139=`// differently from place to place, and a wave that travels across the field when it is gusty.
+comp_140=`float wheat_bend(float xa, float row)
+comp_141=`{
+comp_142=`    float mix_at = 0.5 + 0.5*sin(xa*1.3 + row*2.1);
+comp_143=`    return lerp(q13, q14, mix_at)*0.034
+comp_144=`         + (0.25 + q16)*0.011*sin(xa*6.0 - q9*3.0 + row*1.7)
+comp_145=`         + 0.0035*sin(xa*23.0 + time*1.3 + row*4.0);
+comp_146=`}
+comp_147=`
+comp_148=`float3 wheat_colour(float3 w, float3 tint)
+comp_149=`{
+comp_150=`    return tint*(0.78 + 0.40*w.z)*(1.0 + 0.30*w.x);
+comp_151=`}
+comp_152=`
+comp_153=`shader_body
+comp_154=`{
+comp_155=`    float ar = aspect.x/aspect.y;
+comp_156=`
+comp_157=`    // Evening sky: deep teal above, pale in the middle, a thin band of amber low down.
+comp_158=`    float3 col = lerp(float3(0.150, 0.300, 0.370), float3(0.640, 0.720, 0.690), smoothstep(0.0, 0.72, uv.y));
+comp_159=`    col = lerp(col, float3(0.980, 0.690, 0.370), pow(smoothstep(0.58, 0.93, uv.y), 1.6));
+comp_160=`    // A few long thin clouds catching the last light.
+comp_161=`    float cl = tex2D(sampler_noise_lq, float2(uv.x*0.020 + time*0.0004, uv.y*0.150)).x;
+comp_162=`    col += float3(0.10, 0.07, 0.04)*smoothstep(0.55, 0.80, cl)*smoothstep(0.25, 0.75, uv.y);
+comp_163=`
+comp_164=`    // How thick the flock is here.
+comp_165=`    float d = tex2D(sampler_main, uv).x*0.6 + GetBlur1(uv).x*0.4;
+comp_166=`
+comp_167=`    // The turning wave, as in the warp shader. Birds inside it are seen wing-on.
+comp_168=`    float2 c = float2(q3, q4);
+comp_169=`    float2 dir = float2(cos(q7), sin(q7));
+comp_170=`    float along = dot((uv - c)*float2(ar, 1.0), dir);
+comp_171=`    float band = exp(-pow((along - (q6 - 0.5)*0.9)/0.07, 2.0))*step(q6, 1.0);
+comp_172=`    float size = 1.0 + 0.90*band;
+comp_173=`    float thick = saturate((d - 0.035)*1.5)*(1.0 + 0.5*band);
+comp_174=`
+comp_175=`    // Which way the flock is flowing here: the stirring from the warp shader, plus the drift of
+comp_176=`    // the whole flock.
+comp_177=`    float2 stir = tex2D(sampler_noise_lq, uv*float2(0.045, 0.045) + float2(q9*0.011, -q9*0.007)).xy - 0.5;
+comp_178=`    float2 flow = -stir*2.2 + float2(q17, q18)*6.0;
+comp_179=`    flow = flow/max(length(flow), 1.0);
+comp_180=`
+comp_181=`    // Birds are about 1/190 of the window's height, and never smaller than five pixels.
+comp_182=`    float cells = min(texsize.y/5.0, 190.0);
+comp_183=`    float2 pos = float2(uv.x*ar, uv.y)*cells;
+comp_184=`    float2 reach = flow*float2(ar, 1.0)*cells*0.050;
+comp_185=`    float ph = q8*1.1;
+comp_186=`    float fa = frac(ph);
+comp_187=`    float fb = frac(ph + 0.5);
+comp_188=`    float la = 1.0 - abs(2.0*fa - 1.0);
+comp_189=`    float lb = 1.0 - abs(2.0*fb - 1.0);
+comp_190=`    float sa = floor(ph)*7.13;
+comp_191=`    float sb = floor(ph + 0.5)*7.13;
+comp_192=`    float birds = bird_layer(pos, -reach*(fa - 0.5), thick, size, sa, la)
+comp_193=`                + bird_layer(pos, -reach*(fb - 0.5), thick, size, 11.0 + sb, lb)
+comp_194=`                + bird_layer(pos*1.13 + 3.7, -reach*1.13*(fa - 0.5), thick, size, 23.0 + sa, la)
+comp_195=`                + bird_layer(pos*1.13 + 3.7, -reach*1.13*(fb - 0.5), thick, size, 37.0 + sb, lb);
+comp_196=`
+comp_197=`    // Too far to make out one by one, the flock still greys the sky a little.
+comp_198=`    col *= 1.0 - 0.20*saturate(d);
+comp_199=`    col *= 1.0 - 0.90*saturate(birds);
+comp_200=`
+comp_201=`    // The forest, far row first. Nearly a silhouette against the sunset, with just enough green
+comp_202=`    // and edge light to tell one bunch of leaves from the next.
+comp_203=`    float3 spr = float3(q13, q14, q15);
+comp_204=`    float3 haze = float3(0.800, 0.560, 0.330);
+comp_205=`    float xa = uv.x*ar;
+comp_206=`    float gf = ground_y(xa, 0.0);
+comp_207=`    float gn = ground_y(xa, 1.0);
+comp_208=`
+comp_209=`    float2 row_far = forest(uv, ar, 0.105, 0.0, 0.60, 3.0, spr, q16);
+comp_210=`    float3 far_col = lerp(float3(0.030, 0.050, 0.038) + row_far.x*float3(0.050, 0.065, 0.040), haze, 0.42);
+comp_211=`    col = lerp(col, far_col, row_far.y);
+comp_212=`
+comp_213=`    // The meadow between the rows: hazy and warm where it meets the far trees, darkening towards
+comp_214=`    // the viewer, with faint bands of longer grass and a thin line of mist at the far edge.
+comp_215=`    float across = saturate((uv.y - gf)/max(gn - gf, 0.004));
+comp_216=`    float3 meadow = lerp(float3(0.400, 0.290, 0.165), float3(0.085, 0.085, 0.052), pow(across, 0.7));
+comp_217=`    meadow *= 0.90 + 0.10*sin(xa*9.0 + across*14.0 + 2.0*sin(xa*2.1));
+comp_218=`    meadow += float3(0.30, 0.20, 0.10)*exp(-across*9.0);
+comp_219=`    col = lerp(col, meadow, smoothstep(gf - 0.0012, gf + 0.0012, uv.y));
+comp_220=`
+comp_221=`    float2 row_near = forest(uv, ar, 0.170, 1.0, 1.00, 17.0, spr, q16);
+comp_222=`    float3 near_col = float3(0.014, 0.026, 0.020) + row_near.x*float3(0.045, 0.062, 0.034) + row_near.x*row_near.x*float3(0.060, 0.035, 0.010);
+comp_223=`    col = lerp(col, near_col, row_near.y);
+comp_224=`
+comp_225=`    // The near bank the trees stand on.
+comp_226=`    col = lerp(col, float3(0.050, 0.045, 0.024), smoothstep(gn - 0.0010, gn + 0.0010, uv.y));
+comp_227=`
+comp_228=`    // The wheat field, back row first. The back rows catch the low light and are paler; the
+comp_229=`    // front row is darker and its stalks stand further apart, being closer.
+comp_230=`    float3 w = wheat(xa, uv.y, 0.0043, 1.000, 0.088, 41.0, wheat_bend(xa, 0.0));
+comp_231=`    col = lerp(col, wheat_colour(w, float3(0.640, 0.470, 0.200)), w.y);
+comp_232=`    w = wheat(xa, uv.y, 0.0052, 1.005, 0.086, 53.0, wheat_bend(xa, 1.0));
+comp_233=`    col = lerp(col, wheat_colour(w, float3(0.560, 0.400, 0.160)), w.y);
+comp_234=`    // Below the ears the field closes up into a mass of straw, darker towards the ground.
+comp_235=`    float3 straw = lerp(float3(0.400, 0.280, 0.105), float3(0.110, 0.075, 0.030), smoothstep(0.945, 1.0, uv.y));
+comp_236=`    col = lerp(col, straw, smoothstep(0.944, 0.972, uv.y)*0.92);
+comp_237=`    w = wheat(xa, uv.y, 0.0068, 1.012, 0.084, 67.0, wheat_bend(xa, 2.0));
+comp_238=`    col = lerp(col, wheat_colour(w, float3(0.450, 0.315, 0.120)), w.y);
+comp_239=`    w = wheat(xa, uv.y, 0.0092, 1.022, 0.082, 79.0, wheat_bend(xa, 3.0));
+comp_240=`    col = lerp(col, wheat_colour(w, float3(0.300, 0.205, 0.075)), w.y);
+comp_241=`
+comp_242=`    float2 v = uv - 0.5;
+comp_243=`    ret = col*(1.0 - dot(v, v)*0.35);
+comp_244=`}

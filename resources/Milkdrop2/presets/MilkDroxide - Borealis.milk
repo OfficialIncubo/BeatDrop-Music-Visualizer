@@ -1,0 +1,56 @@
+[preset00]
+MILKDROP_PRESET_VERSION=201
+PSVERSION=3
+PSVERSION_WARP=3
+PSVERSION_COMP=3
+fRating=5.000
+fWaveAlpha=0.000
+fDecay=0.985
+zoom=1.000
+warp=0.300
+fWarpScale=2.500
+per_frame_1=// follow the sound gently, so that the sky swells and never flashes
+per_frame_2=ease = 1 - pow(0.95, min(60/fps, 4));
+per_frame_3=low = low + (min(bass_att, 2) - low)*ease;
+per_frame_4=middle = middle + (min(mid_att, 2) - middle)*ease;
+per_frame_5=high = high + (min(treb_att, 2) - high)*ease;
+per_frame_6=q1 = low; q2 = middle; q3 = high;
+warp_1=`// curtains of light: noise stretched upwards, bright along moving folds
+warp_2=`shader_body
+warp_3=`{
+warp_4=`    float2 p = (uv_orig - 0.5)*aspect.xy;
+warp_5=`    float3 light = 0;
+warp_6=`    for (int i = 0; i < 3; i++)
+warp_7=`    {
+warp_8=`        float2 seed = rand_preset.xy*7 + i*0.31;
+warp_9=`        float bend = tex2D(sampler_noise_mq, float2(p.x*0.10 + time*0.006*(i + 1), 0.0) + seed).x - 0.5;
+warp_10=`        float fold = tex2D(sampler_noise_mq, float2(p.x*0.35 + bend*0.3 - time*0.004, 0.3) + seed).y - 0.5;
+warp_11=`        float foot = 0.10 + 0.13*i - bend*0.7 - fold*0.22;
+warp_12=`        float up = foot - p.y;
+warp_13=`        float rays = tex2D(sampler_noise_hq, float2(p.x*1.1 + fold*0.5 + time*0.01, p.y*0.03) + seed).z;
+warp_14=`        float power = i == 0 ? q1 : (i == 1 ? q2 : q3);
+warp_15=`        // louder sound lifts the curtain higher
+warp_16=`        float band = smoothstep(0.0, 0.03, up)*exp(-up*(7.5 - 1.2*i)/(0.7 + 0.3*power));
+warp_17=`        float3 tint = lerp(float3(0.10, 1.0, 0.45), float3(0.55, 0.15, 1.0), saturate(up*2.6 + 0.15*i));
+warp_18=`        light += tint*band*pow(rays, 3)*(0.9 + 0.9*power);
+warp_19=`    }
+warp_20=`    ret = lerp(tex2D(sampler_main, uv).xyz*0.985, saturate(light), 0.08);
+warp_21=`}
+comp_1=`// a lake reflects the sky, and hue_shader tints the corners
+comp_2=`shader_body
+comp_3=`{
+comp_4=`    float shore = 0.74;
+comp_5=`    float below = step(shore, uv.y);
+comp_6=`    float2 at = uv;
+comp_7=`    at.y = lerp(uv.y, shore - (uv.y - shore)*1.9, below);
+comp_8=`    at.x += below*(tex2D(sampler_noise_lq, float2(uv.x*0.5, uv.y*3 - time*0.05)).x - 0.5)*0.035*(uv.y - shore)*8;
+comp_9=`    float3 sky = tex2D(sampler_fc_main, at).xyz*1.5 + GetBlur2(at)*0.8;
+comp_10=`    float2 cell = floor(at*texsize.xy/3);
+comp_11=`    float star = frac(sin(dot(cell, float2(12.9898, 78.233)))*43758.5453);
+comp_12=`    sky += smoothstep(0.9975, 1.0, star)*(0.5 + 0.5*sin(time*3 + star*9000))*saturate(1 - lum(sky)*2);
+comp_13=`    sky += float3(0.006, 0.012, 0.035)*(1.5 - at.y);
+comp_14=`    ret = sky*lerp(1, float3(0.45, 0.55, 0.65), below);
+comp_15=`    float hill = shore - 0.05*tex2D(sampler_noise_mq, float2(uv.x*0.25, 0.7)).x - 0.025*tex2D(sampler_noise_mq, float2(uv.x*0.9, 0.2)).x;
+comp_16=`    ret *= 1 - smoothstep(hill, hill + 0.004, uv.y)*(1 - below)*0.96;
+comp_17=`    ret *= 0.75 + 0.35*hue_shader;
+comp_18=`}

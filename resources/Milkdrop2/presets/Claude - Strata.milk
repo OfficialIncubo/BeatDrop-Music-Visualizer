@@ -1,0 +1,314 @@
+MILKDROP_PRESET_VERSION=201
+PSVERSION=4
+PSVERSION_WARP=2
+PSVERSION_COMP=4
+[preset00]
+fRating=3.000
+fGammaAdj=1.000
+fDecay=1.000
+fVideoEchoZoom=1.000
+fVideoEchoAlpha=0.000
+nVideoEchoOrientation=0
+nWaveMode=0
+bAdditiveWaves=0
+bWaveDots=0
+bWaveThick=0
+bModWaveAlphaByVolume=0
+bMaximizeWaveColor=0
+bTexWrap=0
+bDarkenCenter=0
+bRedBlueStereo=0
+bBrighten=0
+bDarken=0
+bSolarize=0
+bInvert=0
+fWaveAlpha=0.000
+fWaveScale=1.000
+fWaveSmoothing=0.500
+fWaveParam=0.000
+fModWaveAlphaStart=0.750
+fModWaveAlphaEnd=0.950
+fWarpAnimSpeed=1.000
+fWarpScale=1.000
+fZoomExponent=1.00000
+fShader=0.000
+zoom=1.000
+rot=0.000
+cx=0.500
+cy=0.500
+dx=0.00000
+dy=0.00000
+warp=0.000
+sx=1.00000
+sy=1.00000
+wave_r=1.000
+wave_g=1.000
+wave_b=1.000
+wave_x=0.500
+wave_y=0.500
+ob_size=0.000
+ob_r=0.000
+ob_g=0.000
+ob_b=0.000
+ob_a=0.000
+ib_size=0.000
+ib_r=0.000
+ib_g=0.000
+ib_b=0.000
+ib_a=0.000
+nMotionVectorsX=12.000
+nMotionVectorsY=9.000
+mv_dx=0.000
+mv_dy=0.000
+mv_l=0.900
+mv_r=1.000
+mv_g=1.000
+mv_b=1.000
+mv_a=0.000
+b1n=0.000
+b2n=0.000
+b3n=0.000
+b1x=1.000
+b2x=1.000
+b3x=1.000
+b1ed=0.250
+wavecode_0_enabled=1
+wavecode_0_samples=512
+wavecode_0_sep=0
+wavecode_0_bSpectrum=1
+wavecode_0_bUseDots=0
+wavecode_0_bDrawThick=1
+wavecode_0_bAdditive=0
+wavecode_0_scaling=1.00000
+wavecode_0_smoothing=0.00000
+wavecode_0_r=1.000
+wavecode_0_g=1.000
+wavecode_0_b=1.000
+wavecode_0_a=1.000
+wave_0_per_point1=k = int(sample*511 + 0.5);
+wave_0_per_point2=lv = abs(value1); rv = abs(value2);
+wave_0_per_point3=reg40 = max(reg40, max(lv, rv));
+wave_0_per_point4=reg41 = reg41 + (lv + rv)*below(k, 6.5)*above(k, 0.5);
+wave_0_per_point5=reg42 = reg42 + lv + rv;
+wave_0_per_point6=v = (log(max(k, 1) + 2) - 1.0986)/(6.2403 - 1.0986);
+wave_0_per_point7=x = q11;
+wave_0_per_point8=y = 0.5 + (v - 0.5)*q12;
+wave_0_per_point9=r = min(pow(lv*q10, 0.6), 1);
+wave_0_per_point10=g = min(pow(rv*q10, 0.6), 1);
+wave_0_per_point11=b = 0; a = 1;
+per_frame_init_1=mark = 0.0001; bmark = 0.01; lmark = 0.01; bsm = 0; lsm = 0; camz = 0; flow = 0; yaw = 0;
+per_frame_1=dt = 1/max(fps, 15);
+per_frame_2=smax = reg40; bnow = reg41; lnow = reg42;
+per_frame_3=reg40 = 0; reg41 = 0; reg42 = 0;
+per_frame_4=mark = max(max(mark*pow(0.5, dt/12), smax), 0.0001);
+per_frame_5=bmark = max(max(bmark*pow(0.5, dt/12), bnow), 0.01);
+per_frame_6=lmark = max(max(lmark*pow(0.5, dt/12), lnow), 0.01);
+per_frame_7=brel = min(bnow/bmark, 1);
+per_frame_8=lrel = min(lnow/lmark, 1);
+per_frame_9=bsm = max(bsm*pow(0.5, dt/0.18), brel);
+per_frame_10=lsm = lsm + (lrel - lsm)*min(dt*3, 1);
+per_frame_11=camz = camz + dt*(0.25 + 1.1*lsm)*above(lrel, 0.002);
+per_frame_12=flow = flow + dt*(0.35 + 0.9*lsm)*above(lrel, 0.002);
+per_frame_13=q1 = camz;
+per_frame_14=q2 = 1.5*sin(camz*0.11) + 0.8*sin(camz*0.27 + 1.7);
+per_frame_15=ahead = camz + 4;
+per_frame_16=slope = (1.5*sin(ahead*0.11) + 0.8*sin(ahead*0.27 + 1.7) - q2)/4;
+per_frame_17=yaw = yaw + (atan(slope)*0.8 - yaw)*min(dt*2, 1);
+per_frame_18=q3 = cos(yaw); q4 = sin(yaw);
+per_frame_19=q5 = bsm; q6 = lsm; q7 = flow;
+per_frame_20=q10 = 1/mark;
+per_frame_21=q11 = 2.5/max(pixelsx, 16);
+per_frame_22=q12 = min(aspectx, aspecty)/max(aspectx, aspecty);
+warp_1=`shader_body
+warp_2=`{
+warp_3=`    // Everything moves one pixel along, a little dimmer.
+warp_4=`    float2 from = uv_orig - float2(1.5, 0.5)*texsize.zw;
+warp_5=`    ret = tex2D(sampler_main, from).xyz*0.996;
+warp_6=`}
+comp_1=`float hash21(float2 p)
+comp_2=`{
+comp_3=`    float3 q = frac(float3(p.x, p.y, p.x)*0.1031);
+comp_4=`    q += dot(q, q.yzx + 33.33);
+comp_5=`    return frac((q.x + q.y)*q.z);
+comp_6=`}
+comp_7=`
+comp_8=`float vnoise(float2 p)
+comp_9=`{
+comp_10=`    float2 i = floor(p);
+comp_11=`    float2 f = frac(p);
+comp_12=`    f = f*f*(3.0 - 2.0*f);
+comp_13=`    return lerp(lerp(hash21(i), hash21(i + float2(1.0, 0.0)), f.x),
+comp_14=`                lerp(hash21(i + float2(0.0, 1.0)), hash21(i + float2(1.0, 1.0)), f.x), f.y);
+comp_15=`}
+comp_16=`
+comp_17=`float fbm(float2 p)
+comp_18=`{
+comp_19=`    float s = 0.0;
+comp_20=`    float w = 0.5;
+comp_21=`    for (int i = 0; i < (int)(4.0 + saturate(-texsize.x)); i++)
+comp_22=`    {
+comp_23=`        s += w*vnoise(p);
+comp_24=`        p = p*2.03 + 17.1;
+comp_25=`        w *= 0.5;
+comp_26=`    }
+comp_27=`    return s;
+comp_28=`}
+comp_29=`
+comp_30=`// The canyon's middle line.
+comp_31=`float cpath(float z)
+comp_32=`{
+comp_33=`    return 1.5*sin(z*0.11) + 0.8*sin(z*0.27 + 1.7);
+comp_34=`}
+comp_35=`
+comp_36=`// How far the open air reaches inside the canyon at this place, seen from the middle line: the
+comp_37=`// distance to the wall on the side the place is on, less how far out the place is. Above the rim
+comp_38=`// there is no wall. Positive is open air.
+comp_39=`float openair(float3 p)
+comp_40=`{
+comp_41=`    float d = p.x - cpath(p.z);
+comp_42=`    float sd = d < 0.0 ? -1.0 : 1.0;
+comp_43=`    float w = 1.15 + 0.24*p.y + 0.14*sin(p.z*0.9 + p.y*1.7 + sd*2.0)*sin(p.z*0.37 + sd)
+comp_44=`            + 0.05*sin(p.y*14.0);
+comp_45=`    float rim = 4.6 + 0.6*sin(p.z*0.4 + sd*2.0) + 0.3*sin(p.z*1.3 + sd*5.0);
+comp_46=`    return p.y > rim ? 1.0 : w - abs(d);
+comp_47=`}
+comp_48=`
+comp_49=`float3 skycol(float3 rd)
+comp_50=`{
+comp_51=`    float up = saturate(rd.y*1.5 + 0.15);
+comp_52=`    float3 c = lerp(float3(0.34, 0.17, 0.20), float3(0.02, 0.03, 0.10), up);
+comp_53=`    float2 sp = rd.xy/max(rd.z, 0.05)*170.0;
+comp_54=`    float st = hash21(floor(sp));
+comp_55=`    float2 sf = frac(sp) - 0.5;
+comp_56=`    c += smoothstep(0.9965, 1.0, st)*smoothstep(0.45, 0.0, length(sf))*up*1.4;
+comp_57=`    return c;
+comp_58=`}
+comp_59=`
+comp_60=`// How far along a ray the first wall is, or -1 if it reaches the sky.
+comp_61=`float wallat(float3 ro, float3 rd)
+comp_62=`{
+comp_63=`    float ta = 0.0;
+comp_64=`    float tb = 0.0;
+comp_65=`    float met = 0.0;
+comp_66=`    for (int i = 0; i < (int)(52.0 + saturate(-texsize.x)); i++)
+comp_67=`    {
+comp_68=`        float tt = 0.16*(exp(float(i)*0.112) - 1.0);
+comp_69=`        float o = openair(ro + rd*tt);
+comp_70=`        if (met < 0.5)
+comp_71=`        {
+comp_72=`            if (o < 0.0) { met = 1.0; tb = tt; } else { ta = tt; }
+comp_73=`        }
+comp_74=`    }
+comp_75=`    if (met >= 0.5)
+comp_76=`    {
+comp_77=`        for (int j = 0; j < (int)(5.0 + saturate(-texsize.x)); j++)
+comp_78=`        {
+comp_79=`            float tm = 0.5*(ta + tb);
+comp_80=`            if (openair(ro + rd*tm) < 0.0) { tb = tm; } else { ta = tm; }
+comp_81=`        }
+comp_82=`    }
+comp_83=`    return met < 0.5 ? -1.0 : tb;
+comp_84=`}
+comp_85=`
+comp_86=`// What is seen along a ray that does not meet the river: the wall at distance tb, or the sky.
+comp_87=`float3 seen(float3 ro, float3 rd, float tb)
+comp_88=`{
+comp_89=`    float3 color = skycol(rd);
+comp_90=`    if (tb >= 0.0)
+comp_91=`    {
+comp_92=`    float3 p = ro + rd*tb;
+comp_93=`    float d = p.x - cpath(p.z);
+comp_94=`    float sd = d < 0.0 ? -1.0 : 1.0;
+comp_95=`    float rim = 4.6 + 0.6*sin(p.z*0.4 + sd*2.0) + 0.3*sin(p.z*1.3 + sd*5.0);
+comp_96=`    float v = saturate(p.y/rim);
+comp_97=`
+comp_98=`    // The layers: level, but sagging and wandering a little, the same on both sides.
+comp_99=`    float vv = v + 0.05*(fbm(float2(p.z*0.30, p.y*0.7)) - 0.5) + 0.012*sin(p.z*0.21);
+comp_100=`    float band = floor(vv*42.0);
+comp_101=`    float bh = hash21(float2(band, 3.0));
+comp_102=`    float edge = abs(frac(vv*42.0) - 0.5)*2.0;
+comp_103=`    float grainy = fbm(float2(p.z*2.3 + sd*31.0, p.y*9.0));
+comp_104=`    float3 rock = lerp(float3(0.40, 0.19, 0.13), float3(0.80, 0.55, 0.36), bh);
+comp_105=`    rock *= (0.72 + 0.28*grainy)*(1.0 - 0.35*smoothstep(0.75, 1.0, edge));
+comp_106=`    // Dusk: a little cold light from the sky, more near the rim.
+comp_107=`    float3 col = rock*float3(0.50, 0.56, 0.85)*(0.09 + 0.34*v*sqrt(v));
+comp_108=`
+comp_109=`    // The sound in the rock. Distance along the canyon is age.
+comp_110=`    float along = max(p.z - q1, 0.0);
+comp_111=`    float2 rec = float2((3.0 + along*30.0)*texsize.z, 1.0 - saturate(vv));
+comp_112=`    float2 onepx = float2(1.5*texsize.z, 0.0);
+comp_113=`    float3 heard = (tex2Dlod(sampler_main, float4(rec, 0.0, 0.0)).xyz*2.0 + tex2Dlod(sampler_main, float4(rec + onepx, 0.0, 0.0)).xyz
+comp_114=`                    + tex2Dlod(sampler_main, float4(rec - onepx, 0.0, 0.0)).xyz)*0.25;
+comp_115=`    // What is sounding this instant, read for every distance at once.
+comp_116=`    float3 live = tex2Dlod(sampler_main, float4(4.0*texsize.z, rec.y, 0.0, 0.0)).xyz;
+comp_117=`    float sn = sd < 0.0 ? live.x : live.y;
+comp_118=`    float3 soft = (tex2Dlod(sampler_blur1, float4(rec, 0.0, 0.0)).xyz*_c5.x + _c5.y);
+comp_119=`    float s = sd < 0.0 ? heard.x : heard.y;
+comp_120=`    float sb = sd < 0.0 ? soft.x : soft.y;
+comp_121=`    float3 hue = lerp(float3(1.00, 0.30, 0.08), float3(1.00, 0.74, 0.30), smoothstep(0.0, 0.5, vv));
+comp_122=`    hue = lerp(hue, float3(0.55, 0.80, 1.00), smoothstep(0.5, 1.0, vv));
+comp_123=`    float gone = exp(-along*0.05);
+comp_124=`    // Each layer takes the light in its own measure, and the seams between layers stay dark, so
+comp_125=`    // the sound shows as lit layers and not as a glow laid over the rock.
+comp_126=`    float takes = (0.35 + 0.95*bh)*(1.0 - 0.65*smoothstep(0.55, 1.0, edge))*(0.75 + 0.25*grainy);
+comp_127=`    // A note lights its layer the whole length of the canyon at the moment it sounds; what stays
+comp_128=`    // behind in the rock afterwards is the part that moves away.
+comp_129=`    col += hue*(pow(s, 1.5)*2.2*takes + sb*0.45)*gone;
+comp_130=`    col += hue*pow(sn, 1.8)*3.4*takes*exp(-along*0.02);
+comp_131=`
+comp_132=`    // Air.
+comp_133=`    float air = 1.0 - exp(-tb*0.022);
+comp_134=`        color = lerp(col, float3(0.10, 0.07, 0.11), air);
+comp_135=`    }
+comp_136=`    return color;
+comp_137=`}
+comp_138=`
+comp_139=`shader_body
+comp_140=`{
+comp_141=`    float2 p = float2((uv.x - 0.5)/q12, 0.5 - uv.y);
+comp_142=`    float3 rd = normalize(float3(p.x, p.y + 0.16, 0.85));
+comp_143=`    rd.xz = float2(rd.x*q3 + rd.z*q4, rd.z*q3 - rd.x*q4);
+comp_144=`    float3 ro = float3(q2, 0.55, q1);
+comp_145=`
+comp_146=`    float3 col = 0.0;
+comp_147=`    float3 rayOrigin = ro, rayDirection = rd;
+comp_148=`    float waterDistance = 0.0;
+comp_149=`    bool reflectWater = false;
+comp_150=`    for (int ray = 0; ray < (int)(2.0 + saturate(-texsize.x)); ray++)
+comp_151=`    {
+comp_152=`        if (ray == 0 || reflectWater)
+comp_153=`        {
+comp_154=`            float wall = wallat(rayOrigin, rayDirection);
+comp_155=`            float3 viewColor = seen(rayOrigin, rayDirection, wall);
+comp_156=`            if (ray == 0)
+comp_157=`            {
+comp_158=`                col = viewColor;
+comp_159=`                if (rd.y < 0.0)
+comp_160=`                {
+comp_161=`                    float tf = -ro.y/rd.y;
+comp_162=`                    float3 pf = ro + rd*tf;
+comp_163=`                    if ((wall < 0.0 || tf < wall) && openair(pf + float3(0.0, 0.01, 0.0)) > 0.0)
+comp_164=`                    {
+comp_165=`                        float2 wv = float2(pf.x*3.1, pf.z*1.7 + q7*2.0);
+comp_166=`                        float amp = 0.025 + 0.11*q5;
+comp_167=`                        float2 rip = amp*float2(sin(wv.y*2.3 + sin(wv.x*1.3)) + 0.6*sin(wv.x*3.7 - wv.y*1.1),
+comp_168=`                                                sin(wv.y*1.4 + wv.x*0.6) + 0.6*sin(wv.y*4.1));
+comp_169=`                        rayDirection = normalize(float3(rd.x + rip.x, -rd.y + abs(rip.y)*0.5, rd.z));
+comp_170=`                        rayOrigin = pf + float3(0.0, 0.02, 0.0);
+comp_171=`                        waterDistance = tf;
+comp_172=`                        reflectWater = true;
+comp_173=`                    }
+comp_174=`                }
+comp_175=`            }
+comp_176=`            else
+comp_177=`            {
+comp_178=`                float fres = 0.35 + 0.65*pow(1.0 - saturate(-rd.y), 3.0);
+comp_179=`                float3 water = float3(0.012, 0.022, 0.030) + viewColor*fres*0.85;
+comp_180=`                float air = 1.0 - exp(-waterDistance*0.022);
+comp_181=`                col = lerp(water, float3(0.10, 0.07, 0.11), air);
+comp_182=`            }
+comp_183=`        }
+comp_184=`    }
+comp_185=`
+comp_186=`    ret = col;
+comp_187=`}
