@@ -5152,7 +5152,8 @@ bool CPlugin::LoadShaderFromMemory( const char* szOrigShaderText, char* szFn, ch
     bool retried = false;
     bool crashed = false;
     std::string diagnostics;
-    auto reportFailure = [&](HRESULT hr, const char* reason)
+    std::string finalDiagnostics;
+    auto reportFailure = [&](HRESULT hr, const char* reason, bool creationFailed = false)
     {
         char header[512];
         sprintf_s(header, "%s %s shader (%s, HRESULT 0x%08lX)\r\n%s\r\n",
@@ -5177,19 +5178,65 @@ bool CPlugin::LoadShaderFromMemory( const char* szOrigShaderText, char* szFn, ch
                 saved = false;
         }
 
-        std::wstring message;
-        if (saved)
-            message = L"Full shader error log saved to\n" + path + L"\n\n";
+        wchar_t heading[256] = {};
+        if (creationFailed)
+            wasabiApiLangString(IDS_ERROR_CREATING_SHADER, heading, _countof(heading));
         else
-            message = L"Could not save the full shader error log to\n" + path + L"\n\n";
+            swprintf_s(heading, wasabiApiLangString(IDS_ERROR_COMPILING_X_X_SHADER), profile, szWhichShader);
+        std::wstring message = heading;
+        message += L"\n";
 
-        wchar_t preview[801] = {};
-        const int length = (int)(log.size() > 700 ? 700 : log.size());
-        const int converted = MultiByteToWideChar(CP_ACP, 0, log.data(), length, preview, 800);
-        if (converted > 0)
-            message.append(preview, converted);
-        if (log.size() > 700)
-            message += L"...";
+        std::wstring footer;
+        if (saved)
+            footer = L"\n\nFull log: " + (bHardErrors ? path : std::wstring(name));
+        else
+            footer = L"\n\nCould not save the shader error log.";
+
+        // The timed overlay has room for 511 characters plus the terminator.
+        // Add complete lines and leave room for the log location.
+        constexpr size_t overlayLimit = 511;
+        const size_t previewLimit = bHardErrors ? overlayLimit : overlayLimit - footer.size();
+        if (model4)
+            message += L"Direct3D 9 supports up to ps_3_0.\n";
+        if (creationFailed || crashed || finalDiagnostics.empty())
+        {
+            wchar_t detail[128] = {};
+            MultiByteToWideChar(CP_ACP, 0, reason, -1, detail, _countof(detail));
+            message += detail;
+            message += L"\n";
+        }
+        size_t offset = 0;
+        for (int lines = 0; lines < 3 && offset < finalDiagnostics.size();)
+        {
+            const size_t lineEnd = finalDiagnostics.find_first_of("\r\n", offset);
+            std::string line = finalDiagnostics.substr(offset,
+                lineEnd == std::string::npos ? std::string::npos : lineEnd - offset);
+            offset = lineEnd == std::string::npos ? finalDiagnostics.size() :
+                finalDiagnostics.find_first_not_of("\r\n", lineEnd);
+            if (line.empty())
+                continue;
+
+            // D3DX labels the in-memory source with an absolute path.
+            // Keep the source position and error at the front of the overlay.
+            const size_t memory = line.find("memory(");
+            if (memory != std::string::npos &&
+                (memory == 0 || line[memory - 1] == '\\' || line[memory - 1] == '/') &&
+                line.find("): ") != std::string::npos && memory < line.find("): "))
+                line.erase(0, memory + sizeof("memory") - 1);
+
+            wchar_t text[overlayLimit + 1] = {};
+            if (line.size() > overlayLimit)
+                break;
+            const int count = MultiByteToWideChar(CP_ACP, 0, line.data(), (int)line.size(), text, _countof(text));
+            if (count <= 0 || message.size() + count + 1 > previewLimit)
+                break;
+            message.append(text, count);
+            message += L"\n";
+            ++lines;
+        }
+        if (!message.empty() && message.back() == L'\n')
+            message.pop_back();
+        message += footer;
         dumpmsg(&message[0]);
         if (bHardErrors)
             MessageBoxW(GetPluginWindow(), message.c_str(), wasabiApiLangString(IDS_MILKDROP_ERROR, title, 64),
@@ -5226,6 +5273,7 @@ bool CPlugin::LoadShaderFromMemory( const char* szOrigShaderText, char* szFn, ch
 
     auto compile = [&]() -> HRESULT
     {
+        finalDiagnostics.clear();
         LPD3DXBUFFER errors = nullptr;
         HRESULT hr = D3DXCompileShaderNoCrash(szShaderText, len, nullptr, nullptr, szFn,
             profile, flags, &pShaderByteCode, &errors, ppConstTable, &crashed);
@@ -5236,7 +5284,8 @@ bool CPlugin::LoadShaderFromMemory( const char* szOrigShaderText, char* szFn, ch
             {
                 diagnostics += profile;
                 diagnostics += ":\r\n";
-                diagnostics.append(text, strnlen(text, errors->GetBufferSize()));
+                finalDiagnostics.assign(text, strnlen(text, errors->GetBufferSize()));
+                diagnostics += finalDiagnostics;
                 diagnostics += "\r\n";
             }
             errors->Release();
@@ -5273,7 +5322,7 @@ bool CPlugin::LoadShaderFromMemory( const char* szOrigShaderText, char* szFn, ch
         {
             SafeRelease(pShaderByteCode);
             SafeRelease((*ppConstTable));
-            return reportFailure(hr, "Direct3D could not create the shader.");
+            return reportFailure(hr, "Direct3D could not create the shader.", true);
         }
     }
     if (cacheable)
