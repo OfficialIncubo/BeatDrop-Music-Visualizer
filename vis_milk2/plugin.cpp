@@ -823,14 +823,57 @@ namespace
 
 extern "C" EelFunction* prjm_eval_compiler_get_function(NSEEL_VMCTX vm, const char* name);
 
-NSEEL_CODEHANDLE CompileEelWithSoundFallback(NSEEL_VMCTX vm, char* code)
+static std::string RewriteBareEelFunctionNames(NSEEL_VMCTX vm, std::string_view text)
 {
-    if (!vm || !code)
-        return nullptr;
+    std::string rewritten;
+    size_t copied = 0;
+    for (size_t pos = SkipEelTrivia(text, 0); pos != std::string_view::npos; pos = SkipEelTrivia(text, pos))
+    {
+        if (text[pos] == '\'' || text[pos] == '"')
+        {
+            const char quote = text[pos++];
+            while (pos < text.size() && text[pos] != quote)
+            {
+                if (text[pos] == '\\' && pos + 1 < text.size()) ++pos;
+                ++pos;
+            }
+            if (pos < text.size()) ++pos;
+            continue;
+        }
+        if (eelWordChars.find(text[pos]) == std::string_view::npos)
+        {
+            ++pos;
+            continue;
+        }
 
-    // Preserve the stock compiler path, including any native sound() support.
-    if (auto compiled = NSEEL_code_compile(vm, code))
-        return compiled;
+        size_t end = text.find_first_not_of(eelWordChars, pos);
+        if (end == std::string_view::npos) end = text.size();
+        const size_t next = SkipEelTrivia(text, end);
+        if ((pos == 0 || (text[pos - 1] != '.' && text[pos - 1] != '$')) &&
+            (end == text.size() || text[end] != '.') &&
+            (next == std::string_view::npos || text[next] != '('))
+        {
+            std::string name(text.substr(pos, end - pos));
+            for (char& ch : name)
+                if (ch >= 'A' && ch <= 'Z') ch += 'a' - 'A';
+            if (prjm_eval_compiler_get_function(vm, name.c_str()))
+            {
+                rewritten.append(text.substr(copied, pos - copied));
+                // Use the same alias in init and per-frame code sharing a VM.
+                rewritten += "__beatdrop_bare_";
+                rewritten += name;
+                copied = end;
+            }
+        }
+        pos = end;
+    }
+    if (copied)
+        rewritten.append(text.substr(copied));
+    return rewritten;
+}
+
+static NSEEL_CODEHANDLE CompileEelSoundCalls(NSEEL_VMCTX vm, char* code)
+{
 
     // projectM-eval tokenizes a registered name as a function even when there
     // is no parenthesis. Preserve bare variables named "sound" in old presets.
@@ -892,6 +935,28 @@ NSEEL_CODEHANDLE CompileEelWithSoundFallback(NSEEL_VMCTX vm, char* code)
     memcpy(vm, &originalHead, sizeof(originalHead));
 
     return handle;
+}
+
+NSEEL_CODEHANDLE CompileEelWithSoundFallback(NSEEL_VMCTX vm, char* code)
+{
+    if (!vm || !code)
+        return nullptr;
+
+    if (auto compiled = NSEEL_code_compile(vm, code))
+        return compiled;
+
+    // The evaluator treats a registered function name as reserved even without
+    // parentheses. MilkDrop presets can also use those names as variables.
+    std::string rewritten = RewriteBareEelFunctionNames(vm, code);
+    if (!rewritten.empty())
+        if (auto compiled = NSEEL_code_compile(vm, rewritten.data()))
+            return compiled;
+
+    if (auto compiled = CompileEelSoundCalls(vm, rewritten.empty() ? code : rewritten.data()))
+        return compiled;
+
+    // Diagnostics are mapped against the original source, not a longer alias.
+    return rewritten.empty() ? nullptr : NSEEL_code_compile(vm, code);
 }
 
 void NSEEL_HOSTSTUB_EnterMutex() {}
