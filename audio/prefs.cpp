@@ -114,7 +114,8 @@ CPrefs::CPrefs(int argc, LPCWSTR argv[], HRESULT &hr)
                 return;
             }
 
-            // open default device if not specified
+            // BeatDrop resolves its saved endpoint on the capture thread.
+            if (argc == 1) { hr = S_OK; return; }
             if (NULL == m_pMMDevice) {
                 hr = get_default_device(&m_pMMDevice);
                 if (FAILED(hr)) {

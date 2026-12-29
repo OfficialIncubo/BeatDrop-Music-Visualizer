@@ -813,10 +813,26 @@ static void ShowTrayContextMenu(const ContextMenuRequest& request)
 	AppendMenuW(menu, MF_STRING, TRAY_MENU_RESET_TIME, L"Reset time variable");
 	AppendMenuW(menu, MF_STRING | (g_plugin.m_bFreezeBeatDetection ? MF_CHECKED : MF_UNCHECKED),
 		TRAY_MENU_FREEZE_BEAT, L"Freeze beat detection");
-	AppendMenuW(menu, MF_STRING, TRAY_MENU_AUDIO_DEVICE,
-		g_plugin.m_bCaptureMic ? L"Switch to speaker device" : L"Switch to microphone device");
-	AppendMenuW(menu, MF_STRING | (request.recording ? MF_GRAYED : 0), TRAY_MENU_EXPORT_SDR, L"Convert a video to SDR MP4...");
-	AppendMenuW(menu, MF_STRING, TRAY_MENU_RECORD, request.recording ? L"Stop recording" : L"Start recording");
+    const UINT audioBase = desktopMonitorBase + static_cast<UINT>(desktopMonitors.size());
+    const auto sources = ListAudioSources();
+    const auto selectedAudio = CurrentAudioSource();
+    if (HMENU audioMenu = CreatePopupMenu()) {
+        bool found = false;
+        for (size_t i = 0; i < sources.size(); ++i) {
+            const auto& item = sources[i];
+            if (i == 2 || (i > 2 && item.source.microphone != sources[i-1].source.microphone))
+                AppendMenuW(audioMenu, MF_SEPARATOR, 0, nullptr);
+            const bool checked = selectedAudio.microphone == item.source.microphone && selectedAudio.id == item.source.id;
+            found |= checked;
+            AppendMenuW(audioMenu, MF_STRING | (checked ? MF_CHECKED : 0), audioBase + i, item.label.c_str());
+        }
+        if (!found)
+            AppendMenuW(audioMenu, MF_GRAYED | MF_CHECKED, 0, selectedAudio.microphone
+                ? L"[IN] Saved device unavailable (default microphone)"
+                : L"[OUT] Saved device unavailable (default speaker)");
+        if (!AppendMenuW(menu, MF_POPUP, reinterpret_cast<UINT_PTR>(audioMenu), L"Audio source"))
+            DestroyMenu(audioMenu);
+    }
 	AppendMenuW(menu, MF_STRING, TRAY_MENU_SCREENSHOT, L"Save screenshot");
 	AppendMenuW(menu, MF_SEPARATOR, 0, NULL);
 	AppendMenuW(menu, MF_STRING, TRAY_MENU_PLAY, L"Play");
@@ -865,6 +881,11 @@ static void ShowTrayContextMenu(const ContextMenuRequest& request)
     {
         const auto& id = desktopMonitors[command - desktopMonitorBase].id;
         SendMessageW(hwnd, WM_TRAY_MENU_COMMAND, TRAY_MENU_DESKTOP_SELECT, reinterpret_cast<LPARAM>(&id));
+    }
+    else if (command >= audioBase && command - audioBase < sources.size())
+    {
+        const auto& source = sources[command - audioBase].source;
+        SendMessageW(hwnd, WM_TRAY_MENU_COMMAND, TRAY_MENU_AUDIO_DEVICE, reinterpret_cast<LPARAM>(&source));
     }
     else if (command != 0)
         PostMessageW(hwnd, WM_TRAY_MENU_COMMAND, command, 0);
@@ -1130,11 +1151,11 @@ static void ExecuteTrayMenuCommand(HWND hwnd, UINT command, LPARAM value)
 		g_plugin.ResetTimeVariable();
 	else if (command == TRAY_MENU_FREEZE_BEAT)
 		g_plugin.ToggleBeatDetectionFreeze(false);
-	else if (command == TRAY_MENU_AUDIO_DEVICE)
-	{
-		g_plugin.m_bCaptureMic = !g_plugin.m_bCaptureMic;
-		NotifyAudioCaptureSourceChanged();
-	}
+    else if (command == TRAY_MENU_AUDIO_DEVICE && value)
+    {
+        if (!SelectAudioSource(*reinterpret_cast<const AudioSource*>(value), g_plugin.GetConfigIniFile()))
+            g_plugin.AddErrorNotif(L"Could not save the audio source to beatdrop.ini.");
+    }
     else if (command == TRAY_MENU_EXPORT_SDR)
     {
         if (sdrPicker.valid()) return;

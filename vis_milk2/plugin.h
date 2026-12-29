@@ -571,7 +571,6 @@ public:
         int         m_nTrebEnd = 20000;
         float       m_nFFTShaderScaling = .175;
         float       m_nFFTShaderNoiseFloor = .03;
-        std::atomic<bool> m_bCaptureMic{false}; // false = default output, true = default input
         bool        m_IsAMD = false;
 
     	// Applies a hardcut mode selected outside the keyboard handler (for example,

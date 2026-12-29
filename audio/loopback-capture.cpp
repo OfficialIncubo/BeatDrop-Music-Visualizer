@@ -12,7 +12,7 @@
 #pragma comment(lib, "ole32.lib")
 #pragma comment(lib, "avrt.lib")
 
-extern bool GetCaptureMicFlag();
+
 
 namespace
 {
@@ -352,19 +352,15 @@ DWORD WINAPI LoopbackCaptureThreadFunction(LPVOID pContext) {
     CoUninitializeOnExit cuoe;
 
     AudioDeviceHandler handler;
-    const HRESULT deviceInit = handler.Initialize();
-    if (FAILED(deviceInit))
-        LOG(L"Audio device monitoring could not initialize: hr = 0x%08x", deviceInit);
-
-    DWORD retryDelayMs = 100;
+    handler.source = CurrentAudioSource();
+    DWORD retryDelayMs = 0;
     DWORD recoveryMinimumMs = 0;
     DWORD eventRetryMs = initialModeRetryMs;
     DWORD shortPeriodRetryMs = initialModeRetryMs;
     unsigned shortPeriodRetries = 0;
     SpeakerPeriodTrial speakerTrial;
-    bool reacquireDevice = false;
-    bool hasStarted = false;
-    bool microphone = GetCaptureMicFlag();
+    bool reacquireDevice = !pArgs->pMMDevice;
+    bool microphone = handler.source.microphone;
     shortPeriodStatus[microphone].store(ShortPeriodStatus::Available);
     shortPeriodAttempts[microphone].store(0);
     const bool keepLegacyFormat = pArgs->hFile || pArgs->bInt16;
@@ -374,7 +370,7 @@ DWORD WINAPI LoopbackCaptureThreadFunction(LPVOID pContext) {
         if (reacquireDevice) {
             // Give reconfiguring drivers a period and pace retries for a
             // missing or inaccessible endpoint independently of its period.
-            const DWORD delay = microphone == GetCaptureMicFlag()
+            const DWORD delay = !handler.SelectionChanged()
                 ? (std::max)(retryDelayMs, recoveryMinimumMs) : 0;
             const HANDLE events[]{pArgs->hStopEvent, SourceChangeEvent()};
             const DWORD waitResult = WaitForMultipleObjects(events[1] ? 2 : 1, events, FALSE, delay);
@@ -394,20 +390,19 @@ DWORD WINAPI LoopbackCaptureThreadFunction(LPVOID pContext) {
                 pArgs->pMMDevice = NULL;
             }
 
-            const bool nextMicrophone = GetCaptureMicFlag();
-            if (microphone != nextMicrophone) {
-                microphone = nextMicrophone;
+            if (handler.SelectionChanged()) {
+                handler.source = CurrentAudioSource();
+                microphone = handler.source.microphone;
                 preferred = mode = PreferredMode(microphone, keepLegacyFormat);
                 eventRetryMs = shortPeriodRetryMs = initialModeRetryMs;
                 shortPeriodRetries = 0;
                 shortPeriodStatus[microphone].store(ShortPeriodStatus::Available);
                 shortPeriodAttempts[microphone].store(0);
             }
-            // Retry creating the enumerator too if the audio service was unavailable.
-            if (!handler.m_pEnumerator) handler.Initialize();
-            const HRESULT recoveryHr = handler.ResetToDefaultDevice(
-                &pArgs->pMMDevice, microphone ? eCapture : eRender);
+            const HRESULT recoveryHr = handler.Resolve(&pArgs->pMMDevice);
             if (FAILED(recoveryHr)) {
+                // Let the UI open even without an active endpoint.
+                SetEvent(pArgs->hStartedEvent);
                 pArgs->hr = recoveryHr;
                 recoveryMinimumMs = reconnectDelayMs;
                 continue;
@@ -449,7 +444,6 @@ DWORD WINAPI LoopbackCaptureThreadFunction(LPVOID pContext) {
         );
         activeCaptureMode[microphone].store(CaptureMode::Inactive);
         shortPeriodDeadline[microphone].store(0);
-        hasStarted |= started;
 
         if (pArgs->hr == retryFasterCapture) {
             if (mode == CaptureMode::Timer) {
@@ -496,11 +490,13 @@ DWORD WINAPI LoopbackCaptureThreadFunction(LPVOID pContext) {
         }
 
         if (SUCCEEDED(pArgs->hr)) break;
+        // Leave the chooser accessible when permission or device activation fails.
+        if (!pArgs->hFile) SetEvent(pArgs->hStartedEvent);
 
         if (!IsRecoverableAudioClientError(pArgs->hr)) {
             // Once the app is running, a denied microphone or failed device
             // must leave the capture worker able to switch back to speakers.
-            if (!hasStarted || pArgs->hFile) break;
+            if (pArgs->hFile) break;
             recoveryMinimumMs = reconnectDelayMs;
         }
         if (GetTickCount64() - attemptBegan < healthCheckMs)
@@ -729,7 +725,7 @@ static HRESULT LoopbackCapture(
 
     for (;;) {
         const ULONGLONG now = GetTickCount64();
-        if (microphone != GetCaptureMicFlag()) {
+        if (handler.SelectionChanged()) {
             hr = AUDCLNT_E_DEVICE_INVALIDATED;
             break;
         }
@@ -739,14 +735,10 @@ static HRESULT LoopbackCapture(
             nextDeviceCheck = now + healthCheckMs;
 
             IMMDevice* newDevice = nullptr;
-            if (handler.m_pEnumerator) {
-                const HRESULT deviceCheck = microphone
-                    ? handler.m_pEnumerator->GetDefaultAudioEndpoint(eCapture, eConsole, &newDevice)
-                    : handler.CheckForDeviceChanges(&newDevice);
-                if (IsRecoverableAudioClientError(deviceCheck)) {
-                    hr = deviceCheck;
-                    break;
-                }
+            const HRESULT deviceCheck = handler.Resolve(&newDevice);
+            if (IsRecoverableAudioClientError(deviceCheck)) {
+                hr = deviceCheck;
+                break;
             }
             if (newDevice) {
                 ReleaseOnExit releaseDevice(newDevice);
@@ -758,7 +750,7 @@ static HRESULT LoopbackCapture(
                 CoTaskMemFree(currentId);
                 CoTaskMemFree(newId);
                 if (changed) {
-                    LOG(L"%s", L"Default audio endpoint changed; reopening capture");
+                    LOG(L"%s", L"Audio endpoint changed; reopening capture");
                     hr = AUDCLNT_E_DEVICE_INVALIDATED;
                     break;
                 }
@@ -898,7 +890,7 @@ static HRESULT LoopbackCapture(
             (waitResult < WAIT_OBJECT_0 + 2 || waitResult >= WAIT_OBJECT_0 + waitCount)) {
             return waitResult == WAIT_FAILED ? HRESULT_FROM_WIN32(GetLastError()) : E_UNEXPECTED;
         }
-        if (microphone != GetCaptureMicFlag()) {
+        if (handler.SelectionChanged()) {
             hr = AUDCLNT_E_DEVICE_INVALIDATED;
             break;
         }

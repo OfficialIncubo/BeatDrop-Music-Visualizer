@@ -46,3 +46,20 @@ struct ShortPeriodDetails {
 };
 
 bool ReadUnavailableShortPeriod(bool microphone, ShortPeriodDetails& details);
+
+#include <string>
+#include <vector>
+
+struct AudioSource {
+    bool microphone = false;
+    std::wstring id; // Empty follows the Windows console default for this flow.
+    unsigned revision = 0;
+};
+struct AudioSourceItem {
+    AudioSource source;
+    std::wstring label;
+};
+AudioSource CurrentAudioSource();
+std::vector<AudioSourceItem> ListAudioSources();
+void LoadAudioSource(const wchar_t* ini);
+bool SelectAudioSource(const AudioSource& source, const wchar_t* ini);

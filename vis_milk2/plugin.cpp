@@ -1663,6 +1663,7 @@ void CPlugin::MyReadConfig()
 
 	int n=0;
     wchar_t *pIni = GetConfigIniFile();
+    LoadAudioSource(pIni);
 
 	// ======================================
 	// SPOUT - save whether in DirectX11 (true) or DirectX 9 (false) mode, default true
@@ -9026,15 +9027,28 @@ LRESULT CPlugin::MyWindowProc(HWND hWnd, unsigned uMsg, WPARAM wParam, LPARAM lP
 
         case 'D':
             if (GetKeyState(VK_CONTROL) & 0x8000) {
-                // CTRL+D pressed → toggle capture device
-                m_bCaptureMic = !m_bCaptureMic;
-                NotifyAudioCaptureSourceChanged();
-                if (m_bCaptureMic) {
-                    AddNotif(L"Switched to input audio device (Microphone)");
+                // One source change per keypress.
+                if (lParam & (static_cast<LPARAM>(1) << 30))
+                    return 0;
+
+                const auto sources = ListAudioSources();
+                const auto current = CurrentAudioSource();
+                auto next = std::find_if(sources.begin(), sources.end(), [&](const AudioSourceItem& item) {
+                    return item.source.microphone == current.microphone && item.source.id == current.id;
+                });
+                if (next == sources.end() || ++next == sources.end())
+                    next = sources.begin();
+
+                if (!SelectAudioSource(next->source, GetConfigIniFile())) {
+                    AddErrorNotif(L"Could not save the audio source to beatdrop.ini.");
+                } else {
+                    std::wstring message = L"Audio source: " + next->label;
+                    // The menu doubles ampersands to display them literally.
+                    for (size_t pos = 0; (pos = message.find(L"&&", pos)) != std::wstring::npos; ++pos)
+                        message.erase(pos, 1);
+                    AddNotif(message.data());
                 }
-                else {
-                    AddNotif(L"Switched to output audio device (Speaker)");
-                }
+                return 0;
             }
             break;
 
@@ -13920,13 +13934,6 @@ void CPlugin::ShowMissingDirectXMessage()
         // open website in browser
         ShellExecuteA(NULL, "open", "https://www.microsoft.com/en-us/download/details.aspx?id=35", NULL, NULL, SW_SHOWNORMAL);
     }
-}
-
-// Audio capture remains owned by the plugin settings; the audio module calls
-// this lightweight accessor when choosing the default render/capture device.
-bool GetCaptureMicFlag()
-{
-    return g_plugin.m_bCaptureMic;
 }
 
 void CPlugin::ToggleRecording()
