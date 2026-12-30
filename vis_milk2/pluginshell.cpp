@@ -317,6 +317,8 @@ enum TrayMenuCommand
     TRAY_MENU_DESKTOP_PRIMARY = 2843,
     TRAY_MENU_DESKTOP_STRETCH = 2844,
     TRAY_MENU_DESKTOP_SELECT = 2845,
+    TRAY_MENU_REGISTER_MILK = 2846,
+    TRAY_MENU_REMOVE_MILK_REGISTRATION = 2847,
     TRAY_MENU_WEBCAM_DEVICE_BASE = 10000
 };
 
@@ -843,6 +845,9 @@ static void ShowTrayContextMenu(const ContextMenuRequest& request)
 	AppendMenuW(menu, MF_STRING, TRAY_MENU_SEEK_LEFT, L"Seek left");
 	AppendMenuW(menu, MF_STRING, TRAY_MENU_SEEK_RIGHT, L"Seek right");
 	AppendMenuW(menu, MF_SEPARATOR, 0, NULL);
+    AppendMenuW(menu, MF_STRING, TRAY_MENU_REGISTER_MILK, L"Register .milk files");
+    AppendMenuW(menu, MF_STRING, TRAY_MENU_REMOVE_MILK_REGISTRATION, L"Remove .milk registration");
+    AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
 	AppendMenuW(menu, MF_STRING, TRAY_MENU_EXIT, L"Exit");
 
 	POINT point;
@@ -1227,6 +1232,38 @@ static void ExecuteTrayMenuCommand(HWND hwnd, UINT command, LPARAM value)
 			ToggleTransparency(rendererWindow);
 		}
 	}
+    else if (command == TRAY_MENU_REGISTER_MILK || command == TRAY_MENU_REMOVE_MILK_REGISTRATION)
+    {
+        const bool enable = command == TRAY_MENU_REGISTER_MILK;
+        MilkRegistrationChange change;
+        const LSTATUS result = SetMilkFileRegistration(enable, change);
+        if (result == ERROR_SUCCESS)
+        {
+            switch (change)
+            {
+            case MilkRegistrationChange::Added:
+                g_plugin.AddNotif(L"Added Open with BeatDrop for .milk files in Explorer.");
+                break;
+            case MilkRegistrationChange::Updated:
+                g_plugin.AddNotif(L"Updated the .milk registration to use this copy of BeatDrop.");
+                break;
+            case MilkRegistrationChange::Removed:
+                g_plugin.AddNotif(L"BeatDrop's .milk registration was removed.");
+                break;
+            case MilkRegistrationChange::Unchanged:
+                g_plugin.AddNotif(enable ? L"This copy of BeatDrop is already registered for .milk files."
+                                         : L"BeatDrop's .milk registration is already removed.");
+                break;
+            }
+        }
+        else
+        {
+            wchar_t message[128];
+            swprintf_s(message, L"Could not %ls the .milk registration (Windows error %ld).",
+                       enable ? L"add" : L"remove", result);
+            g_plugin.AddErrorNotif(message);
+        }
+    }
 	else if (command == TRAY_MENU_EXIT)
 		PostMessage(hwnd, WM_CLOSE, 0, 0);
 

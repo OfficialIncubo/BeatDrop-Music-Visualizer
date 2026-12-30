@@ -3153,10 +3153,16 @@ int CPlugin::AllocateMyDX9Stuff()
     if (!m_bInitialPresetSelected)
     {
 		UpdatePresetList(true); //...just does its initial burst!
-        if (m_bEnablePresetStartup)
-            LoadPreset(m_szPresetStartup, 0.0f);
-        else
-            LoadRandomPreset(0.0f);
+        auto requestedPreset = std::move(m_startupPresetFile);
+        m_startupPresetFile.clear();
+        // Keep any file-open error visible while loading the normal fallback.
+        if (requestedPreset.empty() || !LoadPreset(requestedPreset.c_str(), 0.0f))
+        {
+            if (m_bEnablePresetStartup)
+                LoadPreset(m_szPresetStartup, 0.0f);
+            else
+                LoadRandomPreset(0.0f);
+        }
         if (m_bAutoLockPresetWhenNoMusic)
             m_bPresetLockedByUser = false;
         m_bInitialPresetSelected = true;
@@ -11475,10 +11481,10 @@ void CPlugin::CompilePresetShadersToFile(wchar_t* sPresetFile) {
     pState = NULL;
 }
 
-void CPlugin::LoadPreset(const wchar_t *szPresetFilename, float fBlendTime)
+bool CPlugin::LoadPreset(const wchar_t *szPresetFilename, float fBlendTime)
 {
     if (!szPresetFilename || !szPresetFilename[0])
-        return;
+        return false;
 
     // Use the extended Windows path form for presets beyond MAX_PATH.
     std::wstring presetPath(szPresetFilename);
@@ -11491,20 +11497,46 @@ void CPlugin::LoadPreset(const wchar_t *szPresetFilename, float fBlendTime)
     }
     const wchar_t *loadPresetFilename = presetPath.c_str();
 
-    // clear old error msg...
     if (m_nFramesSinceResize > 4)
-    	ClearErrors(ERR_PRESET);
+        ClearErrors(ERR_PRESET);
 
-    // make sure preset still exists.  (might not if they are using the "back"/fwd buttons
-    //  in RANDOM preset order and a file was renamed or deleted!)
-    if (GetFileAttributesW(loadPresetFilename) == 0xFFFFFFFF)
+    const DWORD attributes = GetFileAttributesW(loadPresetFilename);
+    if (presetPath.size() >= _countof(m_szCurrentPresetFile) ||
+        attributes == INVALID_FILE_ATTRIBUTES || (attributes & FILE_ATTRIBUTE_DIRECTORY))
     {
-        const wchar_t *p = wcsrchr(szPresetFilename, L'\\');
-        p = (p) ? p+1 : szPresetFilename;
-        wchar_t buf[1024];
-		swprintf(buf, wasabiApiLangString(IDS_ERROR_PRESET_NOT_FOUND_X), GetPresetDisplayName(p).c_str());
-        AddError(buf, 6.0f, ERR_PRESET, true);
-        return;
+        const auto separator = presetPath.find_last_of(L"\\/");
+        const auto name = presetPath.substr(separator == std::wstring::npos ? 0 : separator + 1, 255);
+        wchar_t message[1024];
+        swprintf_s(message, wasabiApiLangString(IDS_ERROR_PRESET_NOT_FOUND_X),
+                   GetPresetDisplayName(name.c_str()).c_str());
+        AddError(message, 6.0f, ERR_PRESET, true);
+        return false;
+    }
+
+    if (!wcscmp(m_pState->m_szDesc, INVALID_PRESET_DESC))
+        fBlendTime = 0;
+
+    // Import into the spare state first. Keep the current preset and its
+    // shaders active if the file disappears or fails to import.
+    DWORD applyFlags = STATE_ALL;
+    if (m_bWarpShaderLock) applyFlags &= ~STATE_WARP;
+    if (m_bCompShaderLock) applyFlags &= ~STATE_COMP;
+    if (!m_pNewState->Import(loadPresetFilename, GetTime(), m_pState, applyFlags))
+    {
+        m_nLoadingPreset = 0;
+        m_szLoadingPreset[0] = 0;
+        m_loadingTransition.reset();
+        m_pendingTransition.reset();
+        m_transitionFeedbackReady = false;
+        m_transitionFallback = false;
+        m_NewShaders.comp.Clear();
+        m_NewShaders.warp.Clear();
+        const auto separator = presetPath.find_last_of(L"\\/");
+        const auto name = GetPresetDisplayName(presetPath.c_str() +
+            (separator == std::wstring::npos ? 0 : separator + 1));
+        auto message = L"Could not read preset: " + name;
+        AddError(message.data(), 6.0f, ERR_PRESET, true);
+        return false;
     }
 
     if ( !m_bSequentialPresetOrder )
@@ -11527,75 +11559,45 @@ void CPlugin::LoadPreset(const wchar_t *szPresetFilename, float fBlendTime)
         }
     }
 
-    // if no preset was valid before, make sure there is no blend, because there is nothing valid to blend from.
-    if (!wcscmp(m_pState->m_szDesc, INVALID_PRESET_DESC))
-        fBlendTime = 0;
-
+    NumTotalPresetsLoaded++;
     if (fBlendTime == 0)
     {
         EndCustomTransition();
-        if (m_loadingTransition || m_pendingTransition || m_transitionFallback)
-        {
-            m_loadingTransition.reset();
-            m_pendingTransition.reset();
-            m_transitionFeedbackReady = false;
-            m_transitionFallback = false;
-            m_nLoadingPreset = 0;
-            m_NewShaders.comp.Clear();
-            m_NewShaders.warp.Clear();
-        }
-        // do it all NOW!
-	    if (wcscmp(loadPresetFilename, m_szCurrentPresetFile) != 0) //[sic]
-		    StringCchCopyW(m_szCurrentPresetFile, _countof(m_szCurrentPresetFile), loadPresetFilename);
+        m_loadingTransition.reset();
+        m_pendingTransition.reset();
+        m_transitionFeedbackReady = false;
+        m_transitionFallback = false;
+        m_nLoadingPreset = 0;
+        m_szLoadingPreset[0] = 0;
+        m_NewShaders.comp.Clear();
+        m_NewShaders.warp.Clear();
 
-	    CState *temp = m_pState;
-	    m_pState = m_pOldState;
-	    m_pOldState = temp;
-
-        DWORD ApplyFlags = STATE_ALL;
-        ApplyFlags ^= (m_bWarpShaderLock ? STATE_WARP : 0);
-        ApplyFlags ^= (m_bCompShaderLock ? STATE_COMP : 0);
-
-        m_pState->Import(loadPresetFilename, GetTime(), m_pOldState, ApplyFlags);
-
+        StringCchCopyW(m_szCurrentPresetFile, _countof(m_szCurrentPresetFile), loadPresetFilename);
+        std::swap(m_pOldState, m_pState);
+        std::swap(m_pState, m_pNewState);
         RandomizeBlendPattern();
-
-	    //if (fBlendTime >= 0.001f)
-		m_pState->StartBlendFrom(m_pOldState, GetTime(), fBlendTime);
-
-	    m_fPresetStartTime = GetTime();
-	    m_fNextPresetTime = -1.0f;		// flags UpdateTime() to recompute this
+        //if (fBlendTime >= 0.001f)
+        m_pState->StartBlendFrom(m_pOldState, GetTime(), fBlendTime);
+        m_fPresetStartTime = GetTime();
+        m_fNextPresetTime = -1.0f;		// flags UpdateTime() to recompute this
 
         m_OldShaders.comp.TakeFrom(m_shaders.comp);
         m_OldShaders.warp.TakeFrom(m_shaders.warp);
-
         LoadShaders(&m_shaders, m_pState, false, false);
         m_OldShaders.comp.Clear();
         m_OldShaders.warp.Clear();
-        NumTotalPresetsLoaded++;
         OnFinishedLoadingPreset();
     }
     else
     {
-        // set ourselves up to load the preset (and esp. compile shaders) a little bit at a time
         m_NewShaders.comp.Clear();
         m_NewShaders.warp.Clear();
-
-        DWORD ApplyFlags = STATE_ALL;
-        ApplyFlags ^= (m_bWarpShaderLock ? STATE_WARP : 0);
-        ApplyFlags ^= (m_bCompShaderLock ? STATE_COMP : 0);
-
-        // Import locked/omitted sections from the preset currently on screen.
-        // m_pOldState is the spare state here and may belong to an earlier
-        // preset, which makes soft cuts inherit stale code and parameters.
-        m_pNewState->Import(loadPresetFilename, GetTime(), m_pState, ApplyFlags);
-
-        m_nLoadingPreset = 1;   // this will cause LoadPresetTick() to get called over the next few frames...
-
+        m_nLoadingPreset = 1;
         m_fLoadingPresetBlendTime = fBlendTime;
         StringCchCopyW(m_szLoadingPreset, _countof(m_szLoadingPreset), loadPresetFilename);
-        NumTotalPresetsLoaded++;
     }
+
+    return true;
 }
 
 void CPlugin::OnFinishedLoadingPreset()

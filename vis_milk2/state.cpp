@@ -40,6 +40,7 @@ OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include <assert.h>
 #include <ctime>
 #include <string>
+#include <string_view>
 #include <cctype>
 #include "wasabi.h"
 #include "AMDDetection.h"
@@ -1833,15 +1834,37 @@ bool CState::Import(const wchar_t *szIniFile, float fTime, CState* pOldState, DW
     if (!pOldState)
         ApplyFlags = STATE_ALL;
 
-    if (ApplyFlags!=STATE_ALL && this != pOldState)
+    FILE* f = _wfopen(szIniFile, L"rb");
+    if (!f)
+        return false;
+
+    if (ApplyFlags != STATE_ALL && this != pOldState)
     {
-        assert(pOldState);
-        // in order to copy the old state, we have to byte copy it.
+        // Copy the locked settings without taking ownership of the active preset's VMs.
+        FreeVarsAndCode();
+        const auto frameVm = m_pf_eel;
+        const auto vertexVm = m_pv_eel;
+        NSEEL_VMCTX waveFrameVm[MAX_CUSTOM_WAVES];
+        NSEEL_VMCTX wavePointVm[MAX_CUSTOM_WAVES];
+        NSEEL_VMCTX shapeFrameVm[MAX_CUSTOM_SHAPES];
+        for (int i = 0; i < MAX_CUSTOM_WAVES; ++i) {
+            waveFrameVm[i] = m_wave[i].m_pf_eel;
+            wavePointVm[i] = m_wave[i].m_pp_eel;
+        }
+        for (int i = 0; i < MAX_CUSTOM_SHAPES; ++i)
+            shapeFrameVm[i] = m_shape[i].m_pf_eel;
+
         memcpy(this, pOldState, sizeof(CState));
-        // clear all the copied code pointers, WITHOUT actually freeing it (since ptrs were copied)
-        // so that the Default() call below won't release pOldState's copied pointers.
-        // [all expressions will be recompiled @ end of this fn, whether we updated them or not]
-        FreeVarsAndCode(false);
+
+        m_pf_eel = frameVm;
+        m_pv_eel = vertexVm;
+        for (int i = 0; i < MAX_CUSTOM_WAVES; ++i) {
+            m_wave[i].m_pf_eel = waveFrameVm[i];
+            m_wave[i].m_pp_eel = wavePointVm[i];
+        }
+        for (int i = 0; i < MAX_CUSTOM_SHAPES; ++i)
+            m_shape[i].m_pf_eel = shapeFrameVm[i];
+        FreeVarsAndCode(false); // Clear borrowed code handles before recompiling.
     }
 
     // apply defaults for the stuff we will overwrite.
@@ -1859,18 +1882,15 @@ bool CState::Import(const wchar_t *szIniFile, float fTime, CState* pOldState, DW
 	    // extract a description of the preset from the filename
 	    {
 		    // copy get the filename (without the path)
-		    const wchar_t *p = wcsrchr(szIniFile, '\\');
-		    if (p==NULL) p = szIniFile;
-		    lstrcpyW(m_szDesc, p+1);
+            const std::wstring_view path(szIniFile);
+            const auto separator = path.find_last_of(L"\\/");
+            const auto name = path.substr(separator == std::wstring_view::npos ? 0 : separator + 1);
+            wcsncpy_s(m_szDesc, name.data(), _TRUNCATE);
 
 		    // next remove the extension
 		    RemoveExtension(m_szDesc);
 	    }
     }
-
-    FILE* f = _wfopen(szIniFile, L"rb");
-    if (!f)
-        return false;
 
     int nMilkdropPresetVersion = GetFastInt("MILKDROP_PRESET_VERSION",100,f);
     //if (ApplyFlags != STATE_ALL)

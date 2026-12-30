@@ -274,6 +274,13 @@ int wmain(int argc, wchar_t** argv)
 #include <delayimp.h>
 #include <strsafe.h>
 #include <winver.h>
+#include <shellapi.h>
+#include <shlobj.h>
+#include <deque>
+#include <string_view>
+
+#pragma comment(lib, "shell32.lib")
+#pragma comment(lib, "advapi32.lib")
 
 #pragma comment(lib, "comdlg32.lib")
 #pragma comment(lib, "version.lib")
@@ -1007,6 +1014,222 @@ static unsigned threadPrecacheId = 0;
 static std::atomic<bool> shaderPrecacheCancel = false;
 static bool desktopWindowDestroyed = false;
 static bool intentionalWindowClose = false;
+
+namespace
+{
+constexpr wchar_t presetReceiverClass[] = L"BeatDrop.PresetOpen.1";
+constexpr ULONG_PTR openPresetMessage = 0x42444D4B; // BDMK
+constexpr size_t maxPresetPath = 32767;
+std::deque<std::wstring> pendingPresetFiles; // Render thread only.
+
+bool IsMilkFile(std::wstring_view path)
+{
+    return path.size() > 5 && CompareStringOrdinal(path.data() + path.size() - 5, 5, L".milk", 5, TRUE) == CSTR_EQUAL;
+}
+
+bool IsAbsolutePresetPath(std::wstring_view path)
+{
+    if (path.compare(0, 4, L"\\\\.\\") == 0)
+        return false;
+    if (path.compare(0, 4, L"\\\\?\\") == 0) {
+        path.remove_prefix(4);
+        if (path.size() > 4 && _wcsnicmp(path.data(), L"UNC\\", 4) == 0)
+            return path.find(L':') == std::wstring_view::npos;
+    } else if (path.compare(0, 2, L"\\\\") == 0) {
+        return path.find(L':') == std::wstring_view::npos;
+    }
+    return path.size() > 3 &&
+        ((path[0] >= L'A' && path[0] <= L'Z') || (path[0] >= L'a' && path[0] <= L'z')) &&
+        path[1] == L':' && path[2] == L'\\' && path.find(L':', 2) == std::wstring_view::npos;
+}
+
+std::wstring PresetArgumentPath(const wchar_t* argument)
+{
+    if (!IsMilkFile(argument))
+        return {};
+    if (wcsncmp(argument, L"\\\\?\\", 4) == 0)
+        return IsAbsolutePresetPath(argument) && wcslen(argument) < maxPresetPath ? argument : L"";
+
+    std::wstring path(maxPresetPath, L'\0');
+    const DWORD length = GetFullPathNameW(argument, static_cast<DWORD>(path.size()), path.data(), nullptr);
+    if (!length || length >= path.size())
+        return {};
+    path.resize(length);
+    return IsAbsolutePresetPath(path) ? path : std::wstring{};
+}
+
+std::wstring BeatDropExecutablePath()
+{
+    std::wstring path(maxPresetPath, L'\0');
+    const DWORD length = GetModuleFileNameW(nullptr, path.data(), static_cast<DWORD>(path.size()));
+    if (!length || length >= path.size())
+        return {};
+    path.resize(length);
+    return path;
+}
+
+LRESULT CALLBACK ReceivePresetFile(HWND window, UINT message, WPARAM wParam, LPARAM lParam)
+{
+    if (message != WM_COPYDATA)
+        return DefWindowProcW(window, message, wParam, lParam);
+    const auto* data = reinterpret_cast<const COPYDATASTRUCT*>(lParam);
+    if (!data || data->dwData != openPresetMessage || !data->lpData ||
+        data->cbData % sizeof(wchar_t) != 0 || data->cbData > maxPresetPath * sizeof(wchar_t))
+        return FALSE;
+    const auto* text = static_cast<const wchar_t*>(data->lpData);
+    const size_t count = data->cbData / sizeof(wchar_t);
+    if (count < 2 || text[count - 1] != L'\0' || wmemchr(text, L'\0', count - 1))
+        return FALSE;
+    const std::wstring_view path(text, count - 1);
+    if (!IsAbsolutePresetPath(path) || !IsMilkFile(path) || pendingPresetFiles.size() >= 32)
+        return FALSE;
+    pendingPresetFiles.emplace_back(path);
+    return TRUE;
+}
+
+class PresetFileReceiver
+{
+public:
+    explicit PresetFileReceiver(HINSTANCE instance) {
+        WNDCLASSW type{};
+        type.hInstance = instance;
+        type.lpszClassName = presetReceiverClass;
+        type.lpfnWndProc = ReceivePresetFile;
+        if (RegisterClassW(&type) || GetLastError() == ERROR_CLASS_ALREADY_EXISTS)
+            window = CreateWindowExW(0, presetReceiverClass, nullptr, 0,
+                                    0, 0, 0, 0, HWND_MESSAGE, nullptr, instance, nullptr);
+    }
+    ~PresetFileReceiver() {
+        if (window) DestroyWindow(window);
+        pendingPresetFiles.clear();
+    }
+    PresetFileReceiver(const PresetFileReceiver&) = delete;
+    PresetFileReceiver& operator=(const PresetFileReceiver&) = delete;
+private:
+    HWND window = nullptr;
+};
+
+enum class PresetForwarding { NoMatchingWindow, Accepted, Unavailable };
+
+PresetForwarding ForwardPresetFile(std::wstring& path)
+{
+    const auto executable = BeatDropExecutablePath();
+    if (executable.empty())
+        return PresetForwarding::NoMatchingWindow;
+
+    std::wstring candidate(maxPresetPath, L'\0');
+    auto result = PresetForwarding::NoMatchingWindow;
+    HWND receiver = nullptr;
+    while ((receiver = FindWindowExW(HWND_MESSAGE, receiver, presetReceiverClass, nullptr)) != nullptr) {
+        DWORD pid = 0;
+        GetWindowThreadProcessId(receiver, &pid);
+        HANDLE process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
+        if (!process)
+            continue;
+        DWORD length = static_cast<DWORD>(candidate.size());
+        const BOOL found = QueryFullProcessImageNameW(process, 0, candidate.data(), &length);
+        CloseHandle(process);
+        if (!found || CompareStringOrdinal(executable.c_str(), static_cast<int>(executable.size()),
+                                           candidate.data(), length, TRUE) != CSTR_EQUAL)
+            continue;
+
+        result = PresetForwarding::Unavailable;
+        COPYDATASTRUCT data{openPresetMessage, static_cast<DWORD>((path.size() + 1) * sizeof(wchar_t)), path.data()};
+        DWORD_PTR accepted = 0;
+        if (SendMessageTimeoutW(receiver, WM_COPYDATA, 0, reinterpret_cast<LPARAM>(&data),
+                                SMTO_ABORTIFHUNG | SMTO_BLOCK | SMTO_ERRORONEXIT, 2000, &accepted) && accepted)
+            return PresetForwarding::Accepted;
+    }
+    return result;
+}
+
+constexpr wchar_t milkProgId[] = L"BeatDrop.MilkPreset";
+constexpr wchar_t milkClassKey[] = L"Software\\Classes\\BeatDrop.MilkPreset";
+constexpr wchar_t milkOpenWithKey[] = L"Software\\Classes\\.milk\\OpenWithProgids";
+constexpr wchar_t milkMenuKey[] = L"Software\\Classes\\SystemFileAssociations\\.milk\\shell\\BeatDrop.Open";
+
+LSTATUS WriteAssociationValue(const wchar_t* subkey, const wchar_t* name, const wchar_t* value)
+{
+    HKEY key = nullptr;
+    const LSTATUS opened = RegCreateKeyExW(HKEY_CURRENT_USER, subkey, 0, nullptr, 0,
+                                         KEY_SET_VALUE, nullptr, &key, nullptr);
+    if (opened != ERROR_SUCCESS)
+        return opened;
+    const LSTATUS written = RegSetValueExW(key, name, 0, REG_SZ, reinterpret_cast<const BYTE*>(value),
+                                          static_cast<DWORD>((wcslen(value) + 1) * sizeof(wchar_t)));
+    RegCloseKey(key);
+    return written;
+}
+}
+
+LSTATUS SetMilkFileRegistration(bool enable, MilkRegistrationChange& change)
+{
+    change = MilkRegistrationChange::Unchanged;
+    bool changed = false;
+    LSTATUS result = ERROR_SUCCESS;
+    if (enable) {
+        const auto executable = BeatDropExecutablePath();
+        if (executable.empty())
+            return ERROR_BAD_PATHNAME;
+
+        const auto classKey = std::wstring(milkClassKey);
+        const auto command = L"\"" + executable + L"\" \"%1\"";
+        // Compare each value so an older or partial registration gets repaired.
+        bool alreadyRegistered = false;
+        const auto ensureValue = [&](const wchar_t* subkey, const wchar_t* name, const wchar_t* expected) {
+            if (result != ERROR_SUCCESS)
+                return;
+            std::wstring current(wcslen(expected) + 1, L'\0');
+            const DWORD expectedBytes = static_cast<DWORD>(current.size() * sizeof(wchar_t));
+            DWORD bytes = expectedBytes;
+            DWORD type = REG_NONE;
+            const LSTATUS read = RegGetValueW(HKEY_CURRENT_USER, subkey, name,
+                RRF_RT_ANY | RRF_NOEXPAND, &type, current.data(), &bytes);
+            alreadyRegistered |= read == ERROR_SUCCESS || read == ERROR_MORE_DATA;
+            if (read == ERROR_SUCCESS && type == REG_SZ && bytes == expectedBytes &&
+                current.compare(0, current.size() - 1, expected) == 0)
+                return;
+
+            result = WriteAssociationValue(subkey, name, expected);
+            changed |= result == ERROR_SUCCESS;
+        };
+
+        ensureValue(milkClassKey, nullptr, L"MilkDrop Preset");
+        ensureValue((classKey + L"\\shell\\open\\command").c_str(), nullptr, command.c_str());
+        ensureValue(milkOpenWithKey, milkProgId, L"");
+        ensureValue((std::wstring(milkMenuKey) + L"\\command").c_str(),
+                    nullptr, command.c_str());
+        ensureValue(milkMenuKey, L"Icon", (L"\"" + executable + L"\",0").c_str());
+        ensureValue(milkMenuKey, L"MultiSelectModel", L"Single");
+        ensureValue(milkMenuKey, nullptr, L"Open with BeatDrop");
+        if (changed)
+            change = alreadyRegistered ? MilkRegistrationChange::Updated : MilkRegistrationChange::Added;
+    } else {
+        const auto recordRemoval = [&](LSTATUS status) {
+            if (status == ERROR_SUCCESS)
+                changed = true;
+            else if (status != ERROR_FILE_NOT_FOUND && status != ERROR_PATH_NOT_FOUND &&
+                     result == ERROR_SUCCESS)
+                result = status;
+        };
+
+        HKEY key = nullptr;
+        LSTATUS openWithResult = RegOpenKeyExW(HKEY_CURRENT_USER, milkOpenWithKey, 0, KEY_SET_VALUE, &key);
+        if (openWithResult == ERROR_SUCCESS) {
+            openWithResult = RegDeleteValueW(key, milkProgId);
+            RegCloseKey(key);
+        }
+        recordRemoval(openWithResult);
+        recordRemoval(RegDeleteTreeW(HKEY_CURRENT_USER, milkClassKey));
+        recordRemoval(RegDeleteTreeW(HKEY_CURRENT_USER, milkMenuKey));
+        if (changed)
+            change = MilkRegistrationChange::Removed;
+    }
+    if (changed)
+        SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, nullptr, nullptr);
+    return result;
+}
+
 static std::mutex pcmMutex;
 static unsigned char pcmLeftIn[SAMPLE_SIZE];
 static unsigned char pcmRightIn[SAMPLE_SIZE];
@@ -1786,6 +2009,8 @@ unsigned __stdcall CreateWindowAndRun(void* data) {
 	        0);
     };
 
+    PresetFileReceiver presetReceiver(instance);
+
     // Create the render window
     HWND hwnd = createRenderWindow();
 	// ====================================================
@@ -1888,6 +2113,11 @@ unsigned __stdcall CreateWindowAndRun(void* data) {
             }
         }
         else {
+            if (!pendingPresetFiles.empty()) {
+                auto path = std::move(pendingPresetFiles.front());
+                pendingPresetFiles.pop_front();
+                g_plugin.LoadPreset(path.c_str(), 0.0f);
+            }
             GetAudioBuf(pcmLeftIn, pcmRightIn, SAMPLE_SIZE);
             RenderFrame();
 			
@@ -2389,6 +2619,35 @@ int StartThreads(HINSTANCE instance) {
         const int uploadResult = RunBeatDropLyricsUploadHelper(szCmdLine);
         if (uploadResult >= 0)
             return uploadResult;
+        int argumentCount = 0;
+        if (auto* arguments = CommandLineToArgvW(GetCommandLineW(), &argumentCount)) {
+            const bool presetRequested = argumentCount > 1 && IsMilkFile(arguments[1]);
+            auto path = presetRequested ? PresetArgumentPath(arguments[1]) : std::wstring{};
+            LocalFree(arguments);
+            if (presetRequested) {
+                if (path.empty()) {
+                    MessageBoxW(nullptr, L"BeatDrop could not open this preset path.",
+                                L"BeatDrop Music Visualizer", MB_OK | MB_ICONERROR);
+                    return 1;
+                }
+                const auto forwarding = ForwardPresetFile(path);
+                if (forwarding == PresetForwarding::Accepted)
+                    return 0;
+                if (forwarding == PresetForwarding::Unavailable) {
+                    MessageBoxW(nullptr, L"The running BeatDrop window could not accept the preset. Try opening the file again.",
+                                L"BeatDrop Music Visualizer", MB_OK | MB_ICONERROR);
+                    return 1;
+                }
+                // Explorer can start us in the preset's directory. Resolve the
+                // argument first, then use BeatDrop's directory for its resources.
+                const auto executable = BeatDropExecutablePath();
+                const auto separator = executable.find_last_of(L"\\");
+                if (separator != std::wstring::npos)
+                    SetCurrentDirectoryW(executable.substr(0, separator + 1).c_str());
+                g_plugin.m_startupPresetFile = std::move(path);
+            }
+        }
+
         api_orig_hinstance = hInstance;
         StartCrashReporter();
         const int result = g_plugin.CheckForDirectX9c() ? StartThreads(hInstance) : 0;

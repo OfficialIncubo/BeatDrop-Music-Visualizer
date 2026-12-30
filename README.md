@@ -190,6 +190,15 @@ Oh, and you can also control presets with CTRL + arrow keys, but you need to pas
 ![BeatDropMouseSupportDemo](https://github.com/user-attachments/assets/8ebc5843-7100-49c0-91e6-aa9182d03319)
 
 ---------------------------------------------------------------------------------------------------------------------------------------------
+## OPEN PRESETS FROM WINDOWS EXPLORER
+
+Use **Register .milk files** in BeatDrop's context menu to add **Open with BeatDrop** to the Explorer context menu for `.milk` files. On Windows 11, look under **Show more options**. You can also choose BeatDrop from the standard **Open with** menu or set it as the default in Windows. When BeatDrop is the associated app, Explorer lists the file type as **MilkDrop Preset**. Registration applies to your Windows account.
+
+BeatDrop loads the file as its first preset on startup or opens it in a running instance of the same executable. Opening a file this way leaves your preset folder and startup preset settings in place. You can also pass a quoted preset path directly, such as `BeatDrop_x64.exe "C:\Presets\My Preset.milk"`.
+
+Register again if you move the portable package or want a different BeatDrop executable to handle presets. Use **Remove .milk registration** to remove BeatDrop's association entries and its Explorer context menu command.
+
+---------------------------------------------------------------------------------------------------------------------------------------------
 ## USER-DEFINED HLSL TRANSITIONS
 
 ![BeatDrop custom HLSL transitions preview](.github/assets/custom-hlsl-transitions.gif)
