@@ -3,6 +3,10 @@
 */
 #include "dx11impl.h"
 #include <wincodec.h>
+
+// With a current SDK the plain name means the Windows 8 factory, which Windows
+// Vista and an unpatched Windows 7 do not have. The first version is on all of them.
+static const CLSID& kWicFactory = CLSID_WICImagingFactory1;
 #include <stdio.h>
 
 using Microsoft::WRL::ComPtr;
@@ -601,7 +605,7 @@ namespace
     {
         ComScope com;
         ComPtr<IWICImagingFactory> factory;
-        if (FAILED(CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&factory)))) return false;
+        if (FAILED(CoCreateInstance(kWicFactory, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&factory)))) return false;
         ComPtr<IWICBitmapDecoder> decoder;
         if (FAILED(factory->CreateDecoderFromFilename(file, nullptr, GENERIC_READ, WICDecodeMetadataCacheOnDemand, &decoder))) return false;
         ComPtr<IWICBitmapFrameDecode> frame;
@@ -724,7 +728,7 @@ static HRESULT WritePng(LPCWSTR file, UINT width, UINT height, UINT pitch, std::
     ComPtr<IWICBitmap> bitmap;
     ComPtr<IWICFormatConverter> converter;
     WICPixelFormatGUID format = alpha ? GUID_WICPixelFormat32bppBGRA : GUID_WICPixelFormat24bppBGR;
-    hr = CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&factory));
+    hr = CoCreateInstance(kWicFactory, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&factory));
     if (SUCCEEDED(hr)) hr = factory->CreateBitmapFromMemory(width, height, alpha ? GUID_WICPixelFormat32bppBGRA : GUID_WICPixelFormat32bppBGR,
         pitch, static_cast<UINT>(pixels.size()), pixels.data(), &bitmap);
     if (SUCCEEDED(hr)) hr = factory->CreateStream(&stream);

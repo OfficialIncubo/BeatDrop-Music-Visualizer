@@ -4158,6 +4158,10 @@ void CShaderParams::CacheParams(DX11ConstantTable* pCT, bool bHardErrors, std::s
                             }
                             break;
                         }
+                        // Loaded: stop here, or a file of the same name with a later extension
+                        // would be loaded over this one and this one would never be released.
+                        if (x.texptr)
+                            break;
                     }
 
                     if (!x.texptr)
