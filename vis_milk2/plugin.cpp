@@ -4486,12 +4486,12 @@ bool CPlugin::LoadShaderFromFile( char* szFile, char* szFn, char* szProfile,
 #include <malloc.h>
 static HRESULT D3DXCompileShaderNoCrash(LPCSTR text, UINT len, CONST D3DXMACRO* defines, LPD3DXINCLUDE include, LPCSTR fn, LPCSTR profile, DWORD flags,
     LPD3DXBUFFER* code, LPD3DXBUFFER* errors,
-    LPD3DXCONSTANTTABLE* table, bool* crashed)
+    LPD3DXCONSTANTTABLE* table, bool* crashed, decltype(&D3DXCompileShader) compiler = D3DXCompileShader)
 {
     *crashed = false;
     __try
     {
-        return D3DXCompileShader(text, len, defines, include, fn, profile, flags, code, errors, table);
+        return compiler(text, len, defines, include, fn, profile, flags, code, errors, table);
     }
     __except (GetExceptionCode() == EXCEPTION_ACCESS_VIOLATION || GetExceptionCode() == EXCEPTION_STACK_OVERFLOW
         || GetExceptionCode() == EXCEPTION_INT_DIVIDE_BY_ZERO ? EXCEPTION_EXECUTE_HANDLER : EXCEPTION_CONTINUE_SEARCH)
@@ -5104,7 +5104,7 @@ bool CPlugin::LoadShaderFromMemory( const char* szOrigShaderText, char* szFn, ch
     // The precache worker and render thread share compiler diagnostics and
     // shader-cache files. Serialize accesses so compiler state is not reused
     // concurrently and presets never read a cache file mid-write.
-    std::lock_guard<std::mutex> shaderLock(g_shaderCompilationMutex);
+    std::unique_lock<std::mutex> shaderLock(g_shaderCompilationMutex);
 
     const char szWarpDefines[] = "#define rad _rad_ang.x\n"
                                  "#define ang _rad_ang.y\n"
@@ -5415,8 +5415,30 @@ bool CPlugin::LoadShaderFromMemory( const char* szOrigShaderText, char* szFn, ch
     {
         finalDiagnostics.clear();
         LPD3DXBUFFER errors = nullptr;
+        // A single preset can take many seconds to compile. Only local data is
+        // used here, so the precache worker lets go of the lock and uses its own
+        // copy of the legacy compiler, which has an internal lock. Otherwise a
+        // fullscreen switch on the window thread waits long enough to hang.
+        auto compiler = &D3DXCompileShader;
+        DWORD compilerFlags = flags;
+        if (bCompileOnly)
+        {
+            static const auto background = reinterpret_cast<decltype(&D3DXCompileShader)>(
+                [] {
+                    const HMODULE library = BeatDropPortableDll::LoadBackgroundShaderCompiler();
+                    return library ? GetProcAddress(library, "D3DXCompileShader") : nullptr;
+                }());
+            if (background && (flags & D3DXSHADER_USE_LEGACY_D3DX9_31_DLL))
+            {
+                compiler = background;
+                compilerFlags &= ~D3DXSHADER_USE_LEGACY_D3DX9_31_DLL;
+            }
+            shaderLock.unlock();
+        }
         HRESULT hr = D3DXCompileShaderNoCrash(szShaderText, len, nullptr, nullptr, szFn,
-            profile, flags, &pShaderByteCode, &errors, ppConstTable, &crashed);
+            profile, compilerFlags, &pShaderByteCode, &errors, ppConstTable, &crashed, compiler);
+        if (bCompileOnly)
+            shaderLock.lock();
         if (errors)
         {
             const char* text = static_cast<const char*>(errors->GetBufferPointer());

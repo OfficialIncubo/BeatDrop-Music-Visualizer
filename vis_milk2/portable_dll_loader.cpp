@@ -339,6 +339,14 @@ namespace BeatDropPortableDll
         return nullptr;
     }
 
+    HMODULE LoadBackgroundShaderCompiler()
+    {
+        // d3dx9_31.dll allows one compilation at a time per loaded module. The
+        // build ships a second copy under its own name so that a long precache
+        // compilation cannot block the window thread.
+        return LoadFromPackage(L"d3dx9_31_background.dll");
+    }
+
     bool PreloadD3DX9()
     {
         // d3d9.dll is a regular Windows dependency and is already loaded by
