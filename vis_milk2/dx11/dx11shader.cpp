@@ -5,6 +5,7 @@
 #include "dx11impl.h"
 #include "../portable_dll_loader.h"
 #include <stdio.h>
+#include <algorithm>
 #include <string>
 #include <vector>
 
@@ -542,6 +543,71 @@ static const char kGuardedPow[] =
     "float3 bd_pow(float3 bd_x,float3 bd_y){return exp(bd_y*log(max(bd_x,1e-30)));} "
     "float4 bd_pow(float4 bd_x,float4 bd_y){return exp(bd_y*log(max(bd_x,1e-30)));} ";
 
+// Direct3D 9 shader code takes the absolute value of what goes into a square
+// root, a logarithm and the base of a power, so sqrt(-x) there is sqrt(x).
+// Direct3D 11 gives not-a-number instead, which the feedback then spreads until
+// the picture is black. Presets rely on the old rule, so for Direct3D 11 the
+// argument is wrapped: sqrt(a) becomes sqrt(abs(a)), pow(a, b) becomes
+// pow(abs(a), b). The arcsine and arccosine there are built on that square root
+// and stay finite outside -1..1; here their argument is kept inside that range.
+// No line is added or removed.
+static bool UseNineMath(std::string& source)
+{
+    static const char* const names[] = { "sqrt", "rsqrt", "log", "log2", "log10", "pow", "asin", "acos" };
+    auto word = [](char c) { return isalnum(static_cast<unsigned char>(c)) || c == '_'; };
+    std::string plain = WithoutComments(source);
+    std::vector<size_t> calls; // the position of each call's opening bracket
+    for (const char* name : names)
+    {
+        const size_t length = strlen(name);
+        for (size_t at = 0; (at = plain.find(name, at)) != std::string::npos; at += length)
+        {
+            if (at > 0 && (word(plain[at - 1]) || plain[at - 1] == '.')) continue;
+            size_t open = at + length;
+            while (open < plain.size() && (plain[open] == ' ' || plain[open] == '\t')) open++;
+            if (open >= plain.size() || plain[open] != '(') continue;
+            // "float sqrt(" would be a function of the preset's own: leave it alone.
+            size_t before = at;
+            while (before > 0 && (plain[before - 1] == ' ' || plain[before - 1] == '\t')) before--;
+            size_t start = before;
+            while (start > 0 && word(plain[start - 1])) start--;
+            const std::string previous = plain.substr(start, before - start);
+            if (previous.compare(0, 5, "float") == 0 || previous.compare(0, 4, "half") == 0 || previous.compare(0, 3, "int") == 0 ||
+                previous.compare(0, 6, "double") == 0 || previous == "define") continue;
+            calls.push_back(open);
+        }
+    }
+    // From the last to the first, so that what is inserted never moves a call still to come.
+    std::sort(calls.begin(), calls.end());
+    bool changed = false;
+    for (size_t n = calls.size(); n-- > 0;)
+    {
+        const size_t open = calls[n];
+        // The last letter tells the names apart: w is pow, of which only the first
+        // argument is wrapped; n and s are asin and acos.
+        const size_t nameEnd = plain.find_last_not_of(" \t", open - 1);
+        const bool power = nameEnd != std::string::npos && plain[nameEnd] == 'w';
+        size_t end = std::string::npos; // where the wrapped argument ends
+        int depth = 0;
+        for (size_t at = open; at < plain.size(); at++)
+        {
+            const char c = plain[at];
+            if (c == '(' || c == '[') depth++;
+            else if (c == ')' || c == ']') { if (--depth == 0) { if (!power) end = at; break; } }
+            else if (c == ',' && depth == 1 && power) { end = at; break; }
+            else if (c == ';' || c == '{' || c == '}') break;
+        }
+        if (end == std::string::npos) continue;
+        const bool arc = nameEnd != std::string::npos && plain[nameEnd] == 'n' || nameEnd != std::string::npos && plain[nameEnd] == 's';
+        const char* const head = arc ? "clamp(" : "abs(";
+        const char* const tail = arc ? ",-1,1)" : ")";
+        source.insert(end, tail); plain.insert(end, tail);
+        source.insert(open + 1, head); plain.insert(open + 1, head);
+        changed = true;
+    }
+    return changed;
+}
+
 // Puts helper functions in front of the shader without adding a line, so the line
 // numbers in error messages stay those of the preset. They go at the start of the
 // first line that is not a preprocessor line.
@@ -654,14 +720,27 @@ HRESULT DX11CompileShader(LPCSTR text, UINT length, const D3DXMACRO* defines, vo
     // that case stops the compile and is mended below; on Direct3D 11 it compiles
     // and draws a step instead, so there the guarded version is used from the start.
     const bool guardedEleven = !nine;
+    std::string withoutNineMath;
+    bool nineMath = false;
     if (guardedEleven)
     {
         InsertHelpers(adjusted, kGuardedSmoothstep);
         macros.insert(macros.end() - 1, D3D_SHADER_MACRO{ "smoothstep", "bd_ss" });
+        withoutNineMath = adjusted;
+        nineMath = UseNineMath(adjusted);
         text = adjusted.data();
         length = static_cast<UINT>(adjusted.size());
     }
     compile(nine ? profile : DX11ShaderTarget(vertex), compileFlags);
+    if (FAILED(hr) && nineMath)
+    {
+        // A shader the Direct3D 9 arithmetic does not suit is compiled without it.
+        adjusted = withoutNineMath;
+        text = adjusted.data();
+        length = static_cast<UINT>(adjusted.size());
+        compile(DX11ShaderTarget(vertex), compileFlags);
+        if (SUCCEEDED(hr)) DX11Log("Direct3D 9 arithmetic left out of one shader");
+    }
     if (FAILED(hr) && guardedEleven)
     {
         // A shader the guarded version does not suit is compiled with the built-in one.
