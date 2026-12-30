@@ -115,7 +115,14 @@ float4 main(float2 uv:TEXCOORD0):COLOR0 {
     float3 v = pow(saturate(wide * (controls.x / 10000.0)), 2610.0/16384.0);
     float3 pq = pow((3424.0/4096.0 + (2413.0/128.0)*v) /
                     (1.0 + (2392.0/128.0)*v), 2523.0/32.0);
+#ifdef RECORD_PQ_RED_LOW
+    // Direct3D 11 has one 10-bit layout, with red in the low bits; the recorder
+    // reads the layout of Direct3D 9, with blue there. Swapping the two here
+    // gives it the same bits on both renderers.
+    return float4(pq.bgr,1);
+#else
     return float4(pq,1);
+#endif
 #else
     // Preserve shadows/midtones; roll highlights smoothly into SDR white.
     if(level>.75) {
@@ -426,7 +433,8 @@ bool HdrPresenter::CaptureSdrExport(DX11Device* source) {
     p->exportReady=CopyHdrTexture9(source,p->shared9.Get(),destination.Get(),p->sdrExport.Get(),true);
     if (Recording::WantsHdr() && Recording::FrameDue()) {
         if (!p->pqShader) {
-            const D3DXMACRO macros[]={{"RECORD_PQ","1"},{nullptr,nullptr}};
+            const bool redLow=!DX11UsingDirect3D9();
+            const D3DXMACRO macros[]={{"RECORD_PQ","1"},{redLow?"RECORD_PQ_RED_LOW":nullptr,redLow?"1":nullptr},{nullptr,nullptr}};
             CompilePixel(source,exportShader,&p->pqShader,macros);
         }
         if (p->pqShader && !p->cleanPq)

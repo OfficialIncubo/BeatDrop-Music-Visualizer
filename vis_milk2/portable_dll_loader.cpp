@@ -12,6 +12,8 @@
 
 #pragma comment(lib, "version.lib")
 
+namespace BeatDropPortableDll { HMODULE LoadGraphicsLibrary(const wchar_t* name); }
+
 namespace
 {
     #define BD_STRINGIFY_NAME(value) #value
@@ -169,7 +171,23 @@ namespace
 
     FARPROC WINAPI DelayLoadHook(unsigned notification, PDelayLoadInfo delayInfo)
     {
-        if (notification != dliNotePreLoadLibrary || !delayInfo || !IsManagedLibrary(delayInfo->szDll))
+        if (notification != dliNotePreLoadLibrary || !delayInfo)
+            return nullptr;
+
+        // Direct3D 11, DXGI and the shader compiler are delay-loaded so that the
+        // program still starts where one of them is missing (Windows Vista and 7
+        // without the updates). They come from Windows; only the compiler may
+        // come from the package.
+        if (delayInfo->szDll && (_stricmp(delayInfo->szDll, "d3d11.dll") == 0 || _stricmp(delayInfo->szDll, "dxgi.dll") == 0 ||
+            _stricmp(delayInfo->szDll, "d3dcompiler_47.dll") == 0))
+        {
+            wchar_t graphicsName[32] = {};
+            if (MultiByteToWideChar(CP_ACP, 0, delayInfo->szDll, -1, graphicsName, _countof(graphicsName)) == 0)
+                return nullptr;
+            return reinterpret_cast<FARPROC>(BeatDropPortableDll::LoadGraphicsLibrary(graphicsName));
+        }
+
+        if (!IsManagedLibrary(delayInfo->szDll))
             return nullptr;
 
         if (IsFfmpegLibrary(delayInfo->szDll) && !LoadFfmpegRuntime())

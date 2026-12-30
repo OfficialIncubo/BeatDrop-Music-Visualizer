@@ -600,7 +600,10 @@ HRESULT DX9CreateDevice(HWND window, UINT width, UINT height, UINT adapterOrdina
     hr = d3d->GetDeviceCaps(adapter, D3DDEVTYPE_HAL, &caps);
     if (FAILED(hr)) return hr;
     DX9SetPixelShader3(caps.PixelShaderVersion >= D3DPS_VERSION(3, 0));
-    DWORD behavior = D3DCREATE_PUREDEVICE | D3DCREATE_MULTITHREADED;
+    // Not a pure device: the program reads back textures, sampler states and
+    // shaders (GetTexture and the like), which a pure device refuses, and "pure"
+    // may not be combined with software vertex processing.
+    DWORD behavior = D3DCREATE_MULTITHREADED;
     behavior |= caps.VertexProcessingCaps != 0 ? D3DCREATE_HARDWARE_VERTEXPROCESSING : D3DCREATE_SOFTWARE_VERTEXPROCESSING;
     ComPtr<IDirect3DDevice9Ex> dev;
     hr = d3d->CreateDeviceEx(adapter, D3DDEVTYPE_HAL, window, behavior, &pp, nullptr, &dev);

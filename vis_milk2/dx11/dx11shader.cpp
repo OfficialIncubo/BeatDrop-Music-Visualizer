@@ -403,24 +403,26 @@ static bool FixFromErrorList(std::string& source, const std::string& message)
     }
     for (const std::string& name : globals)
     {
-        // Find "bool ... name ... ;" outside any braces.
+        // Find "bool ... name ... ;" outside any braces, with comments blanked
+        // so that a brace or a "bool" inside one does not count.
+        const std::string plain = WithoutComments(source);
         int depth = 0;
-        for (size_t pos = 0; pos < source.size(); pos++)
+        for (size_t pos = 0; pos < plain.size(); pos++)
         {
-            const char c = source[pos];
+            const char c = plain[pos];
             if (c == '{') depth++;
             else if (c == '}') depth--;
-            if (depth != 0 || source.compare(pos, 4, "bool") != 0) continue;
-            if ((pos > 0 && isWord(source[pos - 1])) || (pos + 4 < source.size() && isWord(source[pos + 4]))) continue;
-            const size_t end = source.find_first_of(";(){}", pos);
-            if (end == std::string::npos || source[end] != ';') continue;
+            if (depth != 0 || plain.compare(pos, 4, "bool") != 0) continue;
+            if ((pos > 0 && isWord(plain[pos - 1])) || (pos + 4 < plain.size() && isWord(plain[pos + 4]))) continue;
+            const size_t end = plain.find_first_of(";(){}", pos);
+            if (end == std::string::npos || plain[end] != ';') continue;
             bool named = false;
-            for (size_t n = pos + 4; (n = source.find(name, n)) != std::string::npos && n < end; n += name.size())
-                if (!isWord(source[n - 1]) && !isWord(source[n + name.size()])) { named = true; break; }
+            for (size_t n = pos + 4; (n = plain.find(name, n)) != std::string::npos && n < end; n += name.size())
+                if (!isWord(plain[n - 1]) && !isWord(plain[n + name.size()])) { named = true; break; }
             if (!named) continue;
             size_t before = pos;
-            while (before > 0 && isspace(static_cast<unsigned char>(source[before - 1]))) before--;
-            if (before >= 6 && source.compare(before - 6, 6, "static") == 0) break;
+            while (before > 0 && isspace(static_cast<unsigned char>(plain[before - 1]))) before--;
+            if (before >= 6 && plain.compare(before - 6, 6, "static") == 0) break;
             source.insert(pos, "static ");
             changed = true;
             break;
@@ -441,47 +443,60 @@ static bool FixZeroDivisors(std::string& source)
     {
         return item.find('0') != std::string::npos && item.find_first_not_of(" \t-0.f") == std::string::npos;
     };
-    for (size_t slash = 0; (slash = source.find('/', slash)) != std::string::npos; slash++)
+    // Comments are blanked in this copy, which keeps every position, so a "/" or a
+    // bracket inside a comment is never taken for code. Each replacement is made in
+    // both strings to keep them in step.
+    std::string plain = WithoutComments(source);
+    auto replace = [&](size_t pos, size_t count, const std::string& with)
     {
-        if (slash + 1 < source.size() && (source[slash + 1] == '/' || source[slash + 1] == '*')) { slash++; continue; } // a comment
-        if (slash && source[slash - 1] == '*') continue;
+        source.replace(pos, count, with);
+        plain.replace(pos, count, with);
+        changed = true;
+    };
+    for (size_t slash = 0; (slash = plain.find('/', slash)) != std::string::npos; slash++)
+    {
         size_t pos = slash + 1;
-        if (pos < source.size() && source[pos] == '=') pos++;
-        while (pos < source.size() && (source[pos] == ' ' || source[pos] == '\t')) pos++;
-        if (source.compare(pos, 5, "float") == 0)
+        if (pos < plain.size() && plain[pos] == '=') pos++;
+        while (pos < plain.size() && (plain[pos] == ' ' || plain[pos] == '\t')) pos++;
+        if (plain.compare(pos, 5, "float") == 0)
         {
-            // A constructor: each argument between the brackets that is a plain zero.
-            pos = source.find_first_not_of("float1234", pos);
-            if (pos == std::string::npos || source[pos] != '(') continue;
-            const size_t close = source.find(')', pos);
-            if (close == std::string::npos) continue;
-            std::string args = source.substr(pos + 1, close - pos - 1), list;
-            if (args.find_first_of("\r\n;") != std::string::npos) continue;
-            bool any = false;
-            for (size_t start = 0; start <= args.size();)
+            // A constructor: each of its own arguments that is a plain zero. Arguments
+            // of a call inside it, as in float3(f(x, 0), 1, 1), are left alone.
+            pos = plain.find_first_not_of("float1234", pos);
+            if (pos == std::string::npos || plain[pos] != '(') continue;
+            std::vector<std::pair<size_t, size_t>> items; // start and length of each argument
+            size_t start = pos + 1, at = pos + 1;
+            int depth = 0;
+            bool closed = false;
+            for (; at < plain.size(); at++)
             {
-                size_t comma = args.find(',', start);
-                if (comma == std::string::npos) comma = args.size();
-                std::string item = args.substr(start, comma - start);
-                if (isZero(item)) { item = "1e30"; any = true; }
-                if (start) list += ",";
-                list += item;
-                start = comma + 1;
+                const char c = plain[at];
+                if (c == ';' || c == '{' || c == '}') break;
+                if (c == '(') depth++;
+                else if (c == ')' && depth > 0) depth--;
+                else if ((c == ')' || c == ',') && depth == 0)
+                {
+                    items.push_back({ start, at - start });
+                    start = at + 1;
+                    if (c == ')') { closed = true; break; }
+                }
             }
-            if (any) { source.replace(pos + 1, close - pos - 1, list); changed = true; }
+            if (!closed) continue;
+            // Last argument first, so the earlier positions stay valid.
+            for (size_t i = items.size(); i-- > 0;)
+                if (isZero(plain.substr(items[i].first, items[i].second))) replace(items[i].first, items[i].second, "1e30");
         }
         else
         {
             // A bare number: 0, 0.0, 0.0f and so on, but not 0.5 or 0x10.
             size_t end = pos;
-            while (end < source.size() && (isdigit(static_cast<unsigned char>(source[end])) || source[end] == '.')) end++;
+            while (end < plain.size() && (isdigit(static_cast<unsigned char>(plain[end])) || plain[end] == '.')) end++;
             if (end == pos) continue;
             size_t after = end;
-            if (after < source.size() && source[after] == 'f') after++;
-            if (after < source.size() && (isalnum(static_cast<unsigned char>(source[after])) || source[after] == '_')) continue;
-            if (!isZero(source.substr(pos, end - pos))) continue;
-            source.replace(pos, after - pos, "1e30");
-            changed = true;
+            if (after < plain.size() && plain[after] == 'f') after++;
+            if (after < plain.size() && (isalnum(static_cast<unsigned char>(plain[after])) || plain[after] == '_')) continue;
+            if (!isZero(plain.substr(pos, end - pos))) continue;
+            replace(pos, after - pos, "1e30");
         }
     }
     return changed;

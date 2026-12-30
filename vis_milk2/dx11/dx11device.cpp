@@ -6,6 +6,7 @@
 #include <float.h>
 #include <stdarg.h>
 #include <stdio.h>
+#include <string>
 
 using Microsoft::WRL::ComPtr;
 
@@ -41,8 +42,24 @@ namespace
 {
     struct OutputEntry { ComPtr<IDXGIAdapter1> adapter; ComPtr<IDXGIOutput> output; };
 
+    // True when Direct3D 11 and a DXGI with CreateDXGIFactory1 can be loaded.
+    bool DX11RuntimePresent()
+    {
+        static const bool present = [] {
+            wchar_t folder[MAX_PATH] = {};
+            const UINT length = GetSystemDirectoryW(folder, _countof(folder));
+            if (!length || length >= _countof(folder)) return false;
+            const std::wstring base = std::wstring(folder) + L"\\";
+            const HMODULE d3d = LoadLibraryW((base + L"d3d11.dll").c_str());
+            const HMODULE dxgi = LoadLibraryW((base + L"dxgi.dll").c_str());
+            return d3d && dxgi && GetProcAddress(d3d, "D3D11CreateDevice") && GetProcAddress(dxgi, "CreateDXGIFactory1");
+        }();
+        return present;
+    }
+
     void EnumerateOutputs(std::vector<OutputEntry>& list)
     {
+        if (!DX11RuntimePresent()) return;
         ComPtr<IDXGIFactory1> factory;
         if (FAILED(CreateDXGIFactory1(IID_PPV_ARGS(&factory)))) return;
         ComPtr<IDXGIAdapter1> adapter;
@@ -149,6 +166,10 @@ HRESULT DX11Device::Create(HWND window, UINT width, UINT height, UINT adapterOrd
     if (!out) return D3DERR_INVALIDCALL;
     *out = nullptr;
     if (DX11UsingDirect3D9()) return DX9CreateDevice(window, width, height, adapterOrdinal, out);
+
+    // d3d11.dll and dxgi.dll are delay-loaded; without them (Windows Vista before
+    // its platform update) the caller falls back to the Direct3D 9 renderer.
+    if (!DX11RuntimePresent()) return D3DERR_NOTAVAILABLE;
 
     std::vector<OutputEntry> outputs;
     EnumerateOutputs(outputs);

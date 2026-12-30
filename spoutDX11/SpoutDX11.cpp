@@ -672,6 +672,7 @@ bool spoutDX11::CreateSharedTexture(DX11Device* pDevice, unsigned int width, uns
 	// printf("spoutDX11::CreateSharedTexture(0x%7X, %d, %d, %d, 0x%.7X, 0x%.7X)\n", PtrToUint(pDevice), width, height, format, PtrToUint(dxTexture), LOWORD(dxShareHandle) );
 
 	if (dxTexture) dxTexture->Release();
+	dxTexture = nullptr; // nothing is left to release if the creation below fails
 
 	DX11Texture* pTexture = nullptr;
 	HANDLE dxHandle = dxShareHandle;
@@ -763,7 +764,8 @@ bool spoutDX11::CheckSender(unsigned int width, unsigned int height, DWORD dwFor
 		// Create a shared texture for the sender
 		// A sender creates a new texture with a new share handle
 		m_dxShareHandle = nullptr;
-		CreateSharedTexture(m_pDevice, m_Width, m_Height, (D3DFORMAT)m_dwFormat, m_pSharedTexture, m_dxShareHandle);
+		if (!CreateSharedTexture(m_pDevice, m_Width, m_Height, (D3DFORMAT)m_dwFormat, m_pSharedTexture, m_dxShareHandle))
+			return false; // no texture to share, so no sender
 		// Create a sender using the DX11 shared texture handle (m_dxShareHandle)
 		// and specifying the same texture format
 		m_bSpoutInitialized = sendernames.CreateSender(m_SenderName, m_Width, m_Height, m_dxShareHandle, (DX11UsingDirect3D9() ? m_dwFormat : (DWORD)DXGI_FORMAT_B8G8R8A8_UNORM));
@@ -837,8 +839,10 @@ bool spoutDX11::WriteSurface(DX11Device* pDevice, DX11Surface* surface, DX11Text
 					Sleep(0);
 				pEventQuery->Release(); // Must be released or causes a leak and reference count increment
 			}
+			texture_surface->Release(); // GetSurfaceLevel added a reference
 			return true;
 		}
+		texture_surface->Release();
 	}
 
 	return false;
