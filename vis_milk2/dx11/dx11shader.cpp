@@ -434,13 +434,16 @@ static bool g_ninePixelShader3 = false;
 void DX9SetPixelShader3(bool supported) { g_ninePixelShader3 = supported; }
 
 // smoothstep(a, a, x) divides by zero. Current HLSL folds that into an infinity
-// literal, which shader models 2 and 3 refuse (error X4579); the Direct3D 9
-// compiler let it pass. This guarded version is swapped in when that happens.
+// literal, which shader models 2 and 3 refuse (error X4579). The Direct3D 9
+// compiler (D3DX) took 1/0 in a constant as 0, so there smoothstep(a, a, x) was 0,
+// x / float3(0, 2, 3) left 0 in the first channel and pow(0, y) was 0. The mends
+// below give the same results. Only a zero range is touched: smoothstep(1, 0, x),
+// the reversed form, stays as it is.
 static const char kGuardedSmoothstep[] =
-    "float bd_ss(float a,float b,float x){float t=saturate((x-a)/max(b-a,1e-20));return t*t*(3-2*t);} "
-    "float2 bd_ss(float2 a,float2 b,float2 x){float2 t=saturate((x-a)/max(b-a,1e-20));return t*t*(3-2*t);} "
-    "float3 bd_ss(float3 a,float3 b,float3 x){float3 t=saturate((x-a)/max(b-a,1e-20));return t*t*(3-2*t);} "
-    "float4 bd_ss(float4 a,float4 b,float4 x){float4 t=saturate((x-a)/max(b-a,1e-20));return t*t*(3-2*t);}\n";
+    "float bd_ss(float a,float b,float x){float d=b-a;d=abs(d)<1e-20?1e30:d;float t=saturate((x-a)/d);return t*t*(3-2*t);} "
+    "float2 bd_ss(float2 a,float2 b,float2 x){float2 d=b-a;d=abs(d)<1e-20?1e30:d;float2 t=saturate((x-a)/d);return t*t*(3-2*t);} "
+    "float3 bd_ss(float3 a,float3 b,float3 x){float3 d=b-a;d=abs(d)<1e-20?1e30:d;float3 t=saturate((x-a)/d);return t*t*(3-2*t);} "
+    "float4 bd_ss(float4 a,float4 b,float4 x){float4 d=b-a;d=abs(d)<1e-20?1e30:d;float4 t=saturate((x-a)/d);return t*t*(3-2*t);}\n";
 
 // pow(0, y) with a base the compiler has folded to a constant zero is the same
 // trouble: log(0) becomes an infinity literal. The guarded version keeps the base
@@ -556,7 +559,7 @@ HRESULT DX11CompileShader(LPCSTR text, UINT length, const D3DXMACRO* defines, vo
             const std::string message(static_cast<const char*>((*errors)->GetBufferPointer()), (*errors)->GetBufferSize());
             if (message.find("error X4579") == std::string::npos) return false;
             // "ret /= float3(0.5, 0, 2.8);" is the other source of infinity literals:
-            // a zero in a constant divisor becomes a very small number instead.
+            // a zero in a constant divisor becomes a very large number, so the result is 0 as it was with D3DX.
             for (size_t at = 0; (at = message.find("): error X4579", at)) != std::string::npos; at += 10)
             {
                 const size_t open = message.rfind('(', at);
@@ -589,7 +592,7 @@ HRESULT DX11CompileShader(LPCSTR text, UINT length, const D3DXMACRO* defines, vo
                         if (comma == std::string::npos) comma = args.size();
                         std::string item = args.substr(start, comma - start);
                         bool zero = item.find_first_of("0") != std::string::npos && item.find_first_not_of(" \t-0.f") == std::string::npos;
-                        if (zero) item = item.find('-') != std::string::npos ? "-1e-30" : "1e-30";
+                        if (zero) item = "1e30";
                         if (start) list += ",";
                         list += item;
                         start = comma + 1;
