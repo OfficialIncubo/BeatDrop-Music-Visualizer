@@ -288,6 +288,7 @@ int wmain(int argc, wchar_t** argv)
 #include "plugin.h"
 #include "recording.h"
 #include "resource.h"
+#include "preset_taskbar.h"
 #include "pluginshell.h"
 #include "Milkdrop2PcmVisualizer.h"
 
@@ -1295,7 +1296,7 @@ BOOL CALLBACK GetWindowNames(HWND h, LPARAM l)
 // ===============================================
 
 // SPOUT - DX9EX
-void InitD3d(HWND hwnd, int width, int height) {
+static HRESULT InitD3d(HWND hwnd, UINT width, UINT height) {
 
 	UINT adapterId = g_plugin.m_adapterId;
 	if (adapterId >= DX11GetAdapterCount()) {
@@ -1317,25 +1318,38 @@ void InitD3d(HWND hwnd, int width, int height) {
 	}
 	DX11SetRenderer(renderer);
 
+	const int other = renderer == DX11_RENDERER_D3D9 ? DX11_RENDERER_D3D11 : DX11_RENDERER_D3D9;
 	HRESULT Hr = DX11Device::Create(hwnd, width, height, adapterId, &pD3DDevice);
 	if (FAILED(Hr) || !pD3DDevice) {
 		// Fall back to the other renderer rather than not starting at all.
-		const int other = renderer == DX11_RENDERER_D3D9 ? DX11_RENDERER_D3D11 : DX11_RENDERER_D3D9;
 		printf("Milkdrop2PcmVisualizer::InitD3d - Direct3D %d device creation failed (0x%08X), trying Direct3D %d\n", renderer, (unsigned)Hr, other);
 		DX11SetRenderer(other);
 		pD3DDevice = nullptr;
 		Hr = DX11Device::Create(hwnd, width, height, adapterId, &pD3DDevice);
 	}
+	if ((FAILED(Hr) || !pD3DDevice) && adapterId != D3DADAPTER_DEFAULT) {
+		// The chosen monitor's adapter did not work: try the default one, on the renderer asked for first.
+		adapterId = D3DADAPTER_DEFAULT;
+		DX11SetRenderer(renderer);
+		pD3DDevice = nullptr;
+		Hr = DX11Device::Create(hwnd, width, height, adapterId, &pD3DDevice);
+		if (FAILED(Hr) || !pD3DDevice) {
+			DX11SetRenderer(other);
+			pD3DDevice = nullptr;
+			Hr = DX11Device::Create(hwnd, width, height, adapterId, &pD3DDevice);
+		}
+	}
 	if (FAILED(Hr) || !pD3DDevice) {
 		printf("Milkdrop2PcmVisualizer::InitD3d - Direct3D device creation failed (0x%08X)\n", (unsigned)Hr);
 		pD3DDevice = nullptr;
-		return;
+		return FAILED(Hr) ? Hr : E_FAIL;
 	}
 
 	// The render target is as large as the window's client area; the device
 	// copies it to the window on Present.
 	memset(&d3dPp, 0, sizeof(d3dPp));
 	pD3DDevice->GetPresentParameters(&d3dPp);
+	return S_OK;
 }
 
 void DeinitD3d() {
@@ -1526,7 +1540,33 @@ void ToggleBorderlessWindow(HWND hwnd)
 
 void RenderFrame();
 
+static thread_local PresetTaskbar presetTaskbar;
+
 LRESULT CALLBACK StaticWndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
+    static const UINT buttonCreated = RegisterWindowMessageW(L"TaskbarButtonCreated");
+    if (buttonCreated && uMsg == buttonCreated)
+    {
+        presetTaskbar.Attach(hWnd, g_plugin.m_bPresetLockedByUser);
+        return 0;
+    }
+    if (uMsg == WM_COMMAND && HIWORD(wParam) == THBN_CLICKED &&
+        presetTaskbar.Attached(hWnd))
+    {
+        switch (LOWORD(wParam))
+        {
+        case PresetTaskbar::Previous: g_plugin.PrevPreset(0.0f); return 0;
+        case PresetTaskbar::ToggleLock:
+            g_plugin.m_bPresetLockedByUser = !g_plugin.m_bPresetLockedByUser;
+            presetTaskbar.SyncLock(g_plugin.m_bPresetLockedByUser);
+            return 0;
+        case PresetTaskbar::Reload:
+            if (g_plugin.m_szCurrentPresetFile[0])
+                g_plugin.LoadPreset(g_plugin.m_szCurrentPresetFile, 0.0f);
+            return 0;
+        case PresetTaskbar::Next: g_plugin.NextPreset(0.0f); return 0;
+        }
+    }
+
 
 	 switch(uMsg) {
 
@@ -1559,6 +1599,8 @@ LRESULT CALLBACK StaticWndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lPara
         }
 
         case WM_DESTROY: {
+            if (presetTaskbar.Attached(hWnd))
+                presetTaskbar.Reset();
             if (desktopModeHotkeyRegistered)
                 UnregisterHotKey(hWnd, BEATDROP_HOTKEY_DESKTOP_MODE);
             desktopModeHotkeyRegistered = false;
@@ -1906,6 +1948,8 @@ void ResizeBeatDrop(int newWidth, int newHeight)
 }
 
 unsigned __stdcall CreateWindowAndRun(void* data) {
+
+
 	HINSTANCE instance = (HINSTANCE)data;
 
 #ifdef DEBUG
@@ -2033,6 +2077,9 @@ unsigned __stdcall CreateWindowAndRun(void* data) {
     SendMessageW(hwnd, WM_SETICON, ICON_BIG, (LPARAM) icon);
     SendMessageW(hwnd, WM_SETICON, ICON_SMALL, (LPARAM) icon);
 
+    // A minimized launch can collapse the client area on the first ShowWindow.
+    RECT initialClient{};
+    GetClientRect(hwnd, &initialClient);
     ShowWindow(hwnd, SW_SHOW);
 
     if (g_plugin.m_bAlwaysOnTop)
@@ -2040,39 +2087,29 @@ unsigned __stdcall CreateWindowAndRun(void* data) {
 
 	unsigned int frame = 0;
 
-	// SPOUT - defaults if no GUI
-    // Change the values here to set the fixed sender size
-    RECT clientRect;
-    GetClientRect(hwnd, &clientRect);
-    unsigned int SpoutWidth = clientRect.right - clientRect.left;
-    unsigned int SpoutHeight = clientRect.bottom - clientRect.top;
-
-    // Set to windowWidth/windowHeight for a variable sender size
-    // See milkDropfs.cpp RenderFrame - change to SendSurface(back_buffer, true); 
-    // SpoutWidth = windowWidth;
-    // SpoutHeight = windowHeight;
-
-	unsigned int SpoutWidthOld = 0;
-	unsigned int SpoutHeightOld = 0;
-	// Read values if UI is open
-	SpoutWidthOld = SpoutWidth;
-	SpoutHeightOld = SpoutHeight;
-
-    //Moved to StartThreads().
-	//g_plugin.PluginPreInitialize(0, 0);
-
-    // SPOUT
-	// InitD3d(hwnd, windowWidth, windowHeight);
-	InitD3d(hwnd, SpoutWidth, SpoutHeight);
-
-	g_plugin.PluginInitialize(
-		pD3DDevice,
-		&d3dPp,
-		hwnd,
-		// windowWidth,
-		// windowHeight);
-		SpoutWidth,
-		SpoutHeight);
+	RECT client{};
+    if (!GetClientRect(hwnd, &client) || IsRectEmpty(&client) || IsIconic(hwnd))
+        client = initialClient;
+    const UINT width = client.right > 0 ? client.right : 854;
+    const UINT height = client.bottom > 0 ? client.bottom : 480;
+    const HRESULT deviceResult = InitD3d(hwnd, width, height);
+    if (FAILED(deviceResult))
+    {
+        wchar_t message[256];
+        swprintf_s(message, L"Unable to create the Direct3D device (%u x %u).\nHRESULT 0x%08X",
+                   width, height, static_cast<unsigned>(deviceResult));
+        MessageBoxW(hwnd, message, L"BeatDrop graphics error", MB_OK | MB_ICONERROR);
+    }
+    if (FAILED(deviceResult) || !g_plugin.PluginInitialize(pD3DDevice, &d3dPp, hwnd, width, height))
+    {
+        intentionalWindowClose = true;
+        DestroyWindow(hwnd);
+        StopShaderPrecacheThread();
+        DeinitD3d();
+        thread = nullptr;
+        threadId = 0;
+        return 0;
+    }
 
     if (g_plugin.m_bFullscreenOnStartup && !g_plugin.m_bFullscreenStretchOnStartup && !g_plugin.m_bBorderlessOnStartup && pD3DDevice != nullptr)
         ToggleFullScreen(hwnd);
@@ -2086,6 +2123,7 @@ unsigned __stdcall CreateWindowAndRun(void* data) {
 
     PeekMessage(&msg, NULL, 0U, 0U, PM_NOREMOVE);
     while (WM_QUIT != msg.message) {
+        presetTaskbar.SyncLock(g_plugin.m_bPresetLockedByUser);
         if (desktopWindowDestroyed || (g_plugin.m_bDesktopMode && !intentionalWindowClose && !IsWindow(hwnd))) {
             desktopWindowDestroyed = false;
             HWND replacement = createRenderWindow();

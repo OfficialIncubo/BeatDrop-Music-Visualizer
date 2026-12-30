@@ -49,7 +49,7 @@ Inputs
 - sampler2D noiseLQ, noiseMQ and noiseHQ are 256 x 256 noise textures. Their point-filtered variants are noiseLQNearest, noiseMQNearest and noiseHQNearest.
 - sampler3D noiseVolLQ and noiseVolHQ are 32 x 32 x 32 noise textures. Their point-filtered variants are noiseVolLQNearest and noiseVolHQNearest.
 - Existing transition shaders can still use the legacy iNoise names, such as iNoiseLQNearest.
-- Write the RGB result to float3 ret. BeatDrop supplies an opaque alpha channel.
+- Each pixel starts with float3 ret = tex2D(mainOld, uv).rgb. If a branch leaves ret unassigned, the outgoing pixel stays visible. Set ret = 0.0; to draw black. BeatDrop supplies an opaque alpha channel.
 
 The custom shader runs only during soft cuts. The destination keeps rendering with its existing feedback. Normal and custom blends run independently. Hard cuts go directly to the destination with the existing feedback. Preset shaders retain their own inputs. Resetting the preset clock leaves a running custom transition's time and progress continuous.
 
