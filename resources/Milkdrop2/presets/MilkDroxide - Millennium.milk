@@ -1,49 +1,444 @@
 [preset00]
 MILKDROP_PRESET_VERSION=201
-PSVERSION=3
-PSVERSION_WARP=0
-PSVERSION_COMP=0
+PSVERSION=4
+PSVERSION_WARP=3
+PSVERSION_COMP=4
 fRating=5.000
-fDecay=0.965
-fGammaAdj=1.900
-nWaveMode=6
-bAdditiveWaves=1
-bWaveThick=1
-bMaximizeWaveColor=1
-fWaveAlpha=1.200
-fWaveScale=1.500
-fWaveSmoothing=0.600
-fVideoEchoZoom=1.000
-fVideoEchoAlpha=0.500
-nVideoEchoOrientation=1
-bDarkenCenter=1
-zoom=1.020
-warp=0.600
-fShader=0.600
-wave_x=0.500
-wave_y=0.500
-nMotionVectorsX=16.000
-nMotionVectorsY=12.000
-mv_l=0.600
-ib_size=0.012
-ib_a=0.120
-ob_size=0.005
-ob_a=0.000
-per_frame_1=// a beat is treb well above its recent level
-per_frame_2=dt = min(60/fps, 4);
-per_frame_3=level = level + (treb - level)*(1 - pow(0.96, dt));
-per_frame_4=beat = above(treb, level*1.25 + 0.1)*above(time, last + 0.25);
-per_frame_5=last = if(beat, time, last);
-per_frame_6=pulse = max(pulse*pow(0.9, dt), beat);
-per_frame_7=// no shaders here: only what MilkDrop could draw in its first version
-per_frame_8=count = count + beat;
-per_frame_9=wave_mode = 6 + (int(count/4) % 2);
-per_frame_10=wave_mystery = 0.5*sin(time*0.37);
-per_frame_11=wave_r = 0.6 + 0.4*sin(time*1.1); wave_g = 0.5 + 0.4*sin(time*0.83 + 2); wave_b = 0.6 + 0.4*sin(time*0.97 + 4);
-per_frame_12=rot = 0.045*sin(time*0.27);
-per_frame_13=echo_orient = int(count/8) % 4;
-per_frame_14=ib_r = wave_r; ib_g = wave_g; ib_b = wave_b; ib_a = 0.12*pulse;
-per_frame_15=mv_r = wave_b; mv_g = wave_r; mv_b = wave_g; mv_a = 0.35*pulse;
-per_pixel_1=// petals that open outwards
-per_pixel_2=zoom = zoom + 0.035*sin(ang*6 + time*0.7)*rad;
-per_pixel_3=rot = rot + 0.03*cos(rad*9 - time*0.9);
+fWaveAlpha=0.000
+fDecay=1.000
+zoom=1.000
+warp=0.000
+bTexWrap=0
+wavecode_0_enabled=1
+wavecode_0_bAdditive=1
+wavecode_0_bDrawThick=1
+wavecode_0_samples=512
+wavecode_0_bUseDots=1
+wavecode_0_scaling=1.000
+wavecode_0_smoothing=0.000
+wave_0_per_point1=// three waves share 8 shells of 192 dots: 96 sparks, each drawn at two moments so that its path has no gaps
+wave_0_per_point2=n = floor(sample*511 + 0.5) + 0;
+wave_0_per_point3=shell = int(n/192);
+wave_0_per_point4=at = 20000 + shell*16;
+wave_0_per_point5=state = gmegabuf(at); age = gmegabuf(at + 1); kind = gmegabuf(at + 5); seed = gmegabuf(at + 8);
+wave_0_per_point6=j = int((n - shell*192)/2);
+wave_0_per_point7=late = (n % 2)*q5/120;
+wave_0_per_point8=h = sin(j*12.9898 + seed)*43758.5453; h = abs(h - int(h));
+wave_0_per_point9=g = sin(j*78.233 + seed*2)*24634.6345; g = abs(g - int(g));
+wave_0_per_point10=// before the burst, the sparks are the rocket and its tail
+wave_0_per_point11=back = max(age - late - g*g*0.30, 0);
+wave_0_per_point12=climb = 1 - min(back/1.1, 1); climb = 1 - climb*climb;
+wave_0_per_point13=over = max(back - 1.1, 0);
+wave_0_per_point14=fx = gmegabuf(at + 4) + (gmegabuf(at + 2) - gmegabuf(at + 4))*climb + (h - 0.5)*0.016*g;
+wave_0_per_point15=fy = q7 + (gmegabuf(at + 3) - q7)*climb - 0.02*over*over - 0.05*g*g*h;
+wave_0_per_point16=// after it they fly out over a sphere, slow down in the air, and fall
+wave_0_per_point17=t = max(age - late, 0);
+wave_0_per_point18=z = 1 - (2*j + 1)/96;
+wave_0_per_point19=turn = j*2.3999632 + seed;
+wave_0_per_point20=wide = sqrt(1 - z*z);
+wave_0_per_point21=dx = cos(turn)*wide; dy = sin(turn)*wide;
+wave_0_per_point22=// kind 2 is a tilted ring round a small ball, and kind 3 a palm with twelve arms
+wave_0_per_point23=ring = equal(kind, 2)*above(j, 27);
+wave_0_per_point24=lean = 0.35 + 0.5*abs(sin(seed));
+wave_0_per_point25=a1 = j*0.0924 + seed;
+wave_0_per_point26=rx = cos(a1); ry = sin(a1)*lean;
+wave_0_per_point27=tilt = sin(seed*3)*0.7;
+wave_0_per_point28=if(ring, dx = rx*cos(tilt) - ry*sin(tilt), 0); if(ring, dy = rx*sin(tilt) + ry*cos(tilt), 0);
+wave_0_per_point29=palm = equal(kind, 3);
+wave_0_per_point30=a2 = (j % 12)*0.5236 + seed;
+wave_0_per_point31=if(palm, dx = cos(a2), 0); if(palm, dy = sin(a2), 0);
+wave_0_per_point32=drag = if(equal(kind, 0), 1.7, 2.4);
+wave_0_per_point33=speed = if(palm, 0.35 + 0.65*g, 0.88 + 0.12*h)*if(equal(kind, 2)*below(j, 28), 0.42, 1);
+wave_0_per_point34=gone = (1 - exp(-t*drag))*gmegabuf(at + 7)*speed;
+wave_0_per_point35=drop = if(equal(kind, 0), 0.085, 0.060)*t*t/(1 + 0.35*t);
+wave_0_per_point36=bx = gmegabuf(at + 2) + dx*gone; by = gmegabuf(at + 9) + dy*gone - drop;
+wave_0_per_point37=burst = equal(state, 2);
+wave_0_per_point38=x = 0.5 + if(burst, bx, fx)/q6; y = 0.5 + if(burst, by, fy)/q6;
+wave_0_per_point39=life = gmegabuf(at + 10)*(0.75 + 0.25*g);
+wave_0_per_point40=left = max(1 - t/life, 0);
+wave_0_per_point41=// white at first, then the colour of the shell. Half of the sparks turn to a second colour. The willow is gold
+wave_0_per_point42=hue = gmegabuf(at + 6) + if(h - 0.5, above(h, 0.5)*0.16*above(t, 0.55), 0);
+wave_0_per_point43=hot = exp(-t*5);
+wave_0_per_point44=r = 0.55 + 0.45*cos(6.2831853*hue); g1 = 0.50 + 0.45*cos(6.2831853*(hue - 0.333)); b = 0.55 + 0.45*cos(6.2831853*(hue - 0.667));
+wave_0_per_point45=gold = equal(kind, 0);
+wave_0_per_point46=r = if(gold, 1, r); g1 = if(gold, 0.42 + 0.25*left, g1); b = if(gold, 0.10 + 0.10*left, b);
+wave_0_per_point47=r = r + (1 - r)*hot; g1 = g1 + (0.92 - g1)*hot; b = b + (0.80 - b)*hot;
+wave_0_per_point48=r = if(burst, r, 1); g = if(burst, g1, 0.62); b = if(burst, b, 0.28);
+wave_0_per_point49=// old sparks crackle, more with the high notes
+wave_0_per_point50=crackle = if(below(left, 0.5), if(below(rand(100), 45 + 25*q2), 1.25, 0.35), 1);
+wave_0_per_point51=a = if(burst, min(left*1.6, 1)*0.85*crackle, equal(state, 1)*0.32*max(1 - over*0.5, 0.3));
+wave_0_per_point52=a = min(max(a, 0), 1);
+wavecode_1_enabled=1
+wavecode_1_bAdditive=1
+wavecode_1_bDrawThick=1
+wavecode_1_samples=512
+wavecode_1_bUseDots=1
+wavecode_1_scaling=1.000
+wavecode_1_smoothing=0.000
+wave_1_per_point1=// three waves share 8 shells of 192 dots: 96 sparks, each drawn at two moments so that its path has no gaps
+wave_1_per_point2=n = floor(sample*511 + 0.5) + 512;
+wave_1_per_point3=shell = int(n/192);
+wave_1_per_point4=at = 20000 + shell*16;
+wave_1_per_point5=state = gmegabuf(at); age = gmegabuf(at + 1); kind = gmegabuf(at + 5); seed = gmegabuf(at + 8);
+wave_1_per_point6=j = int((n - shell*192)/2);
+wave_1_per_point7=late = (n % 2)*q5/120;
+wave_1_per_point8=h = sin(j*12.9898 + seed)*43758.5453; h = abs(h - int(h));
+wave_1_per_point9=g = sin(j*78.233 + seed*2)*24634.6345; g = abs(g - int(g));
+wave_1_per_point10=// before the burst, the sparks are the rocket and its tail
+wave_1_per_point11=back = max(age - late - g*g*0.30, 0);
+wave_1_per_point12=climb = 1 - min(back/1.1, 1); climb = 1 - climb*climb;
+wave_1_per_point13=over = max(back - 1.1, 0);
+wave_1_per_point14=fx = gmegabuf(at + 4) + (gmegabuf(at + 2) - gmegabuf(at + 4))*climb + (h - 0.5)*0.016*g;
+wave_1_per_point15=fy = q7 + (gmegabuf(at + 3) - q7)*climb - 0.02*over*over - 0.05*g*g*h;
+wave_1_per_point16=// after it they fly out over a sphere, slow down in the air, and fall
+wave_1_per_point17=t = max(age - late, 0);
+wave_1_per_point18=z = 1 - (2*j + 1)/96;
+wave_1_per_point19=turn = j*2.3999632 + seed;
+wave_1_per_point20=wide = sqrt(1 - z*z);
+wave_1_per_point21=dx = cos(turn)*wide; dy = sin(turn)*wide;
+wave_1_per_point22=// kind 2 is a tilted ring round a small ball, and kind 3 a palm with twelve arms
+wave_1_per_point23=ring = equal(kind, 2)*above(j, 27);
+wave_1_per_point24=lean = 0.35 + 0.5*abs(sin(seed));
+wave_1_per_point25=a1 = j*0.0924 + seed;
+wave_1_per_point26=rx = cos(a1); ry = sin(a1)*lean;
+wave_1_per_point27=tilt = sin(seed*3)*0.7;
+wave_1_per_point28=if(ring, dx = rx*cos(tilt) - ry*sin(tilt), 0); if(ring, dy = rx*sin(tilt) + ry*cos(tilt), 0);
+wave_1_per_point29=palm = equal(kind, 3);
+wave_1_per_point30=a2 = (j % 12)*0.5236 + seed;
+wave_1_per_point31=if(palm, dx = cos(a2), 0); if(palm, dy = sin(a2), 0);
+wave_1_per_point32=drag = if(equal(kind, 0), 1.7, 2.4);
+wave_1_per_point33=speed = if(palm, 0.35 + 0.65*g, 0.88 + 0.12*h)*if(equal(kind, 2)*below(j, 28), 0.42, 1);
+wave_1_per_point34=gone = (1 - exp(-t*drag))*gmegabuf(at + 7)*speed;
+wave_1_per_point35=drop = if(equal(kind, 0), 0.085, 0.060)*t*t/(1 + 0.35*t);
+wave_1_per_point36=bx = gmegabuf(at + 2) + dx*gone; by = gmegabuf(at + 9) + dy*gone - drop;
+wave_1_per_point37=burst = equal(state, 2);
+wave_1_per_point38=x = 0.5 + if(burst, bx, fx)/q6; y = 0.5 + if(burst, by, fy)/q6;
+wave_1_per_point39=life = gmegabuf(at + 10)*(0.75 + 0.25*g);
+wave_1_per_point40=left = max(1 - t/life, 0);
+wave_1_per_point41=// white at first, then the colour of the shell. Half of the sparks turn to a second colour. The willow is gold
+wave_1_per_point42=hue = gmegabuf(at + 6) + if(h - 0.5, above(h, 0.5)*0.16*above(t, 0.55), 0);
+wave_1_per_point43=hot = exp(-t*5);
+wave_1_per_point44=r = 0.55 + 0.45*cos(6.2831853*hue); g1 = 0.50 + 0.45*cos(6.2831853*(hue - 0.333)); b = 0.55 + 0.45*cos(6.2831853*(hue - 0.667));
+wave_1_per_point45=gold = equal(kind, 0);
+wave_1_per_point46=r = if(gold, 1, r); g1 = if(gold, 0.42 + 0.25*left, g1); b = if(gold, 0.10 + 0.10*left, b);
+wave_1_per_point47=r = r + (1 - r)*hot; g1 = g1 + (0.92 - g1)*hot; b = b + (0.80 - b)*hot;
+wave_1_per_point48=r = if(burst, r, 1); g = if(burst, g1, 0.62); b = if(burst, b, 0.28);
+wave_1_per_point49=// old sparks crackle, more with the high notes
+wave_1_per_point50=crackle = if(below(left, 0.5), if(below(rand(100), 45 + 25*q2), 1.25, 0.35), 1);
+wave_1_per_point51=a = if(burst, min(left*1.6, 1)*0.85*crackle, equal(state, 1)*0.32*max(1 - over*0.5, 0.3));
+wave_1_per_point52=a = min(max(a, 0), 1);
+wavecode_2_enabled=1
+wavecode_2_bAdditive=1
+wavecode_2_bDrawThick=1
+wavecode_2_samples=512
+wavecode_2_bUseDots=1
+wavecode_2_scaling=1.000
+wavecode_2_smoothing=0.000
+wave_2_per_point1=// three waves share 8 shells of 192 dots: 96 sparks, each drawn at two moments so that its path has no gaps
+wave_2_per_point2=n = floor(sample*511 + 0.5) + 1024;
+wave_2_per_point3=shell = int(n/192);
+wave_2_per_point4=at = 20000 + shell*16;
+wave_2_per_point5=state = gmegabuf(at); age = gmegabuf(at + 1); kind = gmegabuf(at + 5); seed = gmegabuf(at + 8);
+wave_2_per_point6=j = int((n - shell*192)/2);
+wave_2_per_point7=late = (n % 2)*q5/120;
+wave_2_per_point8=h = sin(j*12.9898 + seed)*43758.5453; h = abs(h - int(h));
+wave_2_per_point9=g = sin(j*78.233 + seed*2)*24634.6345; g = abs(g - int(g));
+wave_2_per_point10=// before the burst, the sparks are the rocket and its tail
+wave_2_per_point11=back = max(age - late - g*g*0.30, 0);
+wave_2_per_point12=climb = 1 - min(back/1.1, 1); climb = 1 - climb*climb;
+wave_2_per_point13=over = max(back - 1.1, 0);
+wave_2_per_point14=fx = gmegabuf(at + 4) + (gmegabuf(at + 2) - gmegabuf(at + 4))*climb + (h - 0.5)*0.016*g;
+wave_2_per_point15=fy = q7 + (gmegabuf(at + 3) - q7)*climb - 0.02*over*over - 0.05*g*g*h;
+wave_2_per_point16=// after it they fly out over a sphere, slow down in the air, and fall
+wave_2_per_point17=t = max(age - late, 0);
+wave_2_per_point18=z = 1 - (2*j + 1)/96;
+wave_2_per_point19=turn = j*2.3999632 + seed;
+wave_2_per_point20=wide = sqrt(1 - z*z);
+wave_2_per_point21=dx = cos(turn)*wide; dy = sin(turn)*wide;
+wave_2_per_point22=// kind 2 is a tilted ring round a small ball, and kind 3 a palm with twelve arms
+wave_2_per_point23=ring = equal(kind, 2)*above(j, 27);
+wave_2_per_point24=lean = 0.35 + 0.5*abs(sin(seed));
+wave_2_per_point25=a1 = j*0.0924 + seed;
+wave_2_per_point26=rx = cos(a1); ry = sin(a1)*lean;
+wave_2_per_point27=tilt = sin(seed*3)*0.7;
+wave_2_per_point28=if(ring, dx = rx*cos(tilt) - ry*sin(tilt), 0); if(ring, dy = rx*sin(tilt) + ry*cos(tilt), 0);
+wave_2_per_point29=palm = equal(kind, 3);
+wave_2_per_point30=a2 = (j % 12)*0.5236 + seed;
+wave_2_per_point31=if(palm, dx = cos(a2), 0); if(palm, dy = sin(a2), 0);
+wave_2_per_point32=drag = if(equal(kind, 0), 1.7, 2.4);
+wave_2_per_point33=speed = if(palm, 0.35 + 0.65*g, 0.88 + 0.12*h)*if(equal(kind, 2)*below(j, 28), 0.42, 1);
+wave_2_per_point34=gone = (1 - exp(-t*drag))*gmegabuf(at + 7)*speed;
+wave_2_per_point35=drop = if(equal(kind, 0), 0.085, 0.060)*t*t/(1 + 0.35*t);
+wave_2_per_point36=bx = gmegabuf(at + 2) + dx*gone; by = gmegabuf(at + 9) + dy*gone - drop;
+wave_2_per_point37=burst = equal(state, 2);
+wave_2_per_point38=x = 0.5 + if(burst, bx, fx)/q6; y = 0.5 + if(burst, by, fy)/q6;
+wave_2_per_point39=life = gmegabuf(at + 10)*(0.75 + 0.25*g);
+wave_2_per_point40=left = max(1 - t/life, 0);
+wave_2_per_point41=// white at first, then the colour of the shell. Half of the sparks turn to a second colour. The willow is gold
+wave_2_per_point42=hue = gmegabuf(at + 6) + if(h - 0.5, above(h, 0.5)*0.16*above(t, 0.55), 0);
+wave_2_per_point43=hot = exp(-t*5);
+wave_2_per_point44=r = 0.55 + 0.45*cos(6.2831853*hue); g1 = 0.50 + 0.45*cos(6.2831853*(hue - 0.333)); b = 0.55 + 0.45*cos(6.2831853*(hue - 0.667));
+wave_2_per_point45=gold = equal(kind, 0);
+wave_2_per_point46=r = if(gold, 1, r); g1 = if(gold, 0.42 + 0.25*left, g1); b = if(gold, 0.10 + 0.10*left, b);
+wave_2_per_point47=r = r + (1 - r)*hot; g1 = g1 + (0.92 - g1)*hot; b = b + (0.80 - b)*hot;
+wave_2_per_point48=r = if(burst, r, 1); g = if(burst, g1, 0.62); b = if(burst, b, 0.28);
+wave_2_per_point49=// old sparks crackle, more with the high notes
+wave_2_per_point50=crackle = if(below(left, 0.5), if(below(rand(100), 45 + 25*q2), 1.25, 0.35), 1);
+wave_2_per_point51=a = if(burst, min(left*1.6, 1)*0.85*crackle, equal(state, 1)*0.32*max(1 - over*0.5, 0.3));
+wave_2_per_point52=a = min(max(a, 0), 1);
+wavecode_3_enabled=1
+wavecode_3_bSpectrum=1
+wavecode_3_samples=512
+wavecode_3_scaling=1.000
+wavecode_3_smoothing=0.000
+wave_3_per_point1=// this wave draws nothing. It stores the spectrum for the frame equations
+wave_3_per_point2=gmegabuf(16384 + int(sample*511 + 0.5)) = value1 + value2;
+wave_3_per_point3=x = 0.5; y = 0.5; a = 0;
+per_frame_1=// midnight on a river: fireworks over a city with a great wheel. Rockets climb and wait, and each kick
+per_frame_2=// sets one off. The sparks are custom waves with feedback, and the composite shader draws the city, the
+per_frame_3=// smoke and the water
+per_frame_4=dt = min(60/fps, 4);
+per_frame_5=q5 = dt;
+per_frame_6=q6 = aspectx*aspecty;
+per_frame_7=// half the width and height of the screen, where the shorter side is 1. The river bank is q7 high
+per_frame_8=hw = 0.5*aspecty; hh = 0.5*aspectx;
+per_frame_9=q7 = -0.50*hh;
+per_frame_10=kick = gmegabuf(16385) + gmegabuf(16386) + gmegabuf(16387);
+per_frame_11=level = level + (kick - level)*(1 - pow(0.96, dt));
+per_frame_12=beat = above(kick, 1.65*level + 0.001)*above(time, last + 0.20);
+per_frame_13=last = if(beat, time, last);
+per_frame_14=// 12 bands of the spectrum light the city and the wheel
+per_frame_15=megabuf(20) = 1; megabuf(21) = 4; megabuf(22) = 7; megabuf(23) = 11; megabuf(24) = 16;
+per_frame_16=megabuf(25) = 23; megabuf(26) = 33; megabuf(27) = 47; megabuf(28) = 67; megabuf(29) = 96;
+per_frame_17=megabuf(30) = 137; megabuf(31) = 194; megabuf(32) = 280;
+per_frame_18=peak = max(peak*pow(0.975, dt), 0.001);
+per_frame_19=top = 0; all = 0; n = 0;
+per_frame_20=loop(12,
+per_frame_21=  from = megabuf(20 + n); count = megabuf(21 + n) - from;
+per_frame_22=  now = 0; i = 0;
+per_frame_23=  loop(count, now = now + gmegabuf(16384 + from + i); i = i + 1);
+per_frame_24=  now = max(now, 0)/count;
+per_frame_25=  top = max(top, now);
+per_frame_26=  own = max(megabuf(40 + n)*pow(0.975, dt), now);
+per_frame_27=  megabuf(40 + n) = own;
+per_frame_28=  now = min(pow(now/(0.6*own + 0.4*peak), 0.7), 1);
+per_frame_29=  was = megabuf(n);
+per_frame_30=  was = was + (now - was)*(1 - pow(if(above(now, was), 0.75, 0.94), dt));
+per_frame_31=  megabuf(n) = was;
+per_frame_32=  all = all + was/12;
+per_frame_33=  n = n + 1);
+per_frame_34=peak = max(peak, top);
+per_frame_35=q10 = megabuf(0); q11 = megabuf(1); q12 = megabuf(2); q13 = megabuf(3); q14 = megabuf(4); q15 = megabuf(5);
+per_frame_36=q16 = megabuf(6); q17 = megabuf(7); q18 = megabuf(8); q19 = megabuf(9); q20 = megabuf(10); q21 = megabuf(11);
+per_frame_37=high = (megabuf(9) + megabuf(10) + megabuf(11))/3;
+per_frame_38=q2 = high; q1 = all;
+per_frame_39=// 8 shells. gmegabuf(20000) and the 15 numbers after it hold the first: what it does (1 climbs, 2 has
+per_frame_40=// burst), its age, where it bursts, where it starts, its kind, colour and size, and so on
+per_frame_41=wait = wait - dt/60;
+per_frame_42=rising = 0; ripe = -1; oldest = 1.0; free = -1; n = 0;
+per_frame_43=loop(8,
+per_frame_44=  at = 20000 + n*16;
+per_frame_45=  gmegabuf(at + 1) = gmegabuf(at + 1) + dt/60;
+per_frame_46=  state = gmegabuf(at); age = gmegabuf(at + 1);
+per_frame_47=  if(equal(state, 2)*above(age, gmegabuf(at + 10)), gmegabuf(at) = 0, 0);
+per_frame_48=  state = gmegabuf(at);
+per_frame_49=  if(equal(state, 0), free = n, 0);
+per_frame_50=  if(equal(state, 1), rising = rising + 1, 0);
+per_frame_51=  if(equal(state, 1)*above(age, oldest), ripe = n, 0);
+per_frame_52=  if(equal(state, 1)*above(age, oldest), oldest = age, 0);
+per_frame_53=  n = n + 1);
+per_frame_54=// a kick sets off the rocket that has waited longest. One that waits too long goes off by itself
+per_frame_55=go = above(ripe, -0.5)*min(beat + above(oldest, 2.3), 1);
+per_frame_56=at = 20000 + max(ripe, 0)*16;
+per_frame_57=age = gmegabuf(at + 1);
+per_frame_58=if(go, gmegabuf(at + 9) = gmegabuf(at + 3) - 0.02*max(age - 1.1, 0)*max(age - 1.1, 0), 0);
+per_frame_59=if(go, gmegabuf(at) = 2, 0); if(go, gmegabuf(at + 1) = 0, 0);
+per_frame_60=// the next rocket. There are more of them with music
+per_frame_61=go = above(free, -0.5)*below(wait, 0)*below(rising, 3);
+per_frame_62=at = 20000 + max(free, 0)*16;
+per_frame_63=wait = if(go, if(above(all, 0.05), 0.42, 1.5) + rand(100)*0.002, max(wait, -0.01));
+per_frame_64=side = if(go, side + 0.618034, side); side = side - int(side);
+per_frame_65=kind = if(go, (kind + 1 + rand(3)) % 4, kind);
+per_frame_66=if(go, gmegabuf(at) = 1, 0); if(go, gmegabuf(at + 1) = 0, 0);
+per_frame_67=if(go, gmegabuf(at + 2) = hw*(1.5*side - 0.75), 0);
+per_frame_68=if(go, gmegabuf(at + 3) = hh*(0.18 + rand(100)*0.0045), 0);
+per_frame_69=if(go, gmegabuf(at + 4) = hw*(1.5*side - 0.75)*0.7 + (rand(100) - 50)*0.002, 0);
+per_frame_70=if(go, gmegabuf(at + 5) = kind, 0);
+per_frame_71=if(go, gmegabuf(at + 6) = rand(100)*0.01, 0);
+per_frame_72=if(go, gmegabuf(at + 7) = 0.20 + rand(100)*0.0012 + 0.05*equal(kind, 0), 0);
+per_frame_73=if(go, gmegabuf(at + 8) = rand(1000)*0.01, 0);
+per_frame_74=if(go, gmegabuf(at + 10) = if(equal(kind, 0), 3.3, 2.3), 0);
+per_frame_75=// the wheel turns faster with the music
+per_frame_76=wheel = wheel + dt/60*(0.05 + 0.22*all);
+per_frame_77=wheel = wheel - 6.2831853*above(wheel, 6.2831853);
+per_frame_78=q3 = wheel;
+per_frame_79=// each kick squashes the city, and a spring makes it bounce. A sway runs along the skyline
+per_frame_80=push = push - 0.075*beat;
+per_frame_81=push = (push - 0.030*bounce*dt)*pow(0.93, dt);
+per_frame_82=bounce = min(max(bounce + push*dt, -0.5), 0.5);
+per_frame_83=q22 = bounce;
+per_frame_84=sway = sway + dt/60*(0.7 + 2.2*all);
+per_frame_85=sway = sway - 62.831853*above(sway, 62.831853);
+per_frame_86=q23 = sway;
+per_frame_87=q24 = 0.05 + 0.26*all;
+per_frame_88=// the hands of the clock spin with the music, and each kick throws them forward. The minute hand goes
+per_frame_89=// round twelve times for each turn of the hour hand
+per_frame_90=throw = max(throw*pow(0.90, dt), beat);
+per_frame_91=clock = clock + dt/60*(0.10 + 3.2*all + 5.0*throw);
+per_frame_92=clock = clock - 75.398224*above(clock, 75.398224);
+per_frame_93=q25 = clock;
+per_frame_94=q4 = pow(0.940, dt);
+per_frame_95=q8 = time*0.05;
+warp_1=`// sparks leave trails that sink a little as they fade
+warp_2=`shader_body
+warp_3=`{
+warp_4=`    float2 at = uv_orig - float2(0.00012, 0.0007)*q5;
+warp_5=`    ret = tex2D(sampler_main, at).xyz*q4;
+warp_6=`    ret = max(ret - 0.0025*q5, 0);
+warp_7=`}
+comp_1=`float hash(float2 p)
+comp_2=`{
+comp_3=`    return frac(sin(dot(p, float2(12.9898, 78.233)))*43758.5453);
+comp_4=`}
+comp_5=`// small round stars, one or none to a cell. p is 1 across the longer side of the screen
+comp_6=`float stars(float2 p)
+comp_7=`{
+comp_8=`    float2 cell = floor(p*46);
+comp_9=`    float3 h = frac(sin(float3(dot(cell, float2(12.9898, 78.233)), dot(cell, float2(39.346, 11.135)), dot(cell, float2(73.156, 52.235))))*43758.5453);
+comp_10=`    float2 d = (frac(p*46) - 0.2 - 0.6*h.xy)/46;
+comp_11=`    float bright = saturate((h.z - 0.80)*5);
+comp_12=`    float size = max(0.00055 + 0.00045*bright*bright, 0.75*max(texsize.z*aspect.x, texsize.w*aspect.y));
+comp_13=`    return exp(-dot(d, d)/(size*size))*step(0.80, h.z)*(0.30 + 0.70*bright*bright);
+comp_14=`}
+comp_15=`// the loudness of band n, from 0 to 11
+comp_16=`float loud(float n)
+comp_17=`{
+comp_18=`    return dot(saturate(1 - abs(n - float4(0, 1, 2, 3))), float4(q10, q11, q12, q13))
+comp_19=`         + dot(saturate(1 - abs(n - float4(4, 5, 6, 7))), float4(q14, q15, q16, q17))
+comp_20=`         + dot(saturate(1 - abs(n - float4(8, 9, 10, 11))), float4(q18, q19, q20, q21));
+comp_21=`}
+comp_22=`// dots are a fixed number of pixels wide, so thicken them by a share of the screen
+comp_23=`float3 around(float2 at, float2 d)
+comp_24=`{
+comp_25=`    float3 a = max(tex2D(sampler_main, at + float2(d.x, 0)).xyz, tex2D(sampler_main, at - float2(d.x, 0)).xyz);
+comp_26=`    float3 b = max(tex2D(sampler_main, at + float2(0, d.y)).xyz, tex2D(sampler_main, at - float2(0, d.y)).xyz);
+comp_27=`    float3 c = max(tex2D(sampler_main, at + d*0.7).xyz, tex2D(sampler_main, at - d*0.7).xyz);
+comp_28=`    float3 e = max(tex2D(sampler_main, at + float2(d.x, -d.y)*0.7).xyz, tex2D(sampler_main, at + float2(-d.x, d.y)*0.7).xyz);
+comp_29=`    return max(max(a, b), max(c, e));
+comp_30=`}
+comp_31=`// how far the rim of the wheel is from its hub, at turn a. The spectrum pushes it out: low notes on one
+comp_32=`// side and high notes on the other, with a wave that runs round it
+comp_33=`float reach(float a)
+comp_34=`{
+comp_35=`    float u = frac(a/6.2831853)*24;
+comp_36=`    float n = min(u, 24 - u);
+comp_37=`    float f = frac(n);
+comp_38=`    float band = lerp(loud(min(floor(n), 11)), loud(min(floor(n) + 1, 11)), f*f*(3 - 2*f));
+comp_39=`    return 0.118 + 0.050*band + 0.030*q24*sin(a*5 - q23*2);
+comp_40=`}
+comp_41=`// how far the city leans to one side at p, more towards the top
+comp_42=`float lean(float2 p)
+comp_43=`{
+comp_44=`    return q24*max(p.y, 0)*(sin(p.x*4.5 + q23) + 0.45*sin(p.x*9 - q23*1.7 + p.y*14));
+comp_45=`}
+comp_46=`// one row of buildings over the picture. p is the place, with p.y the height above the river bank
+comp_47=`float3 row(float3 below, float2 p, float n, float low, float tall, float seed, float3 wall, float near)
+comp_48=`{
+comp_49=`    p.x += lean(p);
+comp_50=`    float col = floor(p.x*n + seed);
+comp_51=`    float f = frac(p.x*n + seed);
+comp_52=`    float h = hash(float2(col, seed));
+comp_53=`    float high = low + tall*h*h;
+comp_54=`    // each building stretches with its own band, and bounces on the kick
+comp_55=`    float band = loud(floor(hash(float2(col, seed + 9))*11.99));
+comp_56=`    p.y /= max(1 + 0.55*band*band + q22*(0.6 + 0.8*hash(float2(col, seed + 7))), 0.5);
+comp_57=`    // some towers step in near the top
+comp_58=`    high -= step(0.55, hash(float2(col, seed + 3)))*step(0.28, abs(f - 0.5))*0.03;
+comp_59=`    float inside = step(p.y, high)*step(0.03, f)*step(f, 0.97);
+comp_60=`    // windows: the band of each building lights them from the ground up
+comp_61=`    float2 w = float2(f*floor(5 + 3*h), p.y*95);
+comp_62=`    float2 cell = floor(w);
+comp_63=`    float2 g = frac(w);
+comp_64=`    float pane = step(0.25, g.x)*step(g.x, 0.75)*step(0.30, g.y)*step(g.y, 0.75);
+comp_65=`    float r = hash(cell + col*7.1 + seed);
+comp_66=`    float up = p.y/high;
+comp_67=`    float lit = step(0.72, r)*0.35 + step(0.35, r)*smoothstep(up - 0.05, up + 0.10, band*1.05)*0.9;
+comp_68=`    float3 tint = lerp(float3(1.0, 0.66, 0.30), float3(0.55, 0.78, 1.0), step(0.68, hash(float2(col, seed + 5))));
+comp_69=`    return lerp(below, wall + tint*pane*lit*near, inside);
+comp_70=`}
+comp_71=`shader_body
+comp_72=`{
+comp_73=`    float small = min(aspect.x, aspect.y);
+comp_74=`    float bank = 0.75;
+comp_75=`    // below the bank, the water shows the scene upside down, broken up by ripples
+comp_76=`    float water = step(bank, uv.y);
+comp_77=`    float deep = (uv.y - bank)/(1 - bank);
+comp_78=`    float2 rip = float2(tex2D(sampler_noise_mq, float2(uv.x*0.35, deep*1.6/(0.25 + deep) - q8*0.9)).x - 0.5,
+comp_79=`                        tex2D(sampler_noise_mq, float2(uv.x*0.9 + 0.3, deep*4.0/(0.25 + deep) - q8*1.7)).y - 0.5);
+comp_80=`    float2 at = uv;
+comp_81=`    if (water > 0.5) at = float2(uv.x + (rip.x*0.05 + rip.y*0.035)*(0.15 + deep), bank - (uv.y - bank)*2.2 + rip.y*0.10*(0.1 + deep));
+comp_82=`    float2 p = float2(at.x - 0.5, bank - at.y)*aspect.xy/small;
+comp_83=`    // the night sky, with stars and the glow of the city
+comp_84=`    float up = saturate(1 - at.y/bank);
+comp_85=`    float3 col = lerp(float3(0.060, 0.038, 0.085), float3(0.008, 0.012, 0.040), saturate(up*1.6));
+comp_86=`    float2 place = p*small + 13;
+comp_87=`    col += stars(place)*0.45*(0.7 + 0.3*sin(q8*40 + floor(place.x*46)*2.4 + floor(place.y*46)*4.1))*saturate(up*3)*(1 - water);
+comp_88=`    // fireworks, and drifting smoke that catches their light
+comp_89=`    float2 unit = small/aspect.xy;
+comp_90=`    float big = saturate(min(texsize.x, texsize.y)/1080);
+comp_91=`    float3 fire = max(tex2D(sampler_main, at).xyz, max(around(at, unit*0.0010)*0.85, around(at, unit*0.0022)*0.38)*(0.4 + 0.6*big));
+comp_92=`    float3 haze = GetBlur2(at)*0.5 + GetBlur3(at);
+comp_93=`    float smoke = tex2D(sampler_noise_mq, p*0.06 + float2(q8*0.10, -q8*0.03)).x*0.6 + tex2D(sampler_noise_mq, p*0.15 + float2(q8*0.16, q8*0.02)).y*0.4;
+comp_94=`    smoke = smoothstep(0.30, 0.75, smoke);
+comp_95=`    col += fire*1.5 + GetBlur1(at)*0.7 + haze*(0.45 + 3.2*smoke) + float3(0.034, 0.028, 0.046)*smoke*saturate(1.3 - up);
+comp_96=`    // the city, from the far towers to the near roofs. The sky behind lights the walls a little
+comp_97=`    float3 sheen = GetBlur3(float2(at.x, at.y - 0.12))*0.22;
+comp_98=`    col = row(col, p, 15, 0.055, 0.17, 3.0, float3(0.030, 0.026, 0.060) + sheen, 0.55);
+comp_99=`    // the great wheel: a rim, spokes, two legs, and 24 cabins lit by the spectrum
+comp_100=`    float2 v = p - float2(-0.30, 0.170);
+comp_101=`    v.x += lean(p)*0.35;
+comp_102=`    v /= 1 + 0.25*q22;
+comp_103=`    float r = length(v);
+comp_104=`    float a = atan2(v.y, v.x) + q3;
+comp_105=`    float thin = 0.0011 + 0.7*max(texsize.z*aspect.x, texsize.w*aspect.y)/small;
+comp_106=`    float far = reach(a);
+comp_107=`    float rim = max(1 - abs(r - far)/thin/1.4, 0) + 0.7*max(1 - abs(r - far + 0.008)/thin, 0);
+comp_108=`    float spoke = frac(a*24/6.2831853) - 0.5;
+comp_109=`    float wire = max(1 - abs(spoke)*6.2831853/24*r/thin, 0)*step(r, far - 0.007)*0.30;
+comp_110=`    float leg = max(1 - abs(abs(v.x) + v.y*0.42)/thin/2, 0)*step(v.y, 0)*step(-0.17, v.y);
+comp_111=`    col = lerp(col, float3(0.36, 0.42, 0.62) + sheen*3, saturate(rim*0.75 + wire + leg*0.8));
+comp_112=`    float seat = floor(a*24/6.2831853 + 0.5);
+comp_113=`    seat -= 24*floor(seat/24);
+comp_114=`    float sa = (floor(a*24/6.2831853 + 0.5))*6.2831853/24 - q3;
+comp_115=`    float dot1 = length(v - (reach(sa + q3) + 0.006)*float2(cos(sa), sin(sa)));
+comp_116=`    float glow = loud(min(min(seat, 24 - seat), 11));
+comp_117=`    float3 paint = 0.55 + 0.45*cos(6.2831853*(seat/24 + float3(0, 0.33, 0.67)));
+comp_118=`    col += paint*(0.35 + 1.3*glow)*(1 - smoothstep(0.0045, 0.0065, dot1)) + paint*glow*0.35*exp(-dot1*110);
+comp_119=`    col = row(col, p, 9, 0.030, 0.085, 11.0, float3(0.014, 0.012, 0.030) + sheen*0.5, 0.95);
+comp_120=`    // the clock tower, at midnight
+comp_121=`    float2 c = p - float2(0.24, 0);
+comp_122=`    c.x += lean(p)*1.2;
+comp_123=`    c.y /= max(1 + 0.22*q10*q10 + q22, 0.5);
+comp_124=`    c.x *= 1 + 0.5*q22;
+comp_125=`    float body = step(abs(c.x), 0.020)*step(c.y, 0.215) + step(abs(c.x), 0.024)*step(abs(c.y - 0.190), 0.022) + step(abs(c.x), (0.275 - c.y)*0.36)*step(0.212, c.y)*step(c.y, 0.275);
+comp_126=`    col = lerp(col, float3(0.034, 0.026, 0.036) + sheen + float3(0.20, 0.12, 0.05)*exp(-max(0.17 - c.y, 0)*22)*step(c.y, 0.215), saturate(body));
+comp_127=`    float2 k = c - float2(0, 0.190);
+comp_128=`    float face = 1 - smoothstep(0.0195, 0.0210, length(k));
+comp_129=`    // how far along each hand, and how far to its side
+comp_130=`    float2 m = float2(sin(q25), cos(q25)), o = float2(sin(q25/12), cos(q25/12));
+comp_131=`    float2 mk = float2(dot(k, m), k.x*m.y - k.y*m.x), ok = float2(dot(k, o), k.x*o.y - k.y*o.x);
+comp_132=`    float fuzz = max(texsize.z*aspect.x, texsize.w*aspect.y)/small;
+comp_133=`    float hand = (1 - smoothstep(0.0009, 0.0009 + fuzz, abs(mk.y)))*step(-0.003, mk.x)*step(mk.x, 0.0170);
+comp_134=`    hand = max(hand, (1 - smoothstep(0.0015, 0.0015 + fuzz, abs(ok.y)))*step(-0.002, ok.x)*step(ok.x, 0.0105));
+comp_135=`    col = lerp(col, float3(1.0, 0.86, 0.55)*(0.85 + 0.3*q10)*(1 - hand*0.9), face);
+comp_136=`    col += float3(1.0, 0.70, 0.35)*exp(-length(k)*70)*0.14;
+comp_137=`    // the river is darker than the scene, and its bank has a row of lamps
+comp_138=`    float3 river = col*float3(0.50, 0.56, 0.66)*(0.95 - 0.45*deep) + float3(0.004, 0.008, 0.020);
+comp_139=`    river += haze*0.10*saturate(rip.y*3 + 0.4);
+comp_140=`    ret = lerp(col, river, water);
+comp_141=`    float lamp = frac(uv.x*aspect.x/small*14) - 0.5;
+comp_142=`    float2 l = float2(lamp/14, (uv.y - bank + 0.008)*aspect.y/small);
+comp_143=`    ret += float3(1.0, 0.62, 0.26)*(0.0000075/(dot(l, l) + 0.0000090))*0.7;
+comp_144=`    ret *= 1 - 0.35*saturate(1 - abs(uv.y - bank)*220);
+comp_145=`    ret = 1 - exp(-ret*1.35);
+comp_146=`}

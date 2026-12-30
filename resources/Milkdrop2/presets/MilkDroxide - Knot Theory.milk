@@ -30,8 +30,8 @@ wave_0_per_point11=// turn it, then look at it from in front
 wave_0_per_point12=x1 = kx*q1 + kz*q2; z1 = kz*q1 - kx*q2;
 wave_0_per_point13=y1 = ky*q3 + z1*q4; z2 = z1*q3 - ky*q4;
 wave_0_per_point14=near = 1/(6.2 - z2);
-wave_0_per_point15=x = 0.5 + x1*near*0.90/q5;
-wave_0_per_point16=y = 0.5 + y1*near*0.90/q5;
+wave_0_per_point15=x = 0.5 + x1*near*0.94/q5;
+wave_0_per_point16=y = 0.5 + y1*near*0.94/q5;
 wave_0_per_point17=// drawn as paint, not light, so that crossing strands keep their own colours
 wave_0_per_point18=light = min(max((z2 + 3)/6, 0.04), 1);
 wave_0_per_point19=shade = 0.30 + 0.70*light;
@@ -57,8 +57,8 @@ wave_1_per_point11=// turn it, then look at it from in front
 wave_1_per_point12=x1 = kx*q1 + kz*q2; z1 = kz*q1 - kx*q2;
 wave_1_per_point13=y1 = ky*q3 + z1*q4; z2 = z1*q3 - ky*q4;
 wave_1_per_point14=near = 1/(6.2 - z2);
-wave_1_per_point15=x = 0.5 + x1*near*0.90/q5;
-wave_1_per_point16=y = 0.5 + y1*near*0.90/q5;
+wave_1_per_point15=x = 0.5 + x1*near*0.94/q5;
+wave_1_per_point16=y = 0.5 + y1*near*0.94/q5;
 wave_1_per_point17=// drawn as paint, not light, so that crossing strands keep their own colours
 wave_1_per_point18=light = min(max((z2 + 3)/6, 0.04), 1);
 wave_1_per_point19=shade = 0.30 + 0.70*light;
@@ -84,8 +84,8 @@ wave_2_per_point11=// turn it, then look at it from in front
 wave_2_per_point12=x1 = kx*q1 + kz*q2; z1 = kz*q1 - kx*q2;
 wave_2_per_point13=y1 = ky*q3 + z1*q4; z2 = z1*q3 - ky*q4;
 wave_2_per_point14=near = 1/(6.2 - z2);
-wave_2_per_point15=x = 0.5 + x1*near*0.90/q5;
-wave_2_per_point16=y = 0.5 + y1*near*0.90/q5;
+wave_2_per_point15=x = 0.5 + x1*near*0.94/q5;
+wave_2_per_point16=y = 0.5 + y1*near*0.94/q5;
 wave_2_per_point17=// drawn as paint, not light, so that crossing strands keep their own colours
 wave_2_per_point18=light = min(max((z2 + 3)/6, 0.04), 1);
 wave_2_per_point19=shade = 0.30 + 0.70*light;
@@ -111,8 +111,8 @@ wave_3_per_point11=// turn it, then look at it from in front
 wave_3_per_point12=x1 = kx*q1 + kz*q2; z1 = kz*q1 - kx*q2;
 wave_3_per_point13=y1 = ky*q3 + z1*q4; z2 = z1*q3 - ky*q4;
 wave_3_per_point14=near = 1/(6.2 - z2);
-wave_3_per_point15=x = 0.5 + x1*near*0.90/q5;
-wave_3_per_point16=y = 0.5 + y1*near*0.90/q5;
+wave_3_per_point15=x = 0.5 + x1*near*0.94/q5;
+wave_3_per_point16=y = 0.5 + y1*near*0.94/q5;
 wave_3_per_point17=// drawn as paint, not light, so that crossing strands keep their own colours
 wave_3_per_point18=light = min(max((z2 + 3)/6, 0.04), 1);
 wave_3_per_point19=shade = 0.30 + 0.70*light;
@@ -135,16 +135,27 @@ per_frame_14=q7 = 2 + (k % 2); q8 = if(equal(k, 0), 3, if(equal(k, 1), 4, 5));
 per_frame_15=k = stage % 4;
 per_frame_16=q10 = 2 + (k % 2); q11 = if(equal(k, 0), 3, if(equal(k, 1), 4, 5));
 per_frame_17=q12 = blend*blend*(3 - 2*blend);
-per_frame_18=spin = spin + (0.006 + 0.020*pulse)*dt;
+per_frame_18=spin = spin + (0.006 + 0.034*pulse)*dt;
 per_frame_19=q1 = cos(spin); q2 = sin(spin);
 per_frame_20=q3 = cos(0.9 + 0.5*sin(time*0.21)); q4 = sin(0.9 + 0.5*sin(time*0.21));
 per_frame_21=// waves are drawn in a square as wide as the longer side of the screen
 per_frame_22=q5 = aspectx*aspecty;
-per_frame_23=q9 = 0.5 + 0.5*mid_att;
-per_frame_24=rot = 0.010*sin(time*0.23);
-comp_1=`shader_body
-comp_2=`{
-comp_3=`    float2 p = (uv - 0.5)*aspect.xy;
-comp_4=`    ret = tex2D(sampler_main, uv).xyz*1.15 + GetBlur1(uv)*0.45 + GetBlur2(uv)*0.25;
-comp_5=`    ret += float3(0.020, 0.014, 0.045)*(1 - 2.2*dot(p, p));
-comp_6=`}
+per_frame_23=q9 = 0.5 + 0.5*min(mid_att, 2);
+per_frame_24=decay = pow(0.88, dt);
+per_frame_25=rot = 0.010*sin(time*0.23);
+comp_1=`// lines are a fixed number of pixels wide, so thicken them by a share of the screen instead
+comp_2=`float3 around(float2 at, float2 d)
+comp_3=`{
+comp_4=`    float3 a = max(tex2D(sampler_main, at + float2(d.x, 0)).xyz, tex2D(sampler_main, at - float2(d.x, 0)).xyz);
+comp_5=`    float3 b = max(tex2D(sampler_main, at + float2(0, d.y)).xyz, tex2D(sampler_main, at - float2(0, d.y)).xyz);
+comp_6=`    float3 c = max(tex2D(sampler_main, at + d*0.7).xyz, tex2D(sampler_main, at - d*0.7).xyz);
+comp_7=`    float3 e = max(tex2D(sampler_main, at + float2(d.x, -d.y)*0.7).xyz, tex2D(sampler_main, at + float2(-d.x, d.y)*0.7).xyz);
+comp_8=`    return max(max(a, b), max(c, e));
+comp_9=`}
+comp_10=`shader_body
+comp_11=`{
+comp_12=`    float2 p = (uv - 0.5)*aspect.xy;
+comp_13=`    float2 unit = 0.0022*min(aspect.x, aspect.y)/aspect.xy;
+comp_14=`    ret = max(tex2D(sampler_main, uv).xyz, around(uv, unit)*0.85)*(1.15 + 0.35*saturate(min(texsize.x, texsize.y)/1080 - 0.3)) + GetBlur1(uv)*0.45 + GetBlur2(uv)*0.25;
+comp_15=`    ret += float3(0.020, 0.014, 0.045)*(1 - 2.2*dot(p, p));
+comp_16=`}

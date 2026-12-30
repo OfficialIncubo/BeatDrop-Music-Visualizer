@@ -8,6 +8,16 @@ fWaveAlpha=0.000
 fDecay=0.900
 zoom=0.985
 warp=0.000
+wavecode_0_enabled=1
+wavecode_0_bSpectrum=1
+wavecode_0_samples=512
+wavecode_0_scaling=1.000
+wavecode_0_smoothing=0.000
+wave_0_per_point1=// this wave draws nothing. It stores the spectrum in gmegabuf(16384) to (16895)
+wave_0_per_point2=k = int(sample*511 + 0.5);
+wave_0_per_point3=gmegabuf(16384 + k) = value1 + value2;
+wave_0_per_point4=x = 0.5; y = 0.5;
+wave_0_per_point5=a = 0;
 shapecode_0_enabled=1
 shapecode_0_additive=1
 shapecode_0_border_a=0.000
@@ -15,52 +25,97 @@ shapecode_0_num_inst=36
 shapecode_0_sides=24
 shapecode_0_a=0.5
 shapecode_0_a2=0.0
-shape_0_per_frame1=// one drop per instance, in three rings: bass moves the inner, mid the middle, treble the outer
-shape_0_per_frame2=ring = instance % 3;
-shape_0_per_frame3=turn = int(instance/3)*0.5236 + ring*0.26 + q3*(1 - 2*(ring % 2));
-shape_0_per_frame4=bnd = if(equal(ring, 0), q1, if(equal(ring, 1), q4, q5));
-shape_0_per_frame5=reach = 0.07 + ring*0.12 + 0.07*bnd + 0.025*sin(time*1.3 + instance);
-shape_0_per_frame6=x = 0.5 + reach*cos(turn)/q8;
-shape_0_per_frame7=y = 0.5 + reach*sin(turn)/q7;
-shape_0_per_frame8=rad = 0.055 + 0.035*q2 + 0.02*sin(instance*2.4 + time);
-shape_0_per_frame9=r = 0.5; g = 0.5; b = 0.5; r2 = 0.4; g2 = 0.4; b2 = 0.4;
+shape_0_per_frame1=// a flower of twelve stems, each of three drops. A stem grows out with its own band of notes,
+shape_0_per_frame2=// and shrinks back to a bud when they stop. Neighbouring stems hear notes that are far apart
+shape_0_per_frame3=ring = instance % 3;
+shape_0_per_frame4=stem = int(instance/3);
+shape_0_per_frame5=grow = gmegabuf(16900 + (stem*5) % 12);
+shape_0_per_frame6=turn = stem*0.5236 + q3 + 0.10*ring*sin(time*0.7 + stem);
+shape_0_per_frame7=reach = 0.15 + 0.05*grow + ring*(0.075 + 0.150*grow) + 0.014*sin(time*1.3 + instance);
+shape_0_per_frame8=x = 0.5 + reach*cos(turn)/q8;
+shape_0_per_frame9=y = 0.5 + reach*sin(turn)/q7;
+shape_0_per_frame10=rad = (0.085 + 0.045*grow + 0.014*sin(instance*2.4 + time))*(1 - 0.15*ring)*q9;
+shape_0_per_frame11=a = min(0.5*q12, 1);
+shape_0_per_frame12=r = 0.5; g = 0.5; b = 0.5; r2 = 0.4; g2 = 0.4; b2 = 0.4;
 shapecode_1_enabled=1
 shapecode_1_additive=1
 shapecode_1_border_a=0.000
 shapecode_1_sides=48
 shapecode_1_a=0.8
 shapecode_1_a2=0.0
-shape_1_per_frame1=rad = 0.10 + 0.07*q1;
-shape_1_per_frame2=r = 0.7; g = 0.7; b = 0.7; r2 = 0.4; g2 = 0.4; b2 = 0.4;
-per_frame_1=// a beat is bass well above its recent level
-per_frame_2=dt = min(60/fps, 4);
-per_frame_3=level = level + (bass - level)*(1 - pow(0.96, dt));
-per_frame_4=beat = above(bass, level*1.25 + 0.1)*above(time, last + 0.25);
-per_frame_5=last = if(beat, time, last);
-per_frame_6=pulse = max(pulse*pow(0.9, dt), beat);
-per_frame_7=swell = swell + (bass_att - swell)*(1 - pow(0.88, dt));
-per_frame_8=q1 = swell;
-per_frame_9=q2 = pulse;
-per_frame_10=q3 = time*0.17;
-per_frame_11=q4 = mid_att; q5 = treb_att;
-per_frame_12=q7 = aspectx; q8 = aspecty;
+shape_1_per_frame1=// the heart of the flower swells with the low notes, and jumps on a beat
+shape_1_per_frame2=rad = (0.15 + 0.06*q1 + 0.04*q2)*q9;
+shape_1_per_frame3=a = min(0.8*q12, 1);
+shape_1_per_frame4=r = 0.7; g = 0.7; b = 0.7; r2 = 0.4; g2 = 0.4; b2 = 0.4;
+per_frame_1=dt = min(60/fps, 4);
+per_frame_2=// a beat is the lowest notes well above their recent level. bass would also hear the hi-hat
+per_frame_3=kick = gmegabuf(16385) + gmegabuf(16386) + gmegabuf(16387);
+per_frame_4=beat = above(kick, 1.65*level + 0.001)*above(time, last + 0.20);
+per_frame_5=level = level + (kick - level)*(1 - pow(0.96, dt));
+per_frame_6=last = if(beat, time, last);
+per_frame_7=pulse = max(pulse*pow(0.9, dt), beat);
+per_frame_8=swell = swell + (pulse - swell)*(1 - pow(0.8, dt));
+per_frame_9=q2 = swell;
+per_frame_10=// the flower turns slowly, and a little further on each beat
+per_frame_11=spin = spin + dt/60*(0.10 + 1.2*swell);
+per_frame_12=q3 = spin;
+per_frame_13=q7 = aspectx; q8 = aspecty;
+per_frame_14=// shapes are not corrected on a tall screen, where they would be too large
+per_frame_15=q9 = 1/sqrt(aspectx);
+per_frame_16=// the metal spreads, blurs and cools as quickly on every screen, and each frame adds a matching share
+per_frame_17=zoom = pow(0.985, dt);
+per_frame_18=q10 = 1 - pow(0.75, dt);
+per_frame_19=q11 = pow(0.93, dt);
+per_frame_20=q12 = (1 - q11)/0.07;
+per_frame_21=q13 = dt;
+per_frame_22=// 12 bands of the spectrum, which meet at these notes. Each is measured partly against its own
+per_frame_23=// loudest of late, rises quickly and sinks slowly. gmegabuf(16900) to (16911) keep them
+per_frame_24=megabuf(20) = 1; megabuf(21) = 4; megabuf(22) = 7; megabuf(23) = 11; megabuf(24) = 16;
+per_frame_25=megabuf(25) = 23; megabuf(26) = 33; megabuf(27) = 47; megabuf(28) = 67; megabuf(29) = 96;
+per_frame_26=megabuf(30) = 137; megabuf(31) = 194; megabuf(32) = 280;
+per_frame_27=peak = max(peak*pow(0.975, dt), 0.001);
+per_frame_28=top = 0; n = 0;
+per_frame_29=loop(12,
+per_frame_30=  from = megabuf(20 + n); count = megabuf(21 + n) - from;
+per_frame_31=  now = 0; i = 0;
+per_frame_32=  loop(count, now = now + gmegabuf(16384 + from + i); i = i + 1);
+per_frame_33=  now = max(now, 0)/count;
+per_frame_34=  top = max(top, now);
+per_frame_35=  own = max(megabuf(40 + n)*pow(0.975, dt), now);
+per_frame_36=  megabuf(40 + n) = own;
+per_frame_37=  now = min(pow(now/(0.6*own + 0.4*peak), 0.7), 1);
+per_frame_38=  was = gmegabuf(16900 + n);
+per_frame_39=  gmegabuf(16900 + n) = was + (now - was)*(1 - pow(if(above(now, was), 0.80, 0.95), dt));
+per_frame_40=  n = n + 1);
+per_frame_41=peak = max(peak, top);
+per_frame_42=q1 = 0.6*gmegabuf(16900) + 0.4*gmegabuf(16901);
 warp_1=`shader_body
 warp_2=`{
-warp_3=`    ret = lerp(tex2D(sampler_main, uv).xyz, GetBlur1(uv), 0.25)*0.93 - 0.003;
+warp_3=`    ret = lerp(tex2D(sampler_main, uv).xyz, GetBlur1(uv), q10)*q11 - 0.003*q13;
 warp_4=`}
 comp_1=`// treat brightness as the height of a pool of liquid metal
-comp_2=`shader_body
+comp_2=`float deep(float2 at)
 comp_3=`{
-comp_4=`    float2 d = texsize.zw*4;
-comp_5=`    float2 slope = float2(lum(GetBlur1(uv + float2(d.x, 0))) - lum(GetBlur1(uv - float2(d.x, 0))),
-comp_6=`                          lum(GetBlur1(uv + float2(0, d.y))) - lum(GetBlur1(uv - float2(0, d.y))));
-comp_7=`    float3 n = normalize(float3(-slope*5, 1));
-comp_8=`    float2 sky = n.xy*0.9 + (uv - 0.5)*aspect.xy*0.5;
-comp_9=`    float bands = 0.5 + 0.5*sin(sky.y*9 + sky.x*4 + time*0.4);
-comp_10=`    bands = pow(bands, 5) + 0.35*pow(0.5 + 0.5*sin(sky.x*13 - time*0.3), 9);
-comp_11=`    float h = saturate(lum(GetBlur1(uv))*1.6);
-comp_12=`    float3 steel = lerp(float3(0.02, 0.025, 0.045), float3(0.55, 0.68, 0.95), bands);
-comp_13=`    float3 heat = float3(1.0, 0.38, 0.10)*pow(h, 3)*(0.5 + q2);
-comp_14=`    ret = steel*(0.25 + 0.95*smoothstep(0.0, 0.35, h)) + heat;
-comp_15=`    ret += pow(saturate(dot(n, normalize(float3(-0.5, -0.6, 0.65)))), 60);
-comp_16=`}
+comp_4=`    return lum(GetBlur1(at));
+comp_5=`}
+comp_6=`shader_body
+comp_7=`{
+comp_8=`    // slopes are measured over a share of the screen, so that every size of screen looks alike
+comp_9=`    float2 d = 0.007*aspect.yx/max(aspect.x, aspect.y);
+comp_10=`    float2 slope = float2(deep(uv + float2(d.x, 0)) - deep(uv - float2(d.x, 0)), deep(uv + float2(0, d.y)) - deep(uv - float2(0, d.y)));
+comp_11=`    float3 n = normalize(float3(-slope*4, 1));
+comp_12=`    // the metal mirrors a workshop: cold light in bars from one side, and a forge on the other
+comp_13=`    float2 sky = n.xy*0.9 + (uv - 0.5)*aspect.xy*0.5;
+comp_14=`    float bars = 0.5 + 0.5*sin(sky.y*9 + sky.x*4 + time*0.4);
+comp_15=`    bars = pow(bars, 4) + 0.35*pow(0.5 + 0.5*sin(sky.x*13 - time*0.3), 8);
+comp_16=`    float h = saturate(deep(uv)*1.35);
+comp_17=`    float3 steel = lerp(float3(0.03, 0.04, 0.07), float3(0.60, 0.74, 1.0), bars);
+comp_18=`    steel += float3(1.0, 0.50, 0.16)*pow(saturate(0.5 + n.x*0.9 + n.y*0.5), 3)*0.55;
+comp_19=`    // the thickest metal is still hot
+comp_20=`    float3 heat = float3(1.0, 0.36, 0.08)*pow(h, 5)*0.60;
+comp_21=`    float metal = smoothstep(0.0, 0.30, h);
+comp_22=`    float2 p = (uv - 0.5)*aspect.xy;
+comp_23=`    float3 floor0 = float3(0.035, 0.030, 0.045)*(1 - 2.2*dot(p, p)) + float3(0.10, 0.035, 0.012)*exp(-dot(p, p)*14);
+comp_24=`    ret = lerp(max(floor0, 0), steel*(0.35 + 0.85*metal) + heat, saturate(metal*1.6 + 0.12));
+comp_25=`    ret += pow(saturate(dot(n, normalize(float3(-0.5, -0.6, 0.65)))), 60)*metal;
+comp_26=`}

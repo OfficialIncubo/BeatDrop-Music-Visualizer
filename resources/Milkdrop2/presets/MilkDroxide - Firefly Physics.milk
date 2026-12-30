@@ -2,7 +2,7 @@
 MILKDROP_PRESET_VERSION=201
 PSVERSION=3
 PSVERSION_WARP=0
-PSVERSION_COMP=0
+PSVERSION_COMP=3
 fRating=5.000
 fWaveAlpha=0.000
 fDecay=0.955
@@ -37,16 +37,67 @@ wave_0_per_point10=pull = 0.000035/near + 0.0006 - q5*0.00008/near;
 wave_0_per_point11=spin = if(second, -1, 1)*0.00003/near;
 wave_0_per_point12=// q7 is the length of this frame in sixtieths of a second
 wave_0_per_point13=drag = pow(0.975, q7);
-wave_0_per_point14=vx = vx*drag + (tx*pull - ty*spin + (rand(100) - 49.5)*0.000008)*q7;
-wave_0_per_point15=vy = vy*drag + (ty*pull + tx*spin + (rand(100) - 49.5)*0.000008)*q7;
+wave_0_per_point14=vx = vx*drag + (tx*pull - ty*spin)*q7 + (rand(100) - 49.5)*0.000008*sqrt(q7);
+wave_0_per_point15=vy = vy*drag + (ty*pull + tx*spin)*q7 + (rand(100) - 49.5)*0.000008*sqrt(q7);
 wave_0_per_point16=px = px + vx*q7; py = py + vy*q7;
-wave_0_per_point17=lost = above(abs(px - 0.5), 0.7) + above(abs(py - 0.5), 0.7);
-wave_0_per_point18=megabuf(k) = if(lost, 0.5 + 0.4*sin(k), px); megabuf(k + 1) = if(lost, 0.5 + 0.4*cos(k), py);
-wave_0_per_point19=megabuf(k + 2) = if(lost, 0, vx); megabuf(k + 3) = if(lost, 0, vy);
-wave_0_per_point20=x = px; y = py;
-wave_0_per_point21=speed = min(sqrt(vx*vx + vy*vy)*110, 1);
-wave_0_per_point22=r = if(second, 0.35 + 0.65*speed, 1); g = 0.55 + 0.35*speed; b = if(second, 1, 0.15 + 0.6*speed);
-wave_0_per_point23=a = 0.35 + 0.65*speed;
+wave_0_per_point17=// a firefly well outside the ring of its swarm, and on the screen, can burst into sparks. The frame
+wave_0_per_point18=// equations say how many may do so: gmegabuf(20000). Each burst keeps its place, its speed, its age,
+wave_0_per_point19=// its strength and its colour from gmegabuf(20100), 8 numbers apart
+wave_0_per_point20=far = sqrt(tx*tx + ty*ty);
+wave_0_per_point21=gmegabuf(20010 + second) = gmegabuf(20010 + second) + far;
+wave_0_per_point22=dark = max(megabuf(4096 + k/4) - q7/60, 0);
+wave_0_per_point23=burn = above(far, gmegabuf(20020 + second)*1.3)*below(abs(px - 0.5)*q8, 0.45)*below(abs(py - 0.5)*q9, 0.45);
+wave_0_per_point24=burn = burn*above(gmegabuf(20000), 0)*equal(dark, 0)*below(rand(100), 6);
+wave_0_per_point25=at = 20100 + gmegabuf(20001)*8;
+wave_0_per_point26=if(burn, gmegabuf(at) = px, 0); if(burn, gmegabuf(at + 1) = py, 0);
+wave_0_per_point27=if(burn, gmegabuf(at + 2) = vx*60, 0); if(burn, gmegabuf(at + 3) = vy*60, 0);
+wave_0_per_point28=if(burn, gmegabuf(at + 4) = 0, 0); if(burn, gmegabuf(at + 5) = 0.7 + rand(4)*0.1, 0); if(burn, gmegabuf(at + 6) = second, 0);
+wave_0_per_point29=if(burn, gmegabuf(20001) = (gmegabuf(20001) + 1) % 16, 0);
+wave_0_per_point30=if(burn, gmegabuf(20000) = gmegabuf(20000) - 1, 0);
+wave_0_per_point31=// it burns out, stays dark for a while, then lights again beside its lantern
+wave_0_per_point32=dark = if(burn, 1.6, dark);
+wave_0_per_point33=megabuf(4096 + k/4) = dark;
+wave_0_per_point34=px = if(dark, if(second, q3, q1) + 0.02*sin(k), px); py = if(dark, if(second, q4, q2) + 0.02*cos(k), py);
+wave_0_per_point35=vx = if(dark, 0, vx); vy = if(dark, 0, vy);
+wave_0_per_point36=lost = above(abs(px - 0.5), 0.7) + above(abs(py - 0.5), 0.7);
+wave_0_per_point37=megabuf(k) = if(lost, 0.5 + 0.4*sin(k), px); megabuf(k + 1) = if(lost, 0.5 + 0.4*cos(k), py);
+wave_0_per_point38=megabuf(k + 2) = if(lost, 0, vx); megabuf(k + 3) = if(lost, 0, vy);
+wave_0_per_point39=x = px; y = py;
+wave_0_per_point40=speed = min(sqrt(vx*vx + vy*vy)*110, 1);
+wave_0_per_point41=r = if(second, 0.35 + 0.65*speed, 1); g = 0.55 + 0.35*speed; b = if(second, 1, 0.15 + 0.6*speed);
+wave_0_per_point42=a = if(dark, 0, 0.35 + 0.65*speed);
+wavecode_1_enabled=1
+wavecode_1_bSpectrum=1
+wavecode_1_samples=512
+wavecode_1_scaling=1.000
+wavecode_1_smoothing=0.000
+wave_1_per_point1=// this wave draws nothing. It stores the spectrum for the frame equations
+wave_1_per_point2=gmegabuf(16384 + int(sample*511 + 0.5)) = value1 + value2;
+wave_1_per_point3=x = 0.5; y = 0.5; a = 0;
+wavecode_2_enabled=1
+wavecode_2_bAdditive=1
+wavecode_2_bDrawThick=1
+wavecode_2_samples=512
+wavecode_2_bUseDots=1
+wavecode_2_scaling=1.000
+wavecode_2_smoothing=0.000
+wave_2_per_point1=// 16 bursts of 32 sparks. Each spark flies out, slows in the air, falls and goes out
+wave_2_per_point2=n = floor(sample*511 + 0.5);
+wave_2_per_point3=j = n % 32;
+wave_2_per_point4=at = 20100 + int(n/32)*8;
+wave_2_per_point5=age = gmegabuf(at + 4);
+wave_2_per_point6=h = sin(n*12.9898 + gmegabuf(at)*400)*43758.5453; h = abs(h - int(h));
+wave_2_per_point7=g = sin(n*78.233 + gmegabuf(at + 1)*300)*24634.6345; g = abs(g - int(g));
+wave_2_per_point8=turn = (j + h)*0.19635;
+wave_2_per_point9=fly = (0.25 + 0.75*sqrt(g))*0.40*gmegabuf(at + 5)*(1 - exp(-age*3.2))/3.2;
+wave_2_per_point10=drift = (1 - exp(-age*2))*0.35;
+wave_2_per_point11=x = gmegabuf(at) + gmegabuf(at + 2)*drift + cos(turn)*fly;
+wave_2_per_point12=y = gmegabuf(at + 1) + gmegabuf(at + 3)*drift + sin(turn)*fly - 0.055*age*age;
+wave_2_per_point13=left = max(1 - age/(0.65 + 0.85*h), 0)*above(gmegabuf(at + 5), 0);
+wave_2_per_point14=// white hot, then gold and red, or blue and violet for the other swarm
+wave_2_per_point15=blue = gmegabuf(at + 6);
+wave_2_per_point16=r = if(blue, 0.35 + 0.65*left, 1); g = if(blue, 0.18 + 0.72*left*left, 0.14 + 0.80*left*left); b = if(blue, 1, 0.02 + 0.75*left*left);
+wave_2_per_point17=a = min(left*(0.75 + rand(50)*0.01), 1);
 shapecode_0_enabled=1
 shapecode_0_additive=1
 shapecode_0_border_a=0.000
@@ -54,20 +105,67 @@ shapecode_0_num_inst=2
 shapecode_0_sides=32
 shapecode_0_a=0.5
 shapecode_0_a2=0.0
-shape_0_per_frame1=x = if(instance, q3, q1); y = if(instance, q4, q2);
+shape_0_per_frame1=x = 0.5 + (if(instance, q3, q1) - 0.5)*q8; y = 0.5 + (if(instance, q4, q2) - 0.5)*q9;
 shape_0_per_frame2=rad = 0.03 + 0.06*q6;
 shape_0_per_frame3=r = if(instance, 0.3, 1); g = 0.6; b = if(instance, 1, 0.2); r2 = r; g2 = 0.2; b2 = b;
 shape_0_per_frame4=a = 0.25 + 0.4*q6;
-per_frame_1=// a beat is bass well above its recent level
+shapecode_1_enabled=1
+shapecode_1_additive=1
+shapecode_1_border_a=0.000
+shapecode_1_num_inst=16
+shapecode_1_sides=24
+shapecode_1_a=0.0
+shapecode_1_a2=0.0
+shape_1_per_frame1=// a small flare where each burst starts
+shape_1_per_frame2=at = 20100 + instance*8;
+shape_1_per_frame3=age = gmegabuf(at + 4);
+shape_1_per_frame4=x = 0.5 + (gmegabuf(at) - 0.5)*q8; y = 0.5 + (gmegabuf(at + 1) - 0.5)*q9;
+shape_1_per_frame5=rad = 0.025 + 0.05*(1 - exp(-age*9));
+shape_1_per_frame6=r = 1; g = 0.85; b = 0.65; r2 = if(gmegabuf(at + 6), 0.2, 1); g2 = 0.35; b2 = if(gmegabuf(at + 6), 1, 0.1);
+shape_1_per_frame7=a = 0.6*exp(-age*7)*gmegabuf(at + 5); a2 = 0;
+per_frame_1=// a beat is a kick drum well above its recent level: the lowest three bands of the spectrum
 per_frame_2=dt = min(60/fps, 4);
-per_frame_3=level = level + (bass - level)*(1 - pow(0.96, dt));
-per_frame_4=beat = above(bass, level*1.25 + 0.1)*above(time, last + 0.25);
-per_frame_5=last = if(beat, time, last);
-per_frame_6=pulse = max(pulse*pow(0.9, dt), beat);
-per_frame_7=// two lanterns the fireflies chase, and a push away from them on each beat
-per_frame_8=q1 = 0.5 + 0.26*sin(time*0.61); q2 = 0.5 + 0.26*cos(time*0.47);
-per_frame_9=q3 = 0.5 + 0.26*sin(time*0.53 + 3); q4 = 0.5 + 0.26*cos(time*0.71 + 2);
-per_frame_10=q5 = pulse;
-per_frame_11=q6 = pulse;
-per_frame_12=q7 = dt;
-per_frame_13=rot = 0.004*sin(time*0.3);
+per_frame_3=kick = gmegabuf(16385) + gmegabuf(16386) + gmegabuf(16387);
+per_frame_4=level = level + (kick - level)*(1 - pow(0.96, dt));
+per_frame_5=beat = above(kick, level*1.65 + 0.001)*above(time, last + 0.2);
+per_frame_6=last = if(beat, time, last);
+per_frame_7=pulse = max(pulse*pow(0.9, dt), beat);
+per_frame_8=// how many fireflies may burst: a few on a kick, and one now and then without one
+per_frame_9=idle = idle + dt/60;
+per_frame_10=one = above(idle, 1.3);
+per_frame_11=idle = if(beat + one, 0, idle);
+per_frame_12=gmegabuf(20000) = min(gmegabuf(20000) + beat*(2 + rand(3)) + one, 5);
+per_frame_13=n = 0;
+per_frame_14=loop(16, gmegabuf(20104 + n*8) = min(gmegabuf(20104 + n*8) + dt/60, 99); n = n + 1);
+per_frame_15=// the average distance of each swarm from its lantern, from the last frame
+per_frame_16=gmegabuf(20020) = gmegabuf(20010)/256; gmegabuf(20021) = gmegabuf(20011)/256;
+per_frame_17=gmegabuf(20010) = 0; gmegabuf(20011) = 0;
+per_frame_18=// two lanterns the fireflies chase, and a push away from them on each beat
+per_frame_19=// dots are corrected for the shape of the screen and lanterns are not, so the lanterns undo it below
+per_frame_20=q8 = aspectx; q9 = aspecty;
+per_frame_21=q1 = 0.5 + 0.32*sin(time*0.61)/q8; q2 = 0.5 + 0.32*cos(time*0.47)/q9;
+per_frame_22=q3 = 0.5 + 0.32*sin(time*0.53 + 3)/q8; q4 = 0.5 + 0.32*cos(time*0.71 + 2)/q9;
+per_frame_23=q5 = pulse;
+per_frame_24=q6 = pulse;
+per_frame_25=q7 = dt;
+per_frame_26=decay = pow(0.955, dt);
+per_frame_27=rot = 0.004*sin(time*0.3);
+comp_1=`// dots are a fixed number of pixels wide, so thicken them by a share of the screen instead
+comp_2=`float3 around(float2 at, float2 d)
+comp_3=`{
+comp_4=`    float3 a = max(tex2D(sampler_main, at + float2(d.x, 0)).xyz, tex2D(sampler_main, at - float2(d.x, 0)).xyz);
+comp_5=`    float3 b = max(tex2D(sampler_main, at + float2(0, d.y)).xyz, tex2D(sampler_main, at - float2(0, d.y)).xyz);
+comp_6=`    float3 c = max(tex2D(sampler_main, at + d*0.7).xyz, tex2D(sampler_main, at - d*0.7).xyz);
+comp_7=`    float3 e = max(tex2D(sampler_main, at + float2(d.x, -d.y)*0.7).xyz, tex2D(sampler_main, at + float2(-d.x, d.y)*0.7).xyz);
+comp_8=`    return max(max(a, b), max(c, e));
+comp_9=`}
+comp_10=`shader_body
+comp_11=`{
+comp_12=`    // each firefly has a sharp heart and a soft glow
+comp_13=`    float2 unit = min(aspect.x, aspect.y)/aspect.xy;
+comp_14=`    // the dots cover more of a small screen, so they need less help there
+comp_15=`    float big = saturate(min(texsize.x, texsize.y)/1080);
+comp_16=`    ret = max(tex2D(sampler_main, uv).xyz, max(around(uv, unit*0.0018)*0.9, around(uv, unit*0.0036)*0.5))*(1.0 + 0.8*big);
+comp_17=`    ret += (GetBlur1(uv)*0.5 + GetBlur2(uv)*0.7 + GetBlur3(uv)*0.4)*(0.1 + 0.9*big);
+comp_18=`    ret = 1 - exp(-ret*1.25);
+comp_19=`}

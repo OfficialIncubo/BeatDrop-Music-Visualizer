@@ -8,21 +8,35 @@ fWaveAlpha=0.000
 fDecay=0.900
 zoom=1.000
 warp=0.000
-per_frame_1=// a beat is bass well above its recent level
+wavecode_0_enabled=1
+wavecode_0_bSpectrum=1
+wavecode_0_samples=512
+wavecode_0_scaling=1.000
+wavecode_0_smoothing=0.000
+wave_0_per_point1=// this wave draws nothing. It stores the spectrum for the frame equations
+wave_0_per_point2=gmegabuf(int(sample*511 + 0.5)) = value1 + value2;
+wave_0_per_point3=x = 0.5; y = 0.5; a = 0;
+per_frame_1=// a beat is a kick drum well above its recent level: the lowest three bands of the spectrum
 per_frame_2=dt = min(60/fps, 4);
-per_frame_3=level = level + (bass - level)*(1 - pow(0.96, dt));
-per_frame_4=beat = above(bass, level*1.25 + 0.1)*above(time, last + 0.25);
-per_frame_5=last = if(beat, time, last);
-per_frame_6=pulse = max(pulse*pow(0.9, dt), beat);
-per_frame_7=// the noise and the bends below both repeat every 64 units, so wrap there
-per_frame_8=travel = travel + (0.45 + 0.8*bass_att)/fps;
-per_frame_9=travel = travel - 64*above(travel, 64);
-per_frame_10=roll = roll + (0.05 + 0.2*pulse)/fps;
-per_frame_11=q1 = travel;
-per_frame_12=q2 = roll;
-per_frame_13=q3 = pulse;
-per_frame_14=q4 = 0.12*sin(time*0.31);
-per_frame_15=q5 = 0.10*sin(time*0.23 + 1);
+per_frame_3=kick = gmegabuf(1) + gmegabuf(2) + gmegabuf(3);
+per_frame_4=level = level + (kick - level)*(1 - pow(0.96, dt));
+per_frame_5=beat = above(kick, level*1.65 + 0.001)*above(time, last + 0.2);
+per_frame_6=last = if(beat, time, last);
+per_frame_7=pulse = max(pulse*pow(0.9, dt), beat);
+per_frame_8=// ease into each swell, so that a beat grows and does not flash
+per_frame_9=swell = swell + (pulse - swell)*(1 - pow(0.85, dt));
+per_frame_10=// the noise and the bends below both repeat every 64 units, so wrap there
+per_frame_11=// a beat drives the flight forward
+per_frame_12=travel = travel + (0.45 + 0.7*min(bass_att, 2) + 2.2*swell)/fps;
+per_frame_13=travel = travel - 64*above(travel, 64);
+per_frame_14=roll = roll + (0.05 + 0.5*swell)/fps;
+per_frame_15=roll = roll - 6.2831853*above(roll, 6.2831853);
+per_frame_16=q1 = travel;
+per_frame_17=q2 = roll;
+per_frame_18=q3 = swell;
+per_frame_19=q6 = dt;
+per_frame_20=q4 = 0.12*sin(time*0.31);
+per_frame_21=q5 = 0.10*sin(time*0.23 + 1);
 warp_1=`// fly along a bending tunnel bored through cloud
 warp_2=`shader_body
 warp_3=`{
@@ -33,9 +47,9 @@ warp_7=`    float2 here = float2(sin(q1*0.6872), cos(q1*0.4909))*0.45;
 warp_8=`    float jitter = tex2D(sampler_noise_lq, uv_orig*texsize.xy*texsize_noise_lq.zw + rand_frame.xy).x;
 warp_9=`    float3 glow = 0;
 warp_10=`    float thin = 1;
-warp_11=`    for (int i = 0; i < 9; i++)
+warp_11=`    for (int i = 0; i < 12; i++)
 warp_12=`    {
-warp_13=`        float t = 0.25 + (i + jitter*0.9)*0.42;
+warp_13=`        float t = 0.25 + (i + jitter)*0.32;
 warp_14=`        float3 pos = dir*t;
 warp_15=`        float zz = pos.z + q1;
 warp_16=`        float2 off = pos.xy + here - float2(sin(zz*0.6872), cos(zz*0.4909))*0.45;
@@ -46,21 +60,22 @@ warp_20=`        float thick = saturate((fog - 1.0 + length(off)*0.8)*6)*saturat
 warp_21=`        // near cloud is in shadow; cloud further along catches the light from the far end
 warp_22=`        float lit = saturate(t*0.25);
 warp_23=`        float3 shade = float3(0.06, 0.04, 0.13)*(0.3 + 1.4*fine);
-warp_24=`        // glowing ribs every four units show the speed, change colour along the way and brighten on the beat;
+warp_24=`        // glowing ribs every four units show the speed, change colour along the way and brighten a little on the beat;
 warp_25=`        // they fade out close to the eye so that a beat never lights the whole picture
-warp_26=`        float rib = pow(0.5 + 0.5*cos(zz*1.5708), 8)*(0.45 + 0.8*q3)*saturate(t*0.5 - 0.2);
+warp_26=`        float rib = pow(0.5 + 0.5*cos(zz*1.5708), 8)*(0.90 + 0.35*q3)*saturate(t*0.5 - 0.2);
 warp_27=`        float3 ribs = (0.5 + 0.5*cos(float3(0.0, 2.1, 4.2) + zz*0.7854))*rib;
 warp_28=`        float3 tint = shade + (ribs + float3(1.0, 0.55, 0.25)*lit*lit*1.2)*(1.3 - thick);
 warp_29=`        glow += thin*thick*tint;
-warp_30=`        thin *= 1 - thick*0.8;
+warp_30=`        thin *= 1 - thick*0.68;
 warp_31=`    }
 warp_32=`    // the light at the far end swells with each beat
 warp_33=`    float2 e = dir.xy/dir.z - (float2(sin((q1 + 4)*0.6872), cos((q1 + 4)*0.4909))*0.45 - here)/4;
-warp_34=`    glow += thin*(float3(1.0, 0.85, 0.6)*exp(-dot(e, e)*9)*(0.5 + 0.9*q3) + float3(0.03, 0.05, 0.14));
-warp_35=`    ret = lerp(glow, tex2D(sampler_main, uv_orig).xyz, 0.5);
+warp_34=`    glow += thin*(float3(1.0, 0.85, 0.6)*exp(-dot(e, e)*9)*(0.55 + 0.25*q3) + float3(0.03, 0.05, 0.14));
+warp_35=`    ret = lerp(glow, tex2D(sampler_main, uv_orig).xyz, pow(0.68, q6));
 warp_36=`}
 comp_1=`shader_body
 comp_2=`{
-comp_3=`    ret = saturate(tex2D(sampler_main, uv).xyz + GetBlur2(uv)*0.35);
-comp_4=`    ret = ret*ret*(3 - 2*ret);
-comp_5=`}
+comp_3=`    // the blurred copy hides the grain that the scattered samples leave
+comp_4=`    ret = saturate(lerp(tex2D(sampler_main, uv).xyz, GetBlur1(uv), 0.7) + GetBlur2(uv)*0.35);
+comp_5=`    ret = ret*ret*(3 - 2*ret);
+comp_6=`}

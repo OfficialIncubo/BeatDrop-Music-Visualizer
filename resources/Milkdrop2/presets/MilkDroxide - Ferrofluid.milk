@@ -1,0 +1,264 @@
+[preset00]
+MILKDROP_PRESET_VERSION=201
+PSVERSION=4
+PSVERSION_WARP=0
+PSVERSION_COMP=4
+fRating=5.000
+fWaveAlpha=0.000
+fDecay=1.000
+zoom=1.000
+warp=0.000
+bTexWrap=0
+wavecode_0_enabled=1
+wavecode_0_bSpectrum=1
+wavecode_0_samples=512
+wavecode_0_scaling=1.000
+wavecode_0_smoothing=0.000
+wave_0_per_point1=// this wave draws nothing. It stores the spectrum in gmegabuf(16384) to (16895) for the frame equations
+wave_0_per_point2=k = int(sample*511 + 0.5);
+wave_0_per_point3=gmegabuf(16384 + k) = value1 + value2;
+wave_0_per_point4=x = 0.5; y = 0.5;
+wave_0_per_point5=a = 0;
+per_frame_init_1=born = -9;
+per_frame_1=// a blob of black magnetic liquid that floats and changes shape. The composite shader draws all of
+per_frame_2=// it: it follows each line of sight to the surface, then shows the lights that the surface reflects.
+per_frame_3=// The spectrum pulls the liquid out into points. Low notes sit at two opposite poles, as on a
+per_frame_4=// magnet, and high notes around the middle
+per_frame_5=dt = min(60/fps, 4);
+per_frame_6=// a kick is the lowest notes well above their recent level. bass would also hear the hi-hat
+per_frame_7=kick = gmegabuf(16385) + gmegabuf(16386) + gmegabuf(16387);
+per_frame_8=beat = above(kick, 1.65*level + 0.001)*above(time, last + 0.20);
+per_frame_9=level = level + (kick - level)*(1 - pow(0.96, dt));
+per_frame_10=last = if(beat, time, last);
+per_frame_11=pulse = max(pulse*pow(0.9, dt), beat);
+per_frame_12=swell = swell + (pulse - swell)*(1 - pow(0.8, dt));
+per_frame_13=q3 = swell;
+per_frame_14=// each kick starts a ripple at both poles, which meets itself in the middle
+per_frame_15=born = if(beat, time, born);
+per_frame_16=age = min(max(time - born, 0), 9);
+per_frame_17=q4 = age*2.4; q5 = min(age*10, 1)*max(1 - age*2, 0);
+per_frame_18=// 12 bands of the spectrum, which meet at these notes
+per_frame_19=megabuf(20) = 1; megabuf(21) = 4; megabuf(22) = 7; megabuf(23) = 11; megabuf(24) = 16;
+per_frame_20=megabuf(25) = 23; megabuf(26) = 33; megabuf(27) = 47; megabuf(28) = 67; megabuf(29) = 96;
+per_frame_21=megabuf(30) = 137; megabuf(31) = 194; megabuf(32) = 280;
+per_frame_22=// a band is measured partly against its own loudest of late, and partly against the loudest of
+per_frame_23=// all, so that a quiet instrument still shows. It rises quickly and sinks slowly, as a heavy
+per_frame_24=// liquid does. High bands sink sooner. megabuf(0) to (11) keep the bands, (40) to (51) their peaks
+per_frame_25=peak = max(peak*pow(0.975, dt), 0.001);
+per_frame_26=top = 0; most = 0; all = 0; n = 0;
+per_frame_27=loop(12,
+per_frame_28=  from = megabuf(20 + n); count = megabuf(21 + n) - from;
+per_frame_29=  now = 0; i = 0;
+per_frame_30=  loop(count, now = now + gmegabuf(16384 + from + i); i = i + 1);
+per_frame_31=  now = max(now, 0)/count;
+per_frame_32=  top = max(top, now);
+per_frame_33=  own = max(megabuf(40 + n)*pow(0.975, dt), now);
+per_frame_34=  megabuf(40 + n) = own;
+per_frame_35=  now = min(pow(now/(0.6*own + 0.4*peak), 0.7), 1);
+per_frame_36=  was = megabuf(n);
+per_frame_37=  was = was + (now - was)*(1 - pow(if(above(now, was), 0.80, if(above(n, 7.5), 0.90, 0.925)), dt));
+per_frame_38=  megabuf(n) = was;
+per_frame_39=  most = max(most, was); all = all + was/12;
+per_frame_40=  n = n + 1);
+per_frame_41=peak = max(peak, top);
+per_frame_42=q10 = megabuf(0); q11 = megabuf(1); q12 = megabuf(2); q13 = megabuf(3);
+per_frame_43=q14 = megabuf(4); q15 = megabuf(5); q16 = megabuf(6); q17 = megabuf(7);
+per_frame_44=q18 = megabuf(8); q19 = megabuf(9); q20 = megabuf(10); q21 = megabuf(11);
+per_frame_45=q23 = all;
+per_frame_46=// four bulges wander over the blob, each swollen by its own range of notes. The first one also
+per_frame_47=// marks a pole. The travel goes on faster while there is music
+per_frame_48=go = go + dt/60*(0.45 + 0.80*all);
+per_frame_49=go = go - 628.31853*above(go, 628.31853);
+per_frame_50=sum = 0; n = 0;
+per_frame_51=loop(4,
+per_frame_52=  now = (megabuf(n*3) + megabuf(n*3 + 1) + megabuf(n*3 + 2))/3;
+per_frame_53=  megabuf(60 + n) = megabuf(60 + n) + (now - megabuf(60 + n))*(1 - pow(0.90, dt));
+per_frame_54=  big = 0.27 + 0.15*sin(go*(1.1 + 0.3*n) + n*2) + 0.26*megabuf(60 + n);
+per_frame_55=  sum = sum + big;
+per_frame_56=  a = go*(0.7 + 0.2*n)*if(n % 2, -1, 1) + n*1.7;
+per_frame_57=  b = 0.95*sin(go*(0.5 + 0.1*n) + n*2.3);
+per_frame_58=  // the shader takes the fourth power, so the length here is the fourth root of the size
+per_frame_59=  big = pow(big, 0.25);
+per_frame_60=  megabuf(70 + n*3) = cos(a)*cos(b)*big; megabuf(71 + n*3) = sin(b)*big; megabuf(72 + n*3) = sin(a)*cos(b)*big;
+per_frame_61=  n = n + 1);
+per_frame_62=q24 = megabuf(70); q25 = megabuf(71); q26 = megabuf(72);
+per_frame_63=q27 = megabuf(73); q28 = megabuf(74); q29 = megabuf(75);
+per_frame_64=q30 = megabuf(76); q31 = megabuf(77); q32 = megabuf(78);
+per_frame_65=q6 = megabuf(79); q7 = megabuf(80); q8 = megabuf(81);
+per_frame_66=// the body, and a distance from the centre that nothing passes
+per_frame_67=q2 = 0.40 + 0.10*swell;
+per_frame_68=q22 = q2 + sum + 0.10 + 0.62*min((0.95*most + 0.25*all)*1.9, 1.25);
+per_frame_69=// the camera circles the blob, and rises and sinks
+per_frame_70=q1 = time*0.10;
+per_frame_71=q9 = 0.9*sin(time*0.13);
+comp_1=`// how far the liquid reaches from the centre in the direction d, which has a length of 1
+comp_2=`float reach(float3 d)
+comp_3=`{
+comp_4=`    // the body and its four bulges
+comp_5=`    float4 l = max(float4(dot(d, float3(q24, q25, q26)), dot(d, float3(q27, q28, q29)), dot(d, float3(q30, q31, q32)), dot(d, float3(q6, q7, q8))), 0);
+comp_6=`    l *= l;
+comp_7=`    float body = q2 + dot(l, l);
+comp_8=`    // the points stand on a spiral of 150 places, spread evenly over a sphere: place i is at the
+comp_9=`    // height 1 - (2i + 1)/150, turned by i golden angles. Near any direction the spiral looks like a
+comp_10=`    // grid whose sides are two Fibonacci numbers of places, so only the corners of one square can
+comp_11=`    // be nearest
+comp_12=`    float k = max(2, floor(log(150*7.0248147*max(1 - d.y*d.y, 0.0001))*1.0390435));
+comp_13=`    float f0 = floor(pow(1.6180340, k)*0.4472136 + 0.5);
+comp_14=`    float f1 = floor(pow(1.6180340, k + 1)*0.4472136 + 0.5);
+comp_15=`    float2 across = 6.2831853*(frac((float2(f0, f1) + 1)*0.6180340) - 0.6180340);
+comp_16=`    float2 down = -2*float2(f0, f1)/150;
+comp_17=`    float2 v = float2(atan2(d.z, d.x), d.y - 1 + 1.0/150);
+comp_18=`    float2 g = floor(float2(v.x*down.y - v.y*across.y, v.y*across.x - v.x*down.x)/(across.x*down.y - across.y*down.x));
+comp_19=`    float near = 9;
+comp_20=`    float next = 9;
+comp_21=`    float id = 0;
+comp_22=`    float3 c = d;
+comp_23=`    for (int j = 0; j < 4; j++)
+comp_24=`    {
+comp_25=`        float2 corner = g + float2(j == 1 || j == 3 ? 1 : 0, j > 1 ? 1 : 0);
+comp_26=`        float high = dot(down, corner) + 1 - 1.0/150;
+comp_27=`        // past the top or bottom, the spiral turns back
+comp_28=`        high = clamp(high, -1, 1)*2 - high;
+comp_29=`        float i = clamp(floor(75 - 75*high), 0, 149);
+comp_30=`        float y = 1 - (2*i + 1)/150;
+comp_31=`        float turn = 6.2831853*frac(i*0.6180340);
+comp_32=`        float3 at = float3(cos(turn)*sqrt(1 - y*y), y, sin(turn)*sqrt(1 - y*y));
+comp_33=`        float m = dot(d - at, d - at);
+comp_34=`        if (m < near) { next = near; near = m; id = i; c = at; }
+comp_35=`        else if (m < next && m > near + 0.000001) next = m;
+comp_36=`    }
+comp_37=`    near = sqrt(near);
+comp_38=`    // a point fades to nothing halfway to its neighbour
+comp_39=`    float inside = smoothstep(0, 0.07, sqrt(next) - near);
+comp_40=`    float own = frac(sin(id*12.9898 + 1)*43758.5453);
+comp_41=`    // 0 at the poles and 1 around the middle
+comp_42=`    float from = 1 - abs(dot(c, normalize(float3(q24, q25, q26))));
+comp_43=`    float n = clamp(from*12 - 0.5 + (own - 0.5)*1.6, 0, 11);
+comp_44=`    float amp = dot(saturate(1 - abs(n - float4(0, 1, 2, 3))), float4(q10, q11, q12, q13))
+comp_45=`              + dot(saturate(1 - abs(n - float4(4, 5, 6, 7))), float4(q14, q15, q16, q17))
+comp_46=`              + dot(saturate(1 - abs(n - float4(8, 9, 10, 11))), float4(q18, q19, q20, q21));
+comp_47=`    // a ripple makes the points that it passes longer. Long points are held below a limit
+comp_48=`    float gone = from - q4;
+comp_49=`    amp = (0.95*amp + 0.25*q23)*(0.75 + 0.25*own)*(1 + 0.9*q5*exp(-gone*gone*14));
+comp_50=`    amp = amp/sqrt(1 + amp*amp*0.64)*(1 - 0.35*from);
+comp_51=`    // a low point has a round top, and a long one a sharp tip
+comp_52=`    float blunt = 0.17*(0.05 + 0.45*saturate(1 - amp*2.5));
+comp_53=`    float t = 1 - saturate(sqrt(near*near + blunt*blunt)/0.17);
+comp_54=`    float dome = saturate(1 - near*near*50);
+comp_55=`    // a quiet point stays as a low dome and breathes
+comp_56=`    float rest = 0.055*dome*dome*(0.7 + 0.3*sin(q1*9 + own*6.2831853))*saturate(1 - amp*1.5);
+comp_57=`    return body + (0.62*amp*t*t*t + rest)*inside;
+comp_58=`}
+comp_59=`// the studio's lights turn slowly about the blob
+comp_60=`float3 turned(float3 d)
+comp_61=`{
+comp_62=`    float c0 = cos(q1*0.6), s0 = -sin(q1*0.6);
+comp_63=`    return float3(d.x*c0 - d.z*s0, d.y, d.x*s0 + d.z*c0);
+comp_64=`}
+comp_65=`// a softbox: a bright rectangle with soft edges, in the direction `to`
+comp_66=`float box(float3 d, float3 to, float2 size)
+comp_67=`{
+comp_68=`    float3 l = normalize(to);
+comp_69=`    float3 u = normalize(cross(float3(0, 1, 0), l));
+comp_70=`    float3 v = cross(l, u);
+comp_71=`    float f = dot(d, l);
+comp_72=`    float2 q = abs(float2(dot(d, u), dot(d, v)))/max(f, 0.001);
+comp_73=`    float2 m = 1 - smoothstep(size*0.6, size, q);
+comp_74=`    return m.x*m.y*(1 - 0.3*dot(q/size, q/size))*step(0.001, f);
+comp_75=`}
+comp_76=`// six softboxes: amber, pink, blue and teal around the walls, a dim one overhead and a violet one below
+comp_77=`float3 boxes(float3 d)
+comp_78=`{
+comp_79=`    return float3(3.6, 1.6, 0.32)*box(d, float3(-0.75, 0.46, 0.40), float2(0.44, 0.26))
+comp_80=`         + float3(4.6, 0.30, 2.5)*box(d, float3(0.71, 0.14, 0.71), float2(0.70, 0.07))
+comp_81=`         + float3(0.25, 1.5, 5.5)*box(d, float3(0.50, 0.50, -0.87), float2(0.28, 0.50))
+comp_82=`         + float3(0.12, 1.6, 1.4)*box(d, float3(-0.69, 0.22, -0.72), float2(0.34, 0.08))
+comp_83=`         + float3(0.35, 1.1, 1.4)*box(d, float3(0.10, 1.0, 0.05), float2(0.16, 0.8))
+comp_84=`         + float3(1.5, 0.35, 2.6)*box(d, float3(0.25, -0.85, 0.35), float2(0.55, 0.16));
+comp_85=`}
+comp_86=`// the dark walls, where each softbox throws its colour around it
+comp_87=`float3 walls(float3 d)
+comp_88=`{
+comp_89=`    float2 flat = normalize(d.xz + 0.00001);
+comp_90=`    float amber = saturate(dot(flat, float2(-0.88, 0.47)));
+comp_91=`    float pink = saturate(dot(flat, float2(0.71, 0.71)));
+comp_92=`    float blue = saturate(dot(flat, float2(0.50, -0.87)));
+comp_93=`    float teal = saturate(dot(flat, float2(-0.69, -0.72)));
+comp_94=`    float3 wash = float3(0.9, 0.36, 0.06)*amber*amber + float3(0.85, 0.08, 0.50)*pink*pink*pink + float3(0.05, 0.32, 1.0)*blue + float3(0.03, 0.55, 0.50)*teal*teal;
+comp_95=`    return float3(0.006, 0.008, 0.022) + (float3(0.04, 0.05, 0.14) + wash)*(0.16 + 0.60*exp(-abs(d.y)*5));
+comp_96=`}
+comp_97=`shader_body
+comp_98=`{
+comp_99=`    // the blob drifts about the middle of the screen
+comp_100=`    float2 p = (uv - 0.5)*aspect.xy*(aspect.x < aspect.y ? 1.12 : 1) + 0.022*float2(sin(q1*3.1), sin(q1*4.3 + 1));
+comp_101=`    // the eye, and the line of sight through this pixel
+comp_102=`    float3 eye = normalize(float3(sin(q1), q9*0.6, cos(q1)))*3.5;
+comp_103=`    float3 fwd = -eye/3.5;
+comp_104=`    float3 rt = normalize(cross(float3(0, 1, 0), fwd));
+comp_105=`    float3 upv = cross(fwd, rt);
+comp_106=`    // bulges move the middle of the blob, and the eye follows most of the way
+comp_107=`    float3 b1 = float3(q24, q25, q26), b2 = float3(q27, q28, q29), b3 = float3(q30, q31, q32), b4 = float3(q6, q7, q8);
+comp_108=`    eye += 0.45*(b1*dot(b1, b1)*length(b1) + b2*dot(b2, b2)*length(b2) + b3*dot(b3, b3)*length(b3) + b4*dot(b4, b4)*length(b4));
+comp_109=`    float3 rd = normalize(fwd*0.85 + rt*p.x - upv*p.y);
+comp_110=`    // search only inside a sphere that holds all of the liquid
+comp_111=`    float b = dot(eye, rd);
+comp_112=`    float disc = b*b - dot(eye, eye) + q22*q22;
+comp_113=`    float t = -b - sqrt(max(disc, 0));
+comp_114=`    float to = -b + sqrt(max(disc, 0));
+comp_115=`    // one loop does three jobs in turn, so that the shader holds one copy of reach():
+comp_116=`    // 0 steps along the line of sight, 1 closes in on the surface, 2 to 7 measure around that place
+comp_117=`    float job = disc > 0 ? 0 : 9;
+comp_118=`    float found = 0;
+comp_119=`    float lo = t;
+comp_120=`    float hi = t;
+comp_121=`    float3 pos = eye;
+comp_122=`    float3 n = -rd;
+comp_123=`    float3 rf = rd;
+comp_124=`    float e = 0.005;
+comp_125=`    float h0 = 0;
+comp_126=`    float hide = 0;
+comp_127=`    for (int i = 0; i < 130 && job <= 8; i++)
+comp_128=`    {
+comp_129=`        float3 q = eye + rd*t;
+comp_130=`        if (job > 1.5) q = pos + (job < 2.5 ? float3(0, 0, 0) : (job < 3.5 ? float3(e, 0, 0) : (job < 4.5 ? float3(0, e, 0) : (job < 5.5 ? float3(0, 0, e) : rf*(job < 6.5 ? 0.10 : 0.28)))));
+comp_131=`        float far = length(q);
+comp_132=`        float gap = far - reach(q/far);
+comp_133=`        if (job < 0.5)
+comp_134=`        {
+comp_135=`            if (gap < 0) { job = 1; hi = t; t = (lo + hi)*0.5; }
+comp_136=`            else
+comp_137=`            {
+comp_138=`                lo = t;
+comp_139=`                t += max(gap*0.24, 0.006);
+comp_140=`                if (t > to) job = 9;
+comp_141=`            }
+comp_142=`        }
+comp_143=`        else if (job < 1.5)
+comp_144=`        {
+comp_145=`            if (gap < 0) hi = t; else lo = t;
+comp_146=`            t = (lo + hi)*0.5;
+comp_147=`            if (hi - lo < 0.001) { job = 2; pos = eye + rd*t; }
+comp_148=`        }
+comp_149=`        else if (job < 2.5) { h0 = gap; found = 1; job = 3; }
+comp_150=`        else if (job < 3.5) { n.x = gap - h0; job = 4; }
+comp_151=`        else if (job < 4.5) { n.y = gap - h0; job = 5; }
+comp_152=`        else if (job < 5.5) { n.z = gap - h0; n = normalize(n); rf = reflect(rd, n); job = 6; }
+comp_153=`        else if (job < 6.5) { hide = saturate(-gap*4); job = 7; }
+comp_154=`        else { hide += saturate(-gap*2.5); job = 9; }
+comp_155=`    }
+comp_156=`    if (found > 0.5)
+comp_157=`    {
+comp_158=`        // a neighbouring point can hide a light
+comp_159=`        float3 l = turned(rf);
+comp_160=`        float fres = 0.30 + 0.70*pow(1 - saturate(dot(n, -rd)), 5);
+comp_161=`        float3 shine = (boxes(l) + walls(l))*fres*saturate(1 - hide);
+comp_162=`        ret = 1 - exp(-shine*2.4);
+comp_163=`    }
+comp_164=`    else
+comp_165=`    {
+comp_166=`        float3 d = turned(rd);
+comp_167=`        // seen directly, the softboxes are far out of focus, so only a trace of them shows
+comp_168=`        ret = 1 - exp(-(boxes(d)*0.12 + walls(d))*0.60);
+comp_169=`    }
+comp_170=`    ret *= 1 - 0.5*dot(uv - 0.5, uv - 0.5);
+comp_171=`}
