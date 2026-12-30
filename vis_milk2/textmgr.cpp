@@ -40,9 +40,9 @@ wchar_t g_szMsgPool[2][MAX_MSG_CHARS];
     NOTES ON CTextManager
 
     *** -desktop mode was SLOOOW when songtitles are on!, esp. since anim. songtitles...
-        -> decided to cache output of ID3DXFont by rendering to a (vidmem) texture, 
+        -> decided to cache output of DX11Font by rendering to a (vidmem) texture, 
            ** only when things change. **  That became CTextManager.
-    -uses GDI-based ID3DXFont to draw text to a 2nd (VIDEO MEMORY) surface,
+    -uses GDI-based DX11Font to draw text to a 2nd (VIDEO MEMORY) surface,
         but each frame, it only draws what is necessary (what's changed
         since last frame).  It then blits that image (additively) to 
         the back buffer each frame.  (note that dark boxes wouldn't work
@@ -74,7 +74,7 @@ CTextManager::~CTextManager()
 {
 }
 
-void CTextManager::Init(LPDIRECT3DDEVICE9 lpDevice, IDirect3DTexture9* lpTextSurface, int bAdditive)
+void CTextManager::Init(DX11Device* lpDevice, DX11Texture* lpTextSurface, int bAdditive)
 {
     m_lpDevice = lpDevice;
     m_lpTextSurface = lpTextSurface;
@@ -117,7 +117,7 @@ void CTextManager::DrawBox(LPRECT pRect, DWORD boxColor)
     }
 }
 
-int CTextManager::DrawText(LPD3DXFONT pFont, char* szText, RECT* pRect, DWORD flags, DWORD color, bool bBox, DWORD boxColor)
+int CTextManager::DrawText(DX11Font* pFont, char* szText, RECT* pRect, DWORD flags, DWORD color, bool bBox, DWORD boxColor)
 {
     // Localized ANSI callers need the same Unicode layout for measurement
     // and queued drawing. Keep the legacy ASCII path unchanged.
@@ -176,7 +176,7 @@ int CTextManager::DrawText(LPD3DXFONT pFont, char* szText, RECT* pRect, DWORD fl
     return h;
 }
 
-int CTextManager::DrawTextW(LPD3DXFONT pFont, wchar_t* szText, RECT* pRect, DWORD flags, DWORD color, bool bBox, DWORD boxColor)
+int CTextManager::DrawTextW(DX11Font* pFont, wchar_t* szText, RECT* pRect, DWORD flags, DWORD color, bool bBox, DWORD boxColor)
 {
     // these aren't supported by D3DX9:
     flags &= ~(DT_WORD_ELLIPSIS | DT_END_ELLIPSIS | DT_NOPREFIX);
@@ -242,8 +242,8 @@ void CTextManager::DrawNow()
         
     if (m_nMsg[m_b] > 0 || m_nMsg[1-m_b] > 0)  // second condition req'd for clearing text in VJ mode
     {
-        D3DXMATRIX Ortho2D;    
-        D3DXMatrixOrthoLH(&Ortho2D, 2.0f, -2.0f, 0.0f, 1.0f);
+        DX11Matrix Ortho2D;    
+        DX11MatrixOrthoLH(&Ortho2D, 2.0f, -2.0f, 0.0f, 1.0f);
         m_lpDevice->SetTransform(D3DTS_PROJECTION, &Ortho2D);
 
         #define NUM_DIRTY_RECTS 3
@@ -251,7 +251,7 @@ void CTextManager::DrawNow()
         int dirty_rects_ready = 0;
  
         int bRTT = (m_lpTextSurface==NULL) ? 0 : 1;
-        LPDIRECT3DSURFACE9 pBackBuffer=NULL;//, pZBuffer=NULL;
+        DX11Surface* pBackBuffer=NULL;//, pZBuffer=NULL;
         D3DSURFACE_DESC desc_backbuf, desc_text_surface;
 
         // clear added/deleted flags
@@ -420,7 +420,7 @@ void CTextManager::DrawNow()
             // 1. change render target
 	        m_lpDevice->SetTexture(0, NULL);
         
-            IDirect3DSurface9* pNewTarget = NULL;
+            DX11Surface* pNewTarget = NULL;
             if (m_lpTextSurface->GetSurfaceLevel(0, &pNewTarget) != D3D_OK) 
             {
                 bRTT = 0;
@@ -696,8 +696,8 @@ void CTextManager::DrawNow()
         m_lpDevice->SetPixelShader( NULL );
         m_lpDevice->SetFVF( SPRITEVERTEX_FORMAT );
         
-        //D3DXMATRIX ident;    
-        //D3DXMatrixIdentity(&ident);
+        //DX11Matrix ident;    
+        //DX11MatrixIdentity(&ident);
         //m_lpDevice->SetTransform(D3DTS_PROJECTION, &ident);
     }
 

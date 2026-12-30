@@ -1,5 +1,5 @@
 #pragma once
-#include <d3d9.h>
+#include "dx11/dx11gfx.h"
 #include <memory>
 #include <string>
 struct HdrSettings {
@@ -18,25 +18,25 @@ public:
     void Reset();
     void RequestSdr();
     void FinishSdrTransition();
-    bool Prepare(IDirect3DDevice9* source, HWND window, std::wstring& reason);
-    bool BeginFrame(IDirect3DDevice9* source);
-    bool EndFrame(IDirect3DDevice9* source);
+    bool Prepare(DX11Device* source, HWND window, std::wstring& reason);
+    bool BeginFrame(DX11Device* source);
+    bool EndFrame(DX11Device* source);
     // True when presented or skipped because the GPU is still writing the frame.
     // False requests SDR fallback and supplies an error message.
-    bool Present(IDirect3DDevice9* source, std::wstring& reason);
+    bool Present(DX11Device* source, std::wstring& reason);
     bool Active() const;
-    bool BeginLegacyComposite(IDirect3DDevice9* source);
-    bool EndLegacyComposite(IDirect3DDevice9* source, bool expandHighlights = true);
-    bool ExpandPresetHighlights(IDirect3DDevice9* source); // inside scene, before overlays
-    bool CaptureSdrExport(IDirect3DDevice9* source); // inside the scene, after overlays
-    bool GetRecordingExport(IDirect3DSurface9** surface) const;
-    bool GetSdrExport(IDirect3DSurface9** surface) const; // caller releases
-    bool BeginSpoutExport(IDirect3DDevice9* source);
-    bool EndSpoutExport(IDirect3DDevice9* source);
-    bool GetSpoutExport(IDirect3DSurface9** surface) const; // caller releases
+    bool BeginLegacyComposite(DX11Device* source);
+    bool EndLegacyComposite(DX11Device* source, bool expandHighlights = true);
+    bool ExpandPresetHighlights(DX11Device* source); // inside scene, before overlays
+    bool CaptureSdrExport(DX11Device* source); // inside the scene, after overlays
+    bool GetRecordingExport(DX11Surface** surface) const;
+    bool GetSdrExport(DX11Surface** surface) const; // caller releases
+    bool BeginSpoutExport(DX11Device* source);
+    bool EndSpoutExport(DX11Device* source);
+    bool GetSpoutExport(DX11Surface** surface) const; // caller releases
     HdrSettings settings;
     // Display text only; refuses feedback/title burn-in render targets.
-    bool BindTextShader(IDirect3DDevice9* source, bool brighten = true,
+    bool BindTextShader(DX11Device* source, bool brighten = true,
         bool screenSpaceVertices = true);
 private:
     struct Impl;
@@ -44,6 +44,6 @@ private:
 };
 
 // Draw-based format conversion; valid between scene boundaries.
-bool CopyHdrTexture9(IDirect3DDevice9* device, IDirect3DTexture9* texture,
-    IDirect3DSurface9* destination, IDirect3DPixelShader9* copyShader = nullptr,
+bool CopyHdrTexture9(DX11Device* device, DX11Texture* texture,
+    DX11Surface* destination, DX11PixelShader* copyShader = nullptr,
     bool sceneOpen = false);

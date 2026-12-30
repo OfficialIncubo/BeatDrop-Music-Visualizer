@@ -35,7 +35,7 @@ OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include <stdio.h>
 #include "texmgr.h"
 
-#include <d3dx9math.h> // for D3DXVECTOR3
+#include "dx11/dx11math.h" // for DX11Vector3
 
 //#include "evallib/eval.h"
 #include "../ns-eel2-shim/ns-eel.h" //Use projectM-eval library. Thanks, Kai Blaschke (CodAv)!
@@ -385,10 +385,10 @@ public:
 
     // some random stuff for driving shaders:
     void         RandomizePresetVars();
-    D3DXVECTOR4  m_rand_preset; // 4 random floats (0..1); randomized @ preset load; fed to pixel shaders.  --FIXME (blending)
-    D3DXVECTOR3  m_xlate[20];
-    D3DXVECTOR3  m_rot_base[20];
-    D3DXVECTOR3  m_rot_speed[20];
+    DX11Vector4  m_rand_preset; // 4 random floats (0..1); randomized @ preset load; fed to pixel shaders.  --FIXME (blending)
+    DX11Vector3  m_xlate[20];
+    DX11Vector3  m_rot_base[20];
+    DX11Vector3  m_rot_speed[20];
 
 	//COscillator			m_waveR;
 	//COscillator			m_waveG;

@@ -263,7 +263,7 @@ int wmain(int argc, wchar_t** argv)
 
 #include <windows.h>
 #include <process.h>
-#include <d3d9.h>
+#include "dx11/dx11gfx.h"
 #include <math.h>
 #include <dwmapi.h>
 #include <filesystem>
@@ -988,8 +988,7 @@ BOOL CALLBACK GetWindowNames(HWND h, LPARAM l); // Window enumerator callback
 // ===============================================
 
 // SPOUT - DX9EX
-static IDirect3D9Ex* pD3D9 = nullptr;
-static IDirect3DDevice9Ex* pD3DDevice = nullptr;
+static DX11Device* pD3DDevice = nullptr;
 
 static D3DPRESENT_PARAMETERS d3dPp;
 
@@ -1074,72 +1073,45 @@ BOOL CALLBACK GetWindowNames(HWND h, LPARAM l)
 
 // SPOUT - DX9EX
 void InitD3d(HWND hwnd, int width, int height) {
-	
-	HRESULT Hr = Direct3DCreate9Ex(D3D_SDK_VERSION, &pD3D9);
-    if (Hr != S_OK) {
-        printf("Milkdrop2PcmVisualizer::InitD3d - Direct3DCreate9Ex error\n");
-        return;
-    }
-
-	D3DCAPS9 d3dCaps;
-
-	D3DDISPLAYMODEEX mode;
-	D3DDISPLAYROTATION rot;
-	pD3D9->GetAdapterDisplayModeEx(D3DADAPTER_DEFAULT, &mode, &rot);
 
 	UINT adapterId = g_plugin.m_adapterId;
-
-	if (adapterId > pD3D9->GetAdapterCount()) {
+	if (adapterId >= DX11GetAdapterCount()) {
 		adapterId = D3DADAPTER_DEFAULT;
 	}
 
-	memset(&d3dPp, 0, sizeof(d3dPp));
+	// The renderer comes from beatdrop.ini (nRenderer=11 or 9); -dx9 or -dx11
+	// on the command line overrides it for this run.
+	int renderer = g_plugin.m_nRenderer == 9 ? DX11_RENDERER_D3D9 : DX11_RENDERER_D3D11;
+	const wchar_t* commandLine = GetCommandLineW();
+	if (wcsstr(commandLine, L"-dx9")) renderer = DX11_RENDERER_D3D9;
+	else if (wcsstr(commandLine, L"-dx11")) renderer = DX11_RENDERER_D3D11;
+	DX11SetRenderer(renderer);
 
-	d3dPp.BackBufferCount = 1;
-	d3dPp.BackBufferFormat = D3DFMT_UNKNOWN;// mode.Format;
-	d3dPp.BackBufferWidth = width;
-	d3dPp.BackBufferHeight = height;
-	d3dPp.SwapEffect = D3DSWAPEFFECT_COPY;
-	d3dPp.Flags = 0;
-	d3dPp.EnableAutoDepthStencil = FALSE;// TRUE;
-	d3dPp.AutoDepthStencilFormat = D3DFMT_D24S8;// D3DFMT_D24X8;
-	d3dPp.Windowed = TRUE;
-	d3dPp.PresentationInterval = D3DPRESENT_INTERVAL_ONE;
-	d3dPp.MultiSampleType = D3DMULTISAMPLE_NONE;
-	d3dPp.hDeviceWindow = (HWND)hwnd;
-
-	// Test for hardware vertex processing capability and set up as needed
-	// D3DCREATE_MULTITHREADED required by interop spec
-	if (pD3D9->GetDeviceCaps(adapterId, D3DDEVTYPE_HAL, &d3dCaps) != S_OK) {
-		printf("Milkdrop2PcmVisualizer::CreateDX9device - GetDeviceCaps error\n");
+	HRESULT Hr = DX11Device::Create(hwnd, width, height, adapterId, &pD3DDevice);
+	if (FAILED(Hr) || !pD3DDevice) {
+		// Fall back to the other renderer rather than not starting at all.
+		const int other = renderer == DX11_RENDERER_D3D9 ? DX11_RENDERER_D3D11 : DX11_RENDERER_D3D9;
+		printf("Milkdrop2PcmVisualizer::InitD3d - Direct3D %d device creation failed (0x%08X), trying Direct3D %d\n", renderer, (unsigned)Hr, other);
+		DX11SetRenderer(other);
+		pD3DDevice = nullptr;
+		Hr = DX11Device::Create(hwnd, width, height, adapterId, &pD3DDevice);
+	}
+	if (FAILED(Hr) || !pD3DDevice) {
+		printf("Milkdrop2PcmVisualizer::InitD3d - Direct3D device creation failed (0x%08X)\n", (unsigned)Hr);
+		pD3DDevice = nullptr;
 		return;
 	}
 
-	DWORD dwBehaviorFlags = D3DCREATE_PUREDEVICE | D3DCREATE_MULTITHREADED;
-	if (d3dCaps.VertexProcessingCaps != 0)
-		dwBehaviorFlags |= D3DCREATE_HARDWARE_VERTEXPROCESSING;
-	else
-		dwBehaviorFlags |= D3DCREATE_SOFTWARE_VERTEXPROCESSING;
-
-	Hr = pD3D9->CreateDeviceEx(
-		adapterId,
-		D3DDEVTYPE_HAL,
-		(HWND)hwnd,
-		dwBehaviorFlags,
-		&d3dPp,
-		NULL,
-		&pD3DDevice);
+	// The render target is as large as the window's client area; the device
+	// copies it to the window on Present.
+	memset(&d3dPp, 0, sizeof(d3dPp));
+	pD3DDevice->GetPresentParameters(&d3dPp);
 }
 
 void DeinitD3d() {
     if (pD3DDevice) {
         pD3DDevice->Release();
         pD3DDevice = nullptr;
-    }
-
-    if (pD3D9) {
-        pD3D9->Release();
-        pD3D9 = nullptr;
     }
 }
 
@@ -1817,7 +1789,7 @@ unsigned __stdcall CreateWindowAndRun(void* data) {
     unsigned int SpoutHeight = clientRect.bottom - clientRect.top;
 
     // Set to windowWidth/windowHeight for a variable sender size
-    // See milkDropfs.cpp RenderFrame - change to SendDX9surface(back_buffer, true); 
+    // See milkDropfs.cpp RenderFrame - change to SendSurface(back_buffer, true); 
     // SpoutWidth = windowWidth;
     // SpoutHeight = windowHeight;
 

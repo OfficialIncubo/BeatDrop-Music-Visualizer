@@ -34,10 +34,9 @@ OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "shell_defines.h"
 
 #ifdef _DEBUG
-#define D3D_DEBUG_INFO  // declare this before including d3d9.h
+#define D3D_DEBUG_INFO
 #endif
-#include <d3d9.h>
-#include <d3dx9.h>
+#include "dx11/dx11gfx.h"
 
 #define SNAP_WINDOWED_MODE_BLOCKSIZE  32    // or use 0 if you don't want snapping
 
@@ -67,7 +66,7 @@ public:
     // PUBLIC FUNCTIONS
 	
 	// SPOUT - DX9EX
-	DXContext(LPDIRECT3DDEVICE9EX device, D3DPRESENT_PARAMETERS* d3dpp, HWND hwnd, wchar_t* szIniFile);
+	DXContext(DX11Device* device, D3DPRESENT_PARAMETERS* d3dpp, HWND hwnd, wchar_t* szIniFile);
 
     ~DXContext();
     BOOL StartOrRestartDevice(DXCONTEXT_PARAMS *pParams); // also serves as Init() function
@@ -104,8 +103,7 @@ public:
     DXCONTEXT_PARAMS       m_current_mode;
 
 	// SPOUT - DX9EX
-	LPDIRECT3DDEVICE9EX      m_lpDevice;
-	LPDIRECT3D9EX            m_lpD3D;
+	DX11Device*      m_lpDevice;
 
     D3DPRESENT_PARAMETERS* m_d3dpp;
     D3DCAPS9               m_caps;

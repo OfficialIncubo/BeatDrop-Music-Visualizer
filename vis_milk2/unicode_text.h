@@ -1,13 +1,13 @@
 #pragma once
 
-#include <d3dx9.h>
+#include "dx11/dx11gfx.h"
 #include <algorithm>
 #include <climits>
 #include <cwchar>
 
-// D3DX9's glyph-atlas DrawText path is unsafe for some shaped scripts. Let
-// Windows shape the entire Unicode string, then upload an explicit alpha mask.
-// No managed resources (D3D9Ex), per-character drawing, or DLL lifetime changes.
+// Windows shapes each Unicode string as a whole; it is uploaded as an alpha
+// mask and drawn as one quad.
+// No per-character drawing.
 namespace BeatDropText
 {
     template<class T> struct ComPtr
@@ -24,7 +24,7 @@ namespace BeatDropText
     public:
         HDC dc = nullptr;
         DWORD* pixels = nullptr;
-        Canvas(ID3DXFont* source, int width = 0, int height = 0, int scale = 1)
+        Canvas(DX11Font* source, int width = 0, int height = 0, int scale = 1)
         {
             if (!source) return;
             LOGFONTW lf = {};
@@ -77,7 +77,7 @@ namespace BeatDropText
         HGDIOBJ oldFont = nullptr, oldBitmap = nullptr;
     };
 
-    inline int Measure(ID3DXFont* font, const wchar_t* text, int count, RECT* rect, DWORD flags)
+    inline int Measure(DX11Font* font, const wchar_t* text, int count, RECT* rect, DWORD flags)
     {
         Canvas canvas(font);
         if (!canvas.Valid() || !text || !rect) return 0;
@@ -87,12 +87,12 @@ namespace BeatDropText
 
     // Destination must be a DEFAULT-pool A8R8G8B8 texture, not a render target.
     // GDI leaves the DIB alpha byte undefined; derive it from grayscale coverage.
-    inline bool UploadMask(IDirect3DDevice9* device, IDirect3DTexture9* texture,
+    inline bool UploadMask(DX11Device* device, DX11Texture* texture,
         const Canvas& canvas, const D3DSURFACE_DESC& desc, DWORD color, UINT scale = 1,
         DWORD backdropAlpha = 0)
     {
         if (!GdiFlush()) return false;
-        ComPtr<IDirect3DTexture9> staging;
+        ComPtr<DX11Texture> staging;
         if (FAILED(device->CreateTexture(desc.Width, desc.Height, 1, 0,
             D3DFMT_A8R8G8B8, D3DPOOL_SYSTEMMEM, &staging.p, nullptr))) return false;
         D3DLOCKED_RECT locked = {};
@@ -132,8 +132,8 @@ namespace BeatDropText
         return SUCCEEDED(staging.p->UnlockRect(0)) && SUCCEEDED(device->UpdateTexture(staging.p, texture));
     }
 
-    inline int Upload(IDirect3DDevice9* device, IDirect3DTexture9* texture,
-        ID3DXFont* font, const wchar_t* text, int count, RECT rect, DWORD flags, DWORD color)
+    inline int Upload(DX11Device* device, DX11Texture* texture,
+        DX11Font* font, const wchar_t* text, int count, RECT rect, DWORD flags, DWORD color)
     {
         D3DSURFACE_DESC desc = {};
         if (!device || !texture || FAILED(texture->GetLevelDesc(0, &desc)) ||
@@ -146,7 +146,7 @@ namespace BeatDropText
         return height && UploadMask(device, texture, canvas, desc, color) ? height : 0;
     }
 
-    inline void SetOverlayState(IDirect3DDevice9* device)
+    inline void SetOverlayState(DX11Device* device)
     {
         device->SetVertexShader(nullptr);
         device->SetPixelShader(nullptr);
@@ -188,12 +188,12 @@ namespace BeatDropText
         device->SetSamplerState(0, D3DSAMP_ADDRESSV, D3DTADDRESS_CLAMP);
     }
 
-    inline bool DrawTexture(IDirect3DDevice9* device, IDirect3DTexture9* texture, const RECT& area,
+    inline bool DrawTexture(DX11Device* device, DX11Texture* texture, const RECT& area,
         D3DTEXTUREFILTERTYPE filter = D3DTEXF_LINEAR)
     {
         D3DSURFACE_DESC desc = {};
         if (FAILED(texture->GetLevelDesc(0, &desc))) return false;
-        ComPtr<IDirect3DStateBlock9> state;
+        ComPtr<DX11StateBlock> state;
         if (FAILED(device->CreateStateBlock(D3DSBT_ALL, &state.p)) || FAILED(state.p->Capture()))
             return false;
         SetOverlayState(device);
@@ -216,7 +216,7 @@ namespace BeatDropText
 
     // Matches the null-sprite D3DX DrawText calls used by song information,
     // title animations, messages and playlists.
-    inline int Draw(ID3DXFont* font, const wchar_t* text, int count, RECT* rect,
+    inline int Draw(DX11Font* font, const wchar_t* text, int count, RECT* rect,
         DWORD flags, DWORD color, bool fastAscii = false)
     {
         if (!font || !text || !rect || count == 0) return 0;
@@ -226,22 +226,13 @@ namespace BeatDropText
             if (length > INT_MAX) return 0;
             count = static_cast<int>(length);
         }
-        if (fastAscii)
-        {
-            bool asciiOnly = true;
-            for (int i = 0; i < count; ++i)
-                asciiOnly = asciiOnly && text[i] <= 127;
-            // The legacy atlas is safe for ASCII and avoids per-line GDI
-            // uploads in a high-volume, constantly-changing diagnostics view.
-            if (asciiOnly)
-                return font->DrawTextW(nullptr, text, count, rect, flags, color);
-        }
+        (void)fastAscii; // every string takes the GDI path now
         // Use one Windows GDI shaping/rasterization path for every string.
         // D3DX9's separate ASCII glyph atlas has visibly clipped/haloed edges
         // on some drivers, whereas the GDI path preserves the same clean
         // grayscale coverage for Latin and complex scripts alike.
         if (flags & DT_CALCRECT) return Measure(font, text, count, rect, flags);
-        ComPtr<IDirect3DDevice9> device;
+        ComPtr<DX11Device> device;
         if (FAILED(font->GetDevice(&device.p))) return 0;
         D3DVIEWPORT9 viewport = {};
         if (FAILED(device.p->GetViewport(&viewport))) return 0;
@@ -256,8 +247,8 @@ namespace BeatDropText
         area.right = (std::min)(area.right, static_cast<LONG>(viewport.X + viewport.Width));
         area.bottom = (std::min)(area.bottom, static_cast<LONG>(viewport.Y + viewport.Height));
         if (area.right <= area.left || area.bottom <= area.top) return 0;
-        ComPtr<IDirect3DTexture9> texture;
-        if (FAILED(D3DXCreateTexture(device.p, area.right - area.left, area.bottom - area.top,
+        ComPtr<DX11Texture> texture;
+        if (FAILED(DX11CreateTexture(device.p, area.right - area.left, area.bottom - area.top,
             1, 0, D3DFMT_A8R8G8B8, D3DPOOL_DEFAULT, &texture.p))) return 0;
         RECT local = *rect;
         OffsetRect(&local, -area.left, -area.top);

@@ -51,9 +51,7 @@ namespace
         if (!name)
             return false;
 
-        return _stricmp(name, "d3dx9_43.dll") == 0 ||
-            _stricmp(name, "d3dx9_31.dll") == 0 ||
-            _strnicmp(name, "avcodec-", 8) == 0 ||
+        return _strnicmp(name, "avcodec-", 8) == 0 ||
             _strnicmp(name, "avformat-", 9) == 0 ||
             _strnicmp(name, "avutil-", 7) == 0 ||
             _strnicmp(name, "swscale-", 8) == 0 ||
@@ -124,64 +122,6 @@ namespace
         return ntdll && GetProcAddress(ntdll, "wine_get_version") != nullptr;
     }
 
-    bool IsWineBuiltinD3DX9(HMODULE library)
-    {
-        if (!IsRunningUnderWine() || !library)
-            return false;
-
-        wchar_t path[MAX_PATH] = {};
-        const DWORD pathLength = GetModuleFileNameW(library, path, _countof(path));
-        if (pathLength == 0 || pathLength >= _countof(path))
-            return true; // Do not risk the known Wine fallback when unknown.
-
-        DWORD ignored = 0;
-        const DWORD bytes = GetFileVersionInfoSizeW(path, &ignored);
-        if (bytes == 0)
-            return true;
-
-        std::wstring versionInfo(bytes, L'\0');
-        if (!GetFileVersionInfoW(path, 0, bytes, &versionInfo[0]))
-            return true;
-
-        struct Translation { WORD language; WORD codePage; };
-        Translation* translations = nullptr;
-        UINT translationBytes = 0;
-        if (!VerQueryValueW(&versionInfo[0], L"\\VarFileInfo\\Translation",
-                reinterpret_cast<void**>(&translations), &translationBytes) ||
-            translationBytes < sizeof(Translation))
-            return true;
-
-        wchar_t query[64] = {};
-        swprintf_s(query, L"\\StringFileInfo\\%04x%04x\\CompanyName",
-            translations[0].language, translations[0].codePage);
-        wchar_t* company = nullptr;
-        UINT companyLength = 0;
-        if (!VerQueryValueW(&versionInfo[0], query,
-                reinterpret_cast<void**>(&company), &companyLength) || !company)
-            return true;
-
-        return wcsstr(company, L"Wine") != nullptr;
-    }
-
-    HMODULE LoadLegacyD3DX9Compiler()
-    {
-        // BeatDrop compiles MilkDrop shaders with
-        // D3DXSHADER_USE_LEGACY_D3DX9_31_DLL. D3DX9_43 loads this compiler by
-        // its bare DLL name later, so load the packaged copy first while we
-        // can address it by its full path. Once resident, Windows can resolve
-        // that later request to the already-loaded module even though the
-        // nested resources directory is not on the process DLL search path.
-        if (HMODULE library = GetModuleHandleW(L"d3dx9_31.dll"))
-            return library;
-
-        if (HMODULE library = LoadFromPackage(L"d3dx9_31.dll"))
-            return library;
-
-        // Preserve development/system-runtime compatibility when the
-        // packaged legacy compiler is not present.
-        return ::LoadLibraryW(L"d3dx9_31.dll");
-    }
-
     bool LoadFfmpegRuntime()
     {
         // Discover the actual versioned filenames packaged by the build rather
@@ -230,12 +170,6 @@ namespace
     FARPROC WINAPI DelayLoadHook(unsigned notification, PDelayLoadInfo delayInfo)
     {
         if (notification != dliNotePreLoadLibrary || !delayInfo || !IsManagedLibrary(delayInfo->szDll))
-            return nullptr;
-
-        // The optional startup check can be disabled after the first run, so
-        // also prepare the legacy compiler whenever D3DX9 is first delay-loaded.
-        if (_stricmp(delayInfo->szDll, "d3dx9_43.dll") == 0 &&
-            !LoadLegacyD3DX9Compiler())
             return nullptr;
 
         if (IsFfmpegLibrary(delayInfo->szDll) && !LoadFfmpegRuntime())
@@ -320,59 +254,4 @@ namespace BeatDropPortableDll
         return ::LoadLibraryW(name);
     }
 
-    HMODULE LoadD3DX9()
-    {
-        // Prefer an installed runtime. Wine can host the native Microsoft DLL
-        // installed with Winetricks, but its builtin D3DX font path can fault
-        // during title-font creation. Reject only that implementation, then
-        // use BeatDrop's packaged native fallback.
-        if (HMODULE library = ::LoadLibraryW(L"d3dx9_43.dll"))
-        {
-            if (!IsWineBuiltinD3DX9(library))
-                return library;
-            FreeLibrary(library);
-        }
-
-        if (HMODULE library = LoadFromPackage(L"d3dx9_43.dll"))
-            return library;
-
-        return nullptr;
-    }
-
-    HMODULE LoadBackgroundShaderCompiler()
-    {
-        // d3dx9_31.dll allows one compilation at a time per loaded module. The
-        // build ships a second copy under its own name so that a long precache
-        // compilation cannot block the window thread.
-        return LoadFromPackage(L"d3dx9_31_background.dll");
-    }
-
-    bool PreloadD3DX9()
-    {
-        // d3d9.dll is a regular Windows dependency and is already loaded by
-        // the executable. Keep BeatDrop's packaged D3DX helpers resident
-        // before sprites, textures, text, or preset shaders first use them.
-        if (HMODULE library = GetModuleHandleW(L"d3dx9_43.dll"))
-        {
-            // A previously-loaded Wine builtin cannot be replaced safely in
-            // process.  Reject it so initialization reports the missing
-            // portable helper instead of reaching the buggy font code.
-            if (IsWineBuiltinD3DX9(library))
-                return false;
-        }
-        else if (!LoadD3DX9())
-        {
-            return false;
-        }
-
-        // Keep the legacy shader compiler resident before the first preset
-        // shader is compiled. The D3DX compile flag otherwise causes a late
-        // bare-name load that cannot find our architecture-specific package.
-        return LoadLegacyD3DX9Compiler() != nullptr;
-    }
-
-    bool IsD3DX9Available()
-    {
-        return PreloadD3DX9();
-    }
 }

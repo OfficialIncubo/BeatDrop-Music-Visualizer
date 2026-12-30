@@ -248,7 +248,7 @@ Order of Function Calls
                 -OR SKIP IT; EASY TO JUST EDIT, RELOAD, AND HIT 00.
             -add 'AA' parameter to custom message text file?
         -when mem is low, fonts get kicked out -> white boxes
-            -probably happening b/c ID3DXFont can't create a
+            -probably happening b/c DX11Font can't create a
              temp surface to use to draw text, since all the
              video memory is gobbled up.
 *       -add to installer: q_and_t_vars.gif
@@ -572,14 +572,14 @@ SPOUT :
 			   - Set application to use Spout DX9 mode
 			   - Add function : IDirect3D9Ex* CPluginShell::GetDX9object()
 			   - OpenSender - set Spout to use the application DX9EX object and device
-			   - Use new surface copy function WriteDX9surface rather than CPU pixel copy.
+			   - Use new surface copy function WriteSurface rather than CPU pixel copy.
 	05.10.19   - Lock resolution to 1920x1080
 			   - Retain VJ console for standalone
 			   - Remove close button from VJ console
 			   - Add : F8 - copy Winamp Milkdrop generated config file
 	08.10.19   - Change window resolution to 1280x720
 			     Retain output resolution 1920x1080
-			   - Modify WriteDX9surface and SetDX9device - see milkdropfs and plugin.cpp
+			   - Modify WriteSurface and SetDevice - see milkdropfs and plugin.cpp
 			     Modify corresponding Spout SDK and SpoutLibrary functions
 			   - Rebuild VS2017 /MT Win32 with modified 2.007 SpoutLibrary
 			     Search on "// SPOUT DX9EX" for changes
@@ -597,16 +597,16 @@ SPOUT :
                    vis_milk2\pluginshell.h
                  nseel2/nseel-compiler.c
                    remove "floor" intrinsic re-definition
-                 Add spoutDX9 folder and files
-                 Add spoutDX9 filter to project
+                 Add spoutDX11 folder and files
+                 Add spoutDX11 filter to project
                  Project > Properties > Include Directories
                  Specifically include $(WindowsSDK_IncludePath) before $(DXSDK_DIR)Include
                  to prevent macro re-definitions with Windows Kits\10 together with 
                  Microsoft DirectX SDK (June 2010)
                  Rebuild Visual Studio 2022 Release/Win32
     25.09.23     MyWindowProc - WM_KEYDOWN default - fall through
-    26.09.23     SendDX9surface - add update flag to allow a fixed sender size if false
-                 SpoutDX9.cpp/CheckDX9sender - CreateSharedDX9Texture to new width and height for size change
+    26.09.23     SendSurface - add update flag to allow a fixed sender size if false
+                 SpoutDX11.cpp/CheckSender - CreateSharedTexture to new width and height for size change
 
 
 */
@@ -1380,7 +1380,7 @@ void CPlugin::MyPreInitialize()
 	// =========================================================
 	// SPOUT initialisation
 	//
-    spoutDX9 spoutsender;
+    spoutDX11 spoutsender;
 
 	// Error logging to AppData
 	// EnableSpoutLogFile("SpoutBeatdrop.log");
@@ -1456,9 +1456,9 @@ void CPlugin::MyPreInitialize()
     m_nMaxBytes  = 2000000000;
 
     #ifdef _DEBUG
-        m_dwShaderFlags = D3DXSHADER_DEBUG|D3DXSHADER_USE_LEGACY_D3DX9_31_DLL;
+        m_dwShaderFlags = D3DXSHADER_DEBUG;
     #else
-        m_dwShaderFlags = D3DXSHADER_USE_LEGACY_D3DX9_31_DLL;//D3DXSHADER_SKIPOPTIMIZATION|D3DXSHADER_NO_PRESHADER;
+        m_dwShaderFlags = 0;
     #endif
     //m_pFragmentLinker = NULL;
     //m_pCompiledFragments = NULL;
@@ -1862,6 +1862,8 @@ void CPlugin::MyReadConfig()
 	m_fTimeBetweenRandomSongTitles = GetPrivateProfileFloatW(L"settings",L"fTimeBetweenRandomSongTitles" ,m_fTimeBetweenRandomSongTitles,pIni);
 	m_fTimeBetweenRandomCustomMsgs = GetPrivateProfileFloatW(L"settings",L"fTimeBetweenRandomCustomMsgs" ,m_fTimeBetweenRandomCustomMsgs,pIni);
     m_adapterId = GetPrivateProfileIntW(L"settings", L"nVideoAdapterIndex", 0, pIni);
+    // 11 = Direct3D 11 (default), 9 = Direct3D 9. Takes effect at the next start.
+    m_nRenderer = GetPrivateProfileIntW(L"settings", L"nRenderer", 11, pIni) == 9 ? 9 : 11;
 
     // --------
 
@@ -2025,6 +2027,7 @@ void CPlugin::MyWriteConfig()
     WritePrivateProfileFloatW(m_nAudioSensitivity, L"nAudioSensitivity", pIni, L"settings");
 
     WritePrivateProfileIntW(m_adapterId, L"nVideoAdapterIndex", pIni, L"settings");
+    WritePrivateProfileIntW(m_nRenderer, L"nRenderer", pIni, L"settings");
 
 }
 
@@ -2225,8 +2228,8 @@ void CPlugin::CleanUpMyNonDx9Stuff()
 	// =========================================================
 	// SPOUT cleanup on exit
 	//
-	spoutsender.ReleaseDX9sender();
-    spoutsender.CloseDirectX9();
+	spoutsender.ReleaseSender();
+    spoutsender.CloseDirectX();
 
 	// If Spout output or DirectX mode has been changed, save the config file
 	// so it is started in the selected mode the next time
@@ -2927,7 +2930,7 @@ int CPlugin::AllocateMyDX9Stuff()
 
 	/*if (m_bFixSlowText && !m_bSeparateTextWindow)
 	{
-        if (D3DXCreateTexture(GetDevice(), GetWidth(), GetHeight(), 1, D3DUSAGE_RENDERTARGET, GetBackBufFormat(), D3DPOOL_DEFAULT, &m_lpDDSText) != D3D_OK)
+        if (DX11CreateTexture(GetDevice(), GetWidth(), GetHeight(), 1, D3DUSAGE_RENDERTARGET, GetBackBufFormat(), D3DPOOL_DEFAULT, &m_lpDDSText) != D3D_OK)
 		{
             char buf[2048];
 			dumpmsg("Init: -WARNING-:");
@@ -2960,7 +2963,7 @@ int CPlugin::AllocateMyDX9Stuff()
 
 		do
 		{
-			hr = D3DXCreateTexture(GetDevice(), m_nTitleTexSizeX, m_nTitleTexSizeY, 1, D3DUSAGE_RENDERTARGET, GetBackBufFormat(), D3DPOOL_DEFAULT, &m_lpDDSTitle);
+			hr = DX11CreateTexture(GetDevice(), m_nTitleTexSizeX, m_nTitleTexSizeY, 1, D3DUSAGE_RENDERTARGET, GetBackBufFormat(), D3DPOOL_DEFAULT, &m_lpDDSTitle);
 			if (hr != D3D_OK)
 			{
 				if (m_nTitleTexSizeY < m_nTitleTexSizeX)
@@ -3005,7 +3008,7 @@ int CPlugin::AllocateMyDX9Stuff()
         return false;
     }
 
-	if (D3DXCreateFontW(	GetDevice(),
+	if (DX11CreateFontW(	GetDevice(),
 						songtitle_font_size,
 						0,
 						m_fontinfo[SONGTITLE_FONT].bBold ? 900 : 400,
@@ -3215,7 +3218,7 @@ bool CPlugin::AddNoiseTex(const wchar_t* szTexName, int size, int zoom_factor)
     wchar_t buf[2048], title[64];
 
     // Synthesize noise texture(s)
-    LPDIRECT3DTEXTURE9 pNoiseTex = NULL;
+    DX11Texture* pNoiseTex = NULL;
     // try twice - once with mips, once without.
     for (int i=0; i<2; i++)
     {
@@ -3352,7 +3355,7 @@ bool CPlugin::AddNoiseVol(const wchar_t* szTexName, int size, int zoom_factor)
     wchar_t buf[2048], title[64];
 
     // Synthesize noise texture(s)
-    LPDIRECT3DVOLUMETEXTURE9 pNoiseTex = NULL;
+    DX11VolumeTexture* pNoiseTex = NULL;
     // try twice - once with mips, once without.
     // NO, TRY JUST ONCE - DX9 doesn't do auto mipgen w/volume textures.  (Debug runtime complains.)
     for (int i=1; i<2; i++)
@@ -3541,14 +3544,14 @@ CShaderParams::~CShaderParams() {
     texsize_params.clear();
 }
 
-void CShaderParams::OnTextureEvict(LPDIRECT3DBASETEXTURE9 texptr)
+void CShaderParams::OnTextureEvict(DX11BaseTexture* texptr)
 {
     for (int i=0; i<sizeof(m_texture_bindings)/sizeof(m_texture_bindings[0]); i++)
         if (m_texture_bindings[i].texptr == texptr)
             m_texture_bindings[i].texptr = NULL;
 }
 
-void CShaderParams::OnTextureReplace(LPDIRECT3DBASETEXTURE9 oldTexPtr, LPDIRECT3DBASETEXTURE9 newTexPtr)
+void CShaderParams::OnTextureReplace(DX11BaseTexture* oldTexPtr, DX11BaseTexture* newTexPtr)
 {
     if (!oldTexPtr || !newTexPtr || oldTexPtr == newTexPtr)
         return;
@@ -3577,7 +3580,7 @@ void CShaderParams::Clear()
     }
 }
 
-static bool IsTextureBoundToAnyShaderParams(LPDIRECT3DBASETEXTURE9 texptr)
+static bool IsTextureBoundToAnyShaderParams(DX11BaseTexture* texptr)
 {
     if (!texptr)
         return false;
@@ -3689,7 +3692,7 @@ void CPlugin::UpdateLiveTextures()
             continue;
         }
 
-        LPDIRECT3DBASETEXTURE9 oldTexPtr = tex.texptr;
+        DX11BaseTexture* oldTexPtr = tex.texptr;
         if (!IsTextureBoundToAnyShaderParams(oldTexPtr))
         {
             delete tex.pMedia;
@@ -3814,7 +3817,7 @@ bool PickRandomTexture(const wchar_t* prefix, wchar_t* szRetTextureFilename)  //
     return true;
 }
 
-void CShaderParams::CacheParams(LPD3DXCONSTANTTABLE pCT, bool bHardErrors, std::string* transitionError)
+void CShaderParams::CacheParams(DX11ConstantTable* pCT, bool bHardErrors, std::string* transitionError)
 {
     Clear();
 
@@ -4127,21 +4130,8 @@ void CShaderParams::CacheParams(LPD3DXCONSTANTTABLE pCT, bool bHardErrors, std::
                         // keep trying to load it - if it fails due to memory, evict something and try again.
                         while (1)
                         {
-                            HRESULT hr = D3DXCreateTextureFromFileExW(g_plugin.GetDevice(),
-                                                                   szFilename,
-                                                                   D3DX_DEFAULT_NONPOW2, // w
-                                                                   D3DX_DEFAULT_NONPOW2, // h
-                                                                   D3DX_DEFAULT,    // # mip levels to gen - all
-                                                                   0,  // usage flags
-                                                                   D3DFMT_UNKNOWN,
-                                                                   D3DPOOL_DEFAULT,
-                                                                   D3DX_DEFAULT,     //filter
-                                                                   D3DX_DEFAULT,     //mipfilter
-                                                                   0,                // color key
-                                                                   &desc,
-                                                                   NULL,             //palette
-                                                                   (IDirect3DTexture9**)&x.texptr
-                                                                     );
+                            // Original size, full mip chain, no colour key.
+                            HRESULT hr = DX11CreateTextureFromFileW(g_plugin.GetDevice(), szFilename, 0, &desc, (DX11Texture**)&x.texptr);
                             if (hr==D3DERR_OUTOFVIDEOMEMORY || hr==E_OUTOFMEMORY)
                             {
                                 // out of memory - try evicting something old and/or big
@@ -4428,9 +4418,9 @@ bool CPlugin::LoadShaders(PShaderSet* sh, CState* pState, bool bTick, bool bComp
 
 /*
 bool CPlugin::LoadShaderFromFile( char* szFile, char* szFn, char* szProfile,
-                                  LPD3DXCONSTANTTABLE* ppConstTable, void** ppShader )
+                                  DX11ConstantTable** ppConstTable, void** ppShader )
 {
-    LPD3DXBUFFER pShaderByteCode;
+    DX11Blob* pShaderByteCode;
     char buf[32768];
 
     if (D3D_OK != D3DXCompileShaderFromFile(
@@ -4459,9 +4449,9 @@ bool CPlugin::LoadShaderFromFile( char* szFile, char* szFn, char* szProfile,
 
     HRESULT hr = 1;
     if (szProfile[0] == 'v')
-        hr = GetDevice()->CreateVertexShader((const unsigned long *)(pShaderByteCode->GetBufferPointer()), (IDirect3DVertexShader9**)ppShader);
+        hr = GetDevice()->CreateVertexShader((const unsigned long *)(pShaderByteCode->GetBufferPointer()), (DX11VertexShader**)ppShader);
     else if (szProfile[0] == 'p')
-        hr = GetDevice()->CreatePixelShader((const unsigned long *)(pShaderByteCode->GetBufferPointer()), (IDirect3DPixelShader9**)ppShader);
+        hr = GetDevice()->CreatePixelShader((const unsigned long *)(pShaderByteCode->GetBufferPointer()), (DX11PixelShader**)ppShader);
     if (hr != D3D_OK)
     {
 		sprintf(buf, "error creating shader:\n");
@@ -4477,21 +4467,21 @@ bool CPlugin::LoadShaderFromFile( char* szFile, char* szFn, char* szProfile,
 }
 */
 
-// A shader crash guard, modified as a drop-in replacement of D3DXCompileShader - made by seethrew (seethrew777)
+// A shader crash guard around the compiler - made by seethrew (seethrew777)
 // Original desc:
 // Microsoft's shader compiler can crash outright on some shaders (an access violation
-// inside D3DXCompileShader, in the legacy d3dx9_31 compiler: a Pixel Life preset with an exact
-// 0.000 colour did it every time, 2026-10-30). In a plugin that takes the DAW down with it. Caught
-// here (SEH, so no C++ objects in this function) and reported as a failed compile instead.
+// in the old d3dx9_31 compiler: a Pixel Life preset with an exact 0.000 colour did it
+// every time, 2026-10-30). In a plugin that takes the DAW down with it. Caught here
+// (SEH, so no C++ objects in this function) and reported as a failed compile instead.
 #include <malloc.h>
-static HRESULT D3DXCompileShaderNoCrash(LPCSTR text, UINT len, CONST D3DXMACRO* defines, LPD3DXINCLUDE include, LPCSTR fn, LPCSTR profile, DWORD flags,
-    LPD3DXBUFFER* code, LPD3DXBUFFER* errors,
-    LPD3DXCONSTANTTABLE* table, bool* crashed, decltype(&D3DXCompileShader) compiler = D3DXCompileShader)
+static HRESULT CompileShaderNoCrash(LPCSTR text, UINT len, CONST D3DXMACRO* defines, void* include, LPCSTR fn, LPCSTR profile, DWORD flags,
+    DX11Blob** code, DX11Blob** errors,
+    DX11ConstantTable** table, bool* crashed)
 {
     *crashed = false;
     __try
     {
-        return compiler(text, len, defines, include, fn, profile, flags, code, errors, table);
+        return DX11CompileShader(text, len, defines, include, fn, profile, flags, code, errors, table);
     }
     __except (GetExceptionCode() == EXCEPTION_ACCESS_VIOLATION || GetExceptionCode() == EXCEPTION_STACK_OVERFLOW
         || GetExceptionCode() == EXCEPTION_INT_DIVIDE_BY_ZERO ? EXCEPTION_EXECUTE_HANDLER : EXCEPTION_CONTINUE_SEARCH)
@@ -4907,24 +4897,15 @@ CPlugin::TransitionBytecode CPlugin::CompileCustomTransition(std::string source,
 {
     TransitionBytecode output;
     source = std::move(shaderInclude) + "\n" + TransitionHeader + source + "\n" + TransitionFooter;
-    BeatDropText::ComPtr<ID3DXBuffer> code, errors;
+    BeatDropText::ComPtr<DX11Blob> code, errors;
     bool crashed = false;
     const char* profile = shaderModel3 ? "ps_3_0" : "ps_2_0";
     HRESULT result;
     {
         std::lock_guard<std::mutex> lock(g_shaderCompilationMutex);
-        result = D3DXCompileShaderNoCrash(source.data(), static_cast<UINT>(source.size()), nullptr,
+        result = CompileShaderNoCrash(source.data(), static_cast<UINT>(source.size()), nullptr,
             nullptr, "BeatDropTransition", profile, 0,
             &code.p, &errors.p, nullptr, &crashed);
-        // A missing D3DCompiler_43 can fail before the compiler emits diagnostics.
-        // Preset compilation already uses the portable legacy compiler.
-        if ((FAILED(result) || !code.p) && !errors.p)
-        {
-            SafeRelease(code.p);
-            result = D3DXCompileShaderNoCrash(source.data(), static_cast<UINT>(source.size()), nullptr,
-                nullptr, "BeatDropTransition", profile, D3DXSHADER_USE_LEGACY_D3DX9_31_DLL,
-                &code.p, &errors.p, nullptr, &crashed);
-        }
     }
     if (FAILED(result) || !code.p)
     {
@@ -5027,7 +5008,7 @@ bool CPlugin::FinishPreparingCustomTransition()
                     auto program = std::make_shared<TransitionProgram>();
                     if (SUCCEEDED(GetDevice()->CreatePixelShader(code.instructions.data(), &program->shader.p)))
                     {
-                        if (SUCCEEDED(D3DXGetShaderConstantTable(code.instructions.data(), &program->constants.p)))
+                        if (SUCCEEDED(DX11GetShaderConstantTable(code.instructions.data(), &program->constants.p)))
                         {
                             program->filename = entry.filename;
                             entry.program = program;
@@ -5089,17 +5070,17 @@ void CPlugin::ResetCustomTransitionDevice()
         entry->program.reset();
 }
 
-D3DXVECTOR4 CPlugin::NextTransitionRandom()
+DX11Vector4 CPlugin::NextTransitionRandom()
 {
     std::uniform_int_distribution<int> seed(0, 65535);
-    D3DXVECTOR4 result;
+    DX11Vector4 result;
     for (int i = 0; i < 4; ++i)
         result[i] = static_cast<float>(seed(m_transitionRandom));
     return result;
 }
 
 bool CPlugin::LoadShaderFromMemory( const char* szOrigShaderText, char* szFn, char* szProfile,
-                                    LPD3DXCONSTANTTABLE* ppConstTable, void** ppShader, int shaderType, bool bHardErrors, bool bCompileOnly)
+                                    DX11ConstantTable** ppConstTable, void** ppShader, int shaderType, bool bHardErrors, bool bCompileOnly)
 {
     // The precache worker and render thread share compiler diagnostics and
     // shader-cache files. Serialize accesses so compiler state is not reused
@@ -5130,7 +5111,7 @@ bool CPlugin::LoadShaderFromMemory( const char* szOrigShaderText, char* szFn, ch
     default:           lstrcpy(szWhichShader, "(unknown)"); break;
     }
 
-    LPD3DXBUFFER pShaderByteCode = NULL;
+    DX11Blob* pShaderByteCode = NULL;
     wchar_t title[64];
 
     *ppShader = NULL;
@@ -5283,27 +5264,18 @@ bool CPlugin::LoadShaderFromMemory( const char* szOrigShaderText, char* szFn, ch
     const uint32_t checksum = crc32(szShaderText, len);
     const bool cacheable = m_bShaderCaching && (!strcmp(szProfile, "ps_2_0") ||
         !strcmp(szProfile, "ps_2_a") || !strcmp(szProfile, "ps_2_b") || !strcmp(szProfile, "ps_3_0"));
-    const bool model4 = !strcmp(szProfile, "ps_4_0");
     const char* profile = szProfile;
     DWORD flags = m_dwShaderFlags;
-    if (model4)
-        flags &= ~D3DXSHADER_USE_LEGACY_D3DX9_31_DLL;
 
-    bool retried = false;
     bool crashed = false;
     std::string diagnostics;
     std::string finalDiagnostics;
     auto reportFailure = [&](HRESULT hr, const char* reason, bool creationFailed = false)
     {
         char header[512];
-        sprintf_s(header, "%s %s shader (%s, HRESULT 0x%08lX)\r\n%s\r\n",
-            profile, szWhichShader, (flags & D3DXSHADER_USE_LEGACY_D3DX9_31_DLL) ?
-            "legacy compiler" : "newer compiler", (unsigned long)hr, reason);
+        sprintf_s(header, "%s %s shader (compiled as %s, HRESULT 0x%08lX)\r\n%s\r\n",
+            profile, szWhichShader, DX11ShaderTarget(profile[0] == 'v'), (unsigned long)hr, reason);
         std::string log = header;
-        if (retried)
-            log += "The legacy compiler crashed before the retry.\r\n";
-        if (model4)
-            log += "Direct3D 9 supports up to ps_3_0. Select Pixel Shader 3.0 for this preset.\r\n";
         log += diagnostics;
 
         // Keep the latest full report separate from background precache failures.
@@ -5336,8 +5308,6 @@ bool CPlugin::LoadShaderFromMemory( const char* szOrigShaderText, char* szFn, ch
         // Add complete lines and leave room for the log location.
         constexpr size_t overlayLimit = 511;
         const size_t previewLimit = bHardErrors ? overlayLimit : overlayLimit - footer.size();
-        if (model4)
-            message += L"Direct3D 9 supports up to ps_3_0.\n";
         if (creationFailed || crashed || finalDiagnostics.empty())
         {
             wchar_t detail[128] = {};
@@ -5390,8 +5360,8 @@ bool CPlugin::LoadShaderFromMemory( const char* szOrigShaderText, char* szFn, ch
     {
         const DWORD* code = static_cast<const DWORD*>(pShaderByteCode->GetBufferPointer());
         if (profile[0] == 'v')
-            return GetDevice()->CreateVertexShader(code, (IDirect3DVertexShader9**)ppShader);
-        return GetDevice()->CreatePixelShader(code, (IDirect3DPixelShader9**)ppShader);
+            return GetDevice()->CreateVertexShader(code, (DX11VertexShader**)ppShader);
+        return GetDevice()->CreatePixelShader(code, (DX11PixelShader**)ppShader);
     };
 
     if (cacheable && !bCompileOnly)
@@ -5399,7 +5369,7 @@ bool CPlugin::LoadShaderFromMemory( const char* szOrigShaderText, char* szFn, ch
         pShaderByteCode = LoadShaderBytecodeFromFile(checksum, szProfile);
         if (pShaderByteCode)
         {
-            HRESULT hr = D3DXGetShaderConstantTable(
+            HRESULT hr = DX11GetShaderConstantTable(
                 static_cast<const DWORD*>(pShaderByteCode->GetBufferPointer()), ppConstTable);
             if (SUCCEEDED(hr))
                 hr = createShader();
@@ -5414,29 +5384,14 @@ bool CPlugin::LoadShaderFromMemory( const char* szOrigShaderText, char* szFn, ch
     auto compile = [&]() -> HRESULT
     {
         finalDiagnostics.clear();
-        LPD3DXBUFFER errors = nullptr;
-        // A single preset can take many seconds to compile. Only local data is
-        // used here, so the precache worker lets go of the lock and uses its own
-        // copy of the legacy compiler, which has an internal lock. Otherwise a
-        // fullscreen switch on the window thread waits long enough to hang.
-        auto compiler = &D3DXCompileShader;
-        DWORD compilerFlags = flags;
+        DX11Blob* errors = nullptr;
+        // Only local data is used here and the compiler is thread-safe, so the
+        // precache worker lets go of the lock while it compiles. Otherwise a
+        // fullscreen switch on the window thread could wait behind a slow shader.
         if (bCompileOnly)
-        {
-            static const auto background = reinterpret_cast<decltype(&D3DXCompileShader)>(
-                [] {
-                    const HMODULE library = BeatDropPortableDll::LoadBackgroundShaderCompiler();
-                    return library ? GetProcAddress(library, "D3DXCompileShader") : nullptr;
-                }());
-            if (background && (flags & D3DXSHADER_USE_LEGACY_D3DX9_31_DLL))
-            {
-                compiler = background;
-                compilerFlags &= ~D3DXSHADER_USE_LEGACY_D3DX9_31_DLL;
-            }
             shaderLock.unlock();
-        }
-        HRESULT hr = D3DXCompileShaderNoCrash(szShaderText, len, nullptr, nullptr, szFn,
-            profile, compilerFlags, &pShaderByteCode, &errors, ppConstTable, &crashed, compiler);
+        HRESULT hr = CompileShaderNoCrash(szShaderText, len, nullptr, nullptr, szFn,
+            profile, flags, &pShaderByteCode, &errors, ppConstTable, &crashed);
         if (bCompileOnly)
             shaderLock.lock();
         if (errors)
@@ -5467,19 +5422,12 @@ bool CPlugin::LoadShaderFromMemory( const char* szOrigShaderText, char* szFn, ch
         profile = "ps_2_b";
         hr = compile();
     }
-    if (crashed && (flags & D3DXSHADER_USE_LEGACY_D3DX9_31_DLL))
-    {
-        retried = true;
-        flags &= ~D3DXSHADER_USE_LEGACY_D3DX9_31_DLL;
-        hr = compile();
-    }
     if (FAILED(hr))
         return reportFailure(hr, crashed ? "The shader compiler crashed. Shader skipped." : "Shader compilation failed.");
 
-    // A newer compiler can emit SM4 bytecode, which a D3D9 device cannot run.
-    if (model4 || !bCompileOnly)
+    if (!bCompileOnly)
     {
-        hr = model4 ? D3DERR_NOTAVAILABLE : createShader();
+        hr = createShader();
         if (FAILED(hr))
         {
             SafeRelease(pShaderByteCode);
@@ -5489,12 +5437,6 @@ bool CPlugin::LoadShaderFromMemory( const char* szOrigShaderText, char* szFn, ch
     }
     if (cacheable)
         SaveShaderBytecodeToFile(pShaderByteCode, checksum, szProfile);
-    if (retried && !bCompileOnly)
-    {
-        wchar_t note[] = L"Legacy shader compiler crashed. The newer compiler succeeded.";
-        AddErrorNotif(note);
-    }
-
     pShaderByteCode->Release();
     pShaderByteCode = nullptr;
 
@@ -5568,7 +5510,7 @@ void CPlugin::CleanUpMyDX9Stuff(int final_cleanup)
 
     if (bInitialized)
     {
-        spoutsender.ReleaseDX9sender();
+        spoutsender.ReleaseSender();
         bInitialized = false;
     }
 
@@ -6104,7 +6046,7 @@ void CPlugin::MyRenderFn(int redraw)
 void CPlugin::DrawTooltip(wchar_t* str, int xR, int yB)
 {
     // draws a string in the lower-right corner of the screen.
-    // note: ID3DXFont handles DT_RIGHT and DT_BOTTOM *very poorly*.
+    // note: DX11Font handles DT_RIGHT and DT_BOTTOM *very poorly*.
     //       it is best to calculate the size of the text first,
     //       then place it in the right spot.
     // note: use DT_WORDBREAK instead of DT_WORD_ELLIPSES, otherwise certain fonts'
@@ -6386,7 +6328,7 @@ void CPlugin::MyRenderUI(
 
     RECT r = {0};
 	wchar_t buf[512] = {0};
-    LPD3DXFONT pFont = GetFont(DECORATIVE_FONT);
+    DX11Font* pFont = GetFont(DECORATIVE_FONT);
     int h = GetFontHeight(DECORATIVE_FONT);
 
     if (!pFont)
@@ -9307,7 +9249,7 @@ LRESULT CPlugin::MyWindowProc(HWND hWnd, unsigned uMsg, WPARAM wParam, LPARAM lP
                     AddNotif(L"Spout output disabled.");
 				}
 				if (bInitialized) {
-					spoutsender.ReleaseDX9sender();
+					spoutsender.ReleaseSender();
 					bInitialized = false;
                     // Initialized next render frame
                     // milkdropfs.cpp - RenderFrame / OpenSender
@@ -13120,7 +13062,7 @@ void CPlugin::KillSprite(int iSlot)
     m_texmgr.KillTex(iSlot);
 }
 
-void CPlugin::UploadShaderFft(IDirect3DTexture9* texture, const ShaderFftEnvelope& envelope)
+void CPlugin::UploadShaderFft(DX11Texture* texture, const ShaderFftEnvelope& envelope)
 {
     D3DLOCKED_RECT rect = {};
     if (!texture || FAILED(texture->LockRect(0, &rect, nullptr, D3DLOCK_DISCARD)))
@@ -13245,7 +13187,7 @@ void CPlugin::DoCustomSoundAnalysis()
         }
         normalized[fi] = mono;
     }
-    const auto smooth = [&](CState* state, ShaderFftEnvelope& envelope, IDirect3DTexture9* texture)
+    const auto smooth = [&](CState* state, ShaderFftEnvelope& envelope, DX11Texture* texture)
     {
         float attack = state->m_fFFTAttack.eval(GetTime());
         float decay  = state->m_fFFTDecay.eval(GetTime());
@@ -13711,14 +13653,14 @@ bool CPlugin::OpenSender(unsigned int width, unsigned int height)
     SpoutLogNotice("CPlugin::OpenSender(%d, %d)", width, height);
 
     // Close existing sender
-    if(bInitialized) spoutsender.ReleaseDX9sender();
+    if(bInitialized) spoutsender.ReleaseSender();
     bInitialized = false;
 
     // SPOUT - DX9EX
     // Set up for using the application DX9ex device.
     // The sender shared texture is then created using this device.
     // Only possible for DX9 mode.
-    spoutsender.SetDX9device(GetDevice());
+    spoutsender.SetDevice(GetDevice());
 
     // Give the sender a name
     spoutsender.SetSenderName(WinampSenderName);
@@ -13732,7 +13674,7 @@ bool CPlugin::OpenSender(unsigned int width, unsigned int height)
 
 } // end OpenSender
 
-IDirect3DPixelShader9* CPlugin::EnsureSpriteColorKeyPS()
+DX11PixelShader* CPlugin::EnsureSpriteColorKeyPS()
 {
     if (m_pSpriteColorKeyPS)
         return m_pSpriteColorKeyPS;
@@ -13752,9 +13694,9 @@ IDirect3DPixelShader9* CPlugin::EnsureSpriteColorKeyPS()
         "    return float4(tex.rgb * diffuse.rgb, tex.a * diffuse.a * keep);\n"
         "}\n";
 
-    ID3DXBuffer* pShaderByteCode = nullptr;
-    ID3DXBuffer* pErrors = nullptr;
-    HRESULT hr = D3DXCompileShader(
+    DX11Blob* pShaderByteCode = nullptr;
+    DX11Blob* pErrors = nullptr;
+    HRESULT hr = DX11CompileShader(
         szSrc,
         (UINT)strlen(szSrc),
         NULL,
@@ -13811,7 +13753,7 @@ void CPlugin::SetAMDFlag()
 
 // SHADER CACHING
 // Shader Cache file saving and loading, used for instant shader loading.
-void CPlugin::SaveShaderBytecodeToFile(ID3DXBuffer* pShaderByteCode, uint32_t checksum, char* prefix) {
+void CPlugin::SaveShaderBytecodeToFile(DX11Blob* pShaderByteCode, uint32_t checksum, char* prefix) {
     if (!pShaderByteCode || !checksum) return;
 
     // Ensure the "cache" directory exists
@@ -13821,7 +13763,7 @@ void CPlugin::SaveShaderBytecodeToFile(ID3DXBuffer* pShaderByteCode, uint32_t ch
         return;
     }
     std::ostringstream filePath;
-    filePath << cacheDir << "\\" << prefix << "-" << std::hex << std::uppercase << m_dwShaderFlags << "-" << checksum << ".shader";
+    filePath << cacheDir << "\\" << prefix << "-" << std::hex << std::uppercase << m_dwShaderFlags << "-" << checksum << "." << DX11ShaderCacheExtension();
 
     std::ofstream outFile(filePath.str(), std::ios::binary);
     if (outFile.is_open()) {
@@ -13834,11 +13776,11 @@ void CPlugin::SaveShaderBytecodeToFile(ID3DXBuffer* pShaderByteCode, uint32_t ch
     }
 }
 
-ID3DXBuffer* CPlugin::LoadShaderBytecodeFromFile(uint32_t checksum, char* prefix) {
-    ID3DXBuffer* pBuffer = nullptr;
+DX11Blob* CPlugin::LoadShaderBytecodeFromFile(uint32_t checksum, char* prefix) {
+    DX11Blob* pBuffer = nullptr;
 
     std::ostringstream filePath;
-    filePath << SUBDIR2 "shadercache\\" << prefix << "-" << std::hex << std::uppercase << m_dwShaderFlags << "-" << checksum << ".shader";
+    filePath << SUBDIR2 "shadercache\\" << prefix << "-" << std::hex << std::uppercase << m_dwShaderFlags << "-" << checksum << "." << DX11ShaderCacheExtension();
 
     std::ifstream inFile(filePath.str(), std::ios::binary | std::ios::ate);
     if (!inFile.is_open()) return nullptr;
@@ -13846,7 +13788,7 @@ ID3DXBuffer* CPlugin::LoadShaderBytecodeFromFile(uint32_t checksum, char* prefix
     std::streamsize size = inFile.tellg();
     inFile.seekg(0, std::ios::beg);
 
-    if (SUCCEEDED(D3DXCreateBuffer((UINT)size, &pBuffer))) {
+    if (SUCCEEDED(DX11CreateBuffer((UINT)size, &pBuffer))) {
         char* dest = static_cast<char*>(pBuffer->GetBufferPointer());
         if (!inFile.read(dest, size)) {
             pBuffer->Release();
@@ -13873,21 +13815,9 @@ uint32_t CPlugin::crc32(const char* data, size_t length) {
     return ~crc;
 }
 
-// DIRECTX 9 CHECKING
-// Checks for DirectX 9 whenever it's available or not.
+// Direct3D 11 and its shader compiler are part of Windows, so there is no
+// separate runtime to look for; device creation reports any failure.
 bool CPlugin::CheckDX9DLL() {
-    // The portable DirectX helper is loaded once at startup and stays loaded
-    // for the visualizer lifetime, before any sprite or texture can use it.
-    if (!BeatDropPortableDll::PreloadD3DX9()) {
-        if (MessageBoxA(GetPluginWindow(),
-            "Failed to load d3dx9_43.dll.\n\nOn Wine, Winlator, or Lutris, restore the matching portable DLL in BeatDrop Resources\\dlls.\n\nOn Windows, install the DirectX End-User Runtimes.\n\nDo you want to open the DirectX download page?",
-            "BeatDrop Music Visualizer", MB_YESNO | MB_SETFOREGROUND | MB_TOPMOST) == IDYES) {
-            // open website in browser
-            ShellExecuteA(NULL, "open", "https://www.microsoft.com/en-us/download/details.aspx?id=35", NULL, NULL, SW_SHOWNORMAL);
-        }
-        return false;
-    }
-
     return true;
 }
 
@@ -13905,47 +13835,8 @@ void CPlugin::RemoveAngleBrackets(wchar_t* str) {
     wcscpy_s(str, MAX_PATH, cleaned); // Copy the cleaned string back to the original
 }
 
-// Test for DirectX installation and warn if not installed
-//
-// Registry method only works for DirectX 9 and lower but that is OK
 bool CPlugin::CheckForDirectX9c() {
-
-    // A portable package supplies D3DX9 itself.  d3d9.dll remains part of
-    // Windows, so do not require the legacy DirectX 9c registry value when
-    // the required helper library is already available in the package.
-    if (BeatDropPortableDll::IsD3DX9Available())
-        return true;
-
-    // HKLM\Software\Microsoft\DirectX\Version should be 4.09.00.0904
-    // handy information : http://en.wikipedia.org/wiki/DirectX
-    HKEY  hRegKey;
-    LONG  regres;
-    DWORD  dwSize, major, minor, revision, notused;
-    char value[256];
-    dwSize = 256;
-
-    // Does the key exist
-    regres = RegOpenKeyExA(HKEY_LOCAL_MACHINE, "SOFTWARE\\Microsoft\\DirectX", NULL, KEY_READ, &hRegKey);
-    if (regres == ERROR_SUCCESS) {
-        // Read the key
-        regres = RegQueryValueExA(hRegKey, "Version", 0, NULL, (LPBYTE)value, &dwSize);
-        RegCloseKey(hRegKey);
-
-        if (regres == ERROR_SUCCESS) {
-            // Decode the string : 4.09.00.0904
-            sscanf_s(value, "%d.%d.%d.%d", &major, &minor, &notused, &revision);
-            // printf("DirectX registry : [%s] (%d.%d.%d.%d)\n", value, major, minor, notused, revision);
-            if (major == 4 && minor == 9 && revision == 904)
-                return true;
-        }
-
-        // If we get here, either RegQueryValueExA failed or version check failed
-        ShowMissingDirectXMessage();
-        return false;
-    }
-    // If we get here, DirectX 9c is not installed
-    ShowMissingDirectXMessage();
-    return false;
+    return true;
 }
 
 void CPlugin::ShowMissingDirectXMessage()
@@ -13975,7 +13866,7 @@ void CPlugin::CaptureScreenshot() {
 }
 
 bool CPlugin::CaptureScreenshotWithFilename(wchar_t* outFilename, size_t outFilenameSize) {
-    LPDIRECT3DDEVICE9EX pDevice = GetDevice();
+    DX11Device* pDevice = GetDevice();
     if (!pDevice) {
         OutputDebugStringW(L"[CaptureScreenshot] ERROR: Device not available\n");
         return false;
@@ -13985,7 +13876,7 @@ bool CPlugin::CaptureScreenshotWithFilename(wchar_t* outFilename, size_t outFile
     // interfering with our render target while we generate the capture.
     EnterCriticalSection(&g_cs);
 
-    IDirect3DSurface9* pRenderTarget = nullptr;
+    DX11Surface* pRenderTarget = nullptr;
     HRESULT hr=S_OK;
     if (m_hdr.Active()) {
         // Use the completed, UI-free SDR conversion. Replaying a frame here
@@ -14049,10 +13940,10 @@ bool CPlugin::CaptureScreenshotWithFilename(wchar_t* outFilename, size_t outFile
     wchar_t fullPath[MAX_PATH];
     swprintf_s(fullPath, MAX_PATH, L"%s%s", captureDir, justFilename);
 
-    hr = D3DXSaveSurfaceToFileW(fullPath, D3DXIFF_PNG, pRenderTarget, NULL, NULL);
+    hr = DX11SaveSurfaceToFileW(fullPath, D3DXIFF_PNG, pRenderTarget);
 
     wchar_t resultMsg[MAX_PATH + 100];
-    swprintf_s(resultMsg, MAX_PATH + 100, L"[CaptureScreenshot] D3DXSaveSurfaceToFileW result: 0x%08X\n", hr);
+    swprintf_s(resultMsg, MAX_PATH + 100, L"[CaptureScreenshot] DX11SaveSurfaceToFileW result: 0x%08X\n", hr);
     OutputDebugStringW(resultMsg);
 
     pRenderTarget->Release();

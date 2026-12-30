@@ -1,7 +1,6 @@
 #pragma once
 
-#include <d3d9.h>
-#include <d3dx9.h>
+#include "dx11/dx11gfx.h"
 
 #include <string>
 class HdrPresenter;
@@ -24,7 +23,7 @@ public:
     // song-title renderer's texture or typography.
     void SetFont(const wchar_t* face, bool bold, bool italic, int size,
         bool antiAliased, int red, int green, int blue);
-    void Render(LPDIRECT3DDEVICE9 device, int width, int height, float now,
+    void Render(DX11Device* device, int width, int height, float now,
         HdrPresenter* hdr = nullptr);
 
     // Called while the D3D device is being torn down.  Text is retained and
@@ -33,16 +32,16 @@ public:
     void Reset();
 
 private:
-    bool EnsureResources(LPDIRECT3DDEVICE9 device);
-    bool RenderTextToTexture(LPDIRECT3DDEVICE9 device, IDirect3DTexture9* texture,
+    bool EnsureResources(DX11Device* device);
+    bool RenderTextToTexture(DX11Device* device, DX11Texture* texture,
         const std::wstring& text);
-    void DrawTexture(LPDIRECT3DDEVICE9 device, IDirect3DTexture9* texture,
+    void DrawTexture(DX11Device* device, DX11Texture* texture,
         int width, int height, float alpha, float scale, HdrPresenter* hdr) const;
     static float Clamp01(float value);
 
-    IDirect3DTexture9* m_currentTexture = nullptr;
-    IDirect3DTexture9* m_outgoingTexture = nullptr;
-    ID3DXFont* m_font = nullptr;
+    DX11Texture* m_currentTexture = nullptr;
+    DX11Texture* m_outgoingTexture = nullptr;
+    DX11Font* m_font = nullptr;
     int m_textureWidth = 0;
     int m_textureHeight = 0;
     std::wstring m_currentLine;

@@ -3,8 +3,8 @@
 #include <mmreg.h>
 #include <string>
 
-struct IDirect3DDevice9;
-struct IDirect3DSurface9;
+struct DX11Device;
+struct DX11Surface;
 
 namespace Recording
 {
@@ -17,7 +17,7 @@ namespace Recording
     bool FrameDue();
     bool WantsHdr();
     void FallbackToSdr();
-    void Capture(IDirect3DDevice9* device, IDirect3DSurface9* source, int width, int height, float measuredFps);
+    void Capture(DX11Device* device, DX11Surface* source, int width, int height, float measuredFps);
     bool Poll(std::wstring& message, bool& failed);
     void Shutdown();
 

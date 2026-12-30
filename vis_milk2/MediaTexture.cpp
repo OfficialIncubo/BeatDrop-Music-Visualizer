@@ -5,7 +5,7 @@
 #include "MediaTexture.h"
 #include "portable_dll_loader.h"
 
-#include "../spoutDX9/SpoutDX9.h"
+#include "../spoutDX11/SpoutDX11.h"
 
 #include <algorithm>
 #include <cmath>
@@ -162,14 +162,14 @@ namespace
         return (unsigned long long)width * (unsigned long long)height * 4ULL <= maxBytes;
     }
 
-    void UnbindTextureFromDevice(LPDIRECT3DDEVICE9EX device, LPDIRECT3DBASETEXTURE9 texture)
+    void UnbindTextureFromDevice(DX11Device* device, DX11BaseTexture* texture)
     {
         if (!device || !texture)
             return;
 
         for (DWORD stage = 0; stage < 16; stage++)
         {
-            LPDIRECT3DBASETEXTURE9 bound = nullptr;
+            DX11BaseTexture* bound = nullptr;
             if (SUCCEEDED(device->GetTexture(stage, &bound)) && bound)
             {
                 if (bound == texture)
@@ -303,7 +303,7 @@ namespace
     }
 }
 
-MediaTexture::MediaTexture(LPDIRECT3DDEVICE9EX device)
+MediaTexture::MediaTexture(DX11Device* device)
     : m_device(device)
     , m_texture(nullptr)
     , m_kind(KIND_NONE)
@@ -389,7 +389,7 @@ bool MediaTexture::IsSpoutPath(const wchar_t* path)
     return StartsWithSpoutPrefix(path);
 }
 
-MediaTexture* MediaTexture::Create(LPDIRECT3DDEVICE9EX device, const wchar_t* path, unsigned int colorKey,
+MediaTexture* MediaTexture::Create(DX11Device* device, const wchar_t* path, unsigned int colorKey,
     bool allowSpout, bool isVideoSprite, bool* outOfMemory, std::wstring* error)
 {
     if (outOfMemory)
@@ -659,7 +659,7 @@ bool MediaTexture::UploadVideoPixels(const unsigned char* pixels, bool applyColo
     return UploadPixels(GetTexture(applyColorKey), pixels, m_videoColorKey, applyColorKey);
 }
 
-bool MediaTexture::UploadPixels(LPDIRECT3DTEXTURE9 texture, const unsigned char* pixels,
+bool MediaTexture::UploadPixels(DX11Texture* texture, const unsigned char* pixels,
     unsigned int colorKey, bool applyColorKey)
 {
     if (!texture || !pixels)
@@ -1258,8 +1258,8 @@ bool MediaTexture::InitSpout(const wchar_t* path, unsigned int colorKey)
     m_spoutColorKey = colorKey;
     m_spoutHasColorKey = true;
 
-    m_spoutReceiver = new spoutDX9();
-    m_spoutReceiver->SetDX9device(m_device);
+    m_spoutReceiver = new spoutDX11();
+    m_spoutReceiver->SetDevice(m_device);
     m_spoutReceiver->SetReceiverName(m_spoutSenderName.c_str());
 
     unsigned int senderW = 0;
@@ -1273,7 +1273,7 @@ bool MediaTexture::InitSpout(const wchar_t* path, unsigned int colorKey)
     m_height = (int)senderH;
     m_kind = KIND_SPOUT;
 
-    bool received = m_spoutReceiver->ReceiveDX9Texture(m_texture);
+    bool received = m_spoutReceiver->ReceiveTexture(m_texture);
     m_spoutWasConnected = received || m_spoutReceiver->IsConnected();
 
     if (m_texture)
@@ -1340,7 +1340,7 @@ bool MediaTexture::Update(float now, bool* shouldKill, bool wantColorKeyThisFram
         if (!m_spoutReceiver)
             return false;
 
-        bool received = m_spoutReceiver->ReceiveDX9Texture(m_texture);
+        bool received = m_spoutReceiver->ReceiveTexture(m_texture);
         bool connected = received || m_spoutReceiver->IsConnected();
 
         if (connected)

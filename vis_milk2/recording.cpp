@@ -3,7 +3,7 @@
 #include "portable_dll_loader.h"
 #include "../audio/loopback-capture.h"
 #include "defines.h"
-#include <d3d9.h>
+#include "dx11/dx11gfx.h"
 #include <wrl/client.h>
 #include <algorithm>
 #include <array>
@@ -109,7 +109,7 @@ std::unique_ptr<Session> current;
 std::mutex audioGate;
 Session* audioTarget = nullptr; // Protected only during publication, copy and removal.
 std::atomic<bool> crashSave{false};
-Microsoft::WRL::ComPtr<IDirect3DSurface9> readback, scaledTarget;
+Microsoft::WRL::ComPtr<DX11Surface> readback, scaledTarget;
 
 void Check(int result, const wchar_t* message)
 {
@@ -1169,7 +1169,7 @@ bool FrameDue()
     return Active() && current->pictures.Write();
 }
 
-void Capture(IDirect3DDevice9* device, IDirect3DSurface9* source, int width, int height, float measuredFps)
+void Capture(DX11Device* device, DX11Surface* source, int width, int height, float measuredFps)
 {
     if (!Active()) return;
     auto& s = *current;

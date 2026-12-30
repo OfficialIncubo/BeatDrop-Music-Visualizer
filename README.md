@@ -36,7 +36,7 @@ Highlights:
 - Real-time song information and time
 - Desktop Mode (SHIFT + W)
 - 32-bit and 64-bit architecture support
-- 100% portable: no DirectX runtime installation needed. Required DirectX and FFmpeg DLLs stay in `BeatDrop Resources\dlls`, not beside the executable.
+- 100% portable: no DirectX runtime installation needed. Required FFmpeg DLLs stay in `BeatDrop Resources\dlls`, not beside the executable.
 - [Spout](https://spout.zeal.co) integration
 - [Discord RPC](https://docs.discord.com/developers/topics/rpc) support
 - Webcam support
@@ -312,9 +312,11 @@ Implementation guidance: [Microsoft: Advanced Color and HDR](https://learn.micro
 
 Initial supported scope: ordinary windowed/borderless presentation on one HDR monitor. Cropped/stretch canvases, VJ text-window mode, transparency, and exclusive fullscreen fall back to SDR. Monitor/HDR changes fall back to SDR; re-enable after moving to a suitable monitor. The existing SDR path remains available on Windows 7/8/8.1. This does not add Windows HDR output to those systems.
 
-### Portable DirectX helpers
+### Renderer: Direct3D 11 or Direct3D 9
 
-MSBuild extracts `d3dx9_31.dll` and `d3dx9_43.dll` directly from the installed legacy DirectX SDK's `Redist` CAB files into the matching `BeatDrop Resources/dlls/x86` or `dlls/x64` folder. `DXSDK_DIR` selects the SDK. Inline post-build commands use Windows expand.exe to select each DLL and CPU architecture without depending on CAB release-date prefixes. Missing CABs, failed extraction, or missing extracted DLLs fail the build; no helper script is used. It does not copy these helpers from System32 or rely on pre-extracted files in the package's Redist directory. These are fixed legacy D3DX API versions, not an automatic update to newer DirectX APIs.
+BeatDrop draws through its own layer in `vis_milk2/dx11`, which keeps the Direct3D 9 drawing model MilkDrop was written for and runs it on Direct3D 11 (the default) or on Direct3D 9. Set `nRenderer=11` or `nRenderer=9` under `[settings]` in `beatdrop.ini`, or start BeatDrop with `-dx11` or `-dx9`; the choice applies at start-up. If the chosen renderer cannot create a device, the other one is tried. HDR output needs the Direct3D 11 renderer.
+
+Neither renderer uses D3DX: shaders are compiled with the system `d3dcompiler_47.dll`, images are loaded through WIC and text is drawn through GDI, so no legacy DirectX SDK, `d3dx9_31.dll` or `d3dx9_43.dll` is needed to build or run. Preset shaders written for the old compiler are adjusted on the fly where newer HLSL is stricter (reserved words such as `line` and `point`, a variable read in its own initialiser, a variable named like a built-in function). Compiled shaders are cached per renderer (`.dx11shader` / `.dx9shader`).
 
 ### Portable HDR dependencies
 
@@ -346,7 +348,6 @@ To not break the listening sessions or DJ sessions, BeatDrop will no longer inte
 # BEFORE COMPILING THE CODE
 
 * First of all, [Visual Studio 2022 or above](https://visualstudio.microsoft.com/vs) is now required.
-* [DirectX SDK](https://www.microsoft.com/en-us/download/details.aspx?id=6812) is even required.
 * Workloads required before compiling:
 ![Workloads required to use with Visual Studio 2022](https://github.com/user-attachments/assets/3eeeccb3-c23a-4580-9315-7e1062cbc2ef)
 
@@ -368,7 +369,7 @@ Steps on how to compile BeatDrop with [projectM-eval](https://github.com/project
 
 BeatDrop's video support uses FFmpeg through vcpkg. These steps are the shortest reproducible path for a working executable.
 
-1. Install Visual Studio 2022 or higher with the Desktop development with C++ workload, CMake tools, the Windows 10/11 SDK, and the [DirectX SDK June 2010](https://www.microsoft.com/en-us/download/details.aspx?id=6812).
+1. Install Visual Studio 2022 or higher with the Desktop development with C++ workload, CMake tools, and the Windows 10/11 SDK.
 2. Make sure the `vcpkg package manager` is checked on any workflows.
 3. Vcpkg's manifest mode is enabled by default. Install dependencies for the architecture you are building: `vcpkg install --triplet x86-windows` or `vcpkg install --triplet x64-windows`.
 4. Make sure `lib\projectM_eval.lib` and `lib\projectM_ns-eel2.lib` exist. If they are missing, build/copy them using the projectM-eval steps below.
@@ -460,7 +461,7 @@ If you have problems, ask me on Discord, Twitter or Instagram.
 
 # BEFORE YOU RUN BEATDROP
 
-Release packages include the required DirectX helper DLL, so the DirectX End-User Runtime is not needed just to run BeatDrop. The DirectX SDK is still required when building from source. Optionally install [DirectX End-User Runtime Web](https://www.microsoft.com/en-us/download/details.aspx?id=35)
+BeatDrop uses the Direct3D 11, Direct3D 9 and shader compiler components that are part of Windows, so no DirectX runtime or SDK has to be installed.
 
 Microsoft Visual C++ 2015-2022 Redistributable is also required to run. You can get it from [system requirements](https://github.com/OfficialIncubo/BeatDrop-Music-Visualizer#system-requirements) category.
 
@@ -554,7 +555,7 @@ Use BeatDrop with your favourite:
 * Minimum 2GB of RAM required
 * WASAPI - compatible sound card
 * [DXVK](https://github.com/doitsujin/dxvk) for Vulkan, DirectX 9 or higher - compatible GPU
-* Windows includes Direct3D 9. BeatDrop packages required DirectX helpers beside its resources, so the DirectX End-User Runtime is not required or optional to install.
+* Windows includes Direct3D 11 and Direct3D 9, so the DirectX End-User Runtime is not required.
 * [Microsoft Visual C++ 2015-2022 Redistributable](https://www.microsoft.com/en-us/download/details.aspx?id=52685) ([Mirror](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist?view=msvc-170)) or [Microsoft Visual C++ Redistributable All-in-One](https://www-techpowerup-com.cdn.ampproject.org/v/s/www.techpowerup.com/download/visual-c-redistributable-runtime-package-all-in-one/?amp=&amp_gsa=1&amp_js_v=a9&usqp=mq331AQIUAKwASCAAgM%3D#amp_tf=De%20la%20%251%24s&aoh=17542342520002&referrer=https%3A%2F%2Fwww.google.com&ampshare=https%3A%2F%2Fwww.techpowerup.com%2Fdownload%2Fvisual-c-redistributable-runtime-package-all-in-one%2F) (optional)
 
 # Acknowledgements

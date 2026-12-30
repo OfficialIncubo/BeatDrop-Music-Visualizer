@@ -33,7 +33,7 @@ OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include <strsafe.h>
 
 // SPOUT - DX9EX
-DXContext::DXContext(LPDIRECT3DDEVICE9EX device, D3DPRESENT_PARAMETERS* d3dpp, HWND hwnd, wchar_t* szIniFile)
+DXContext::DXContext(DX11Device* device, D3DPRESENT_PARAMETERS* d3dpp, HWND hwnd, wchar_t* szIniFile)
 {
     m_szWindowCaption[0] = 0;
     m_hwnd = hwnd;
@@ -169,7 +169,7 @@ void DXContext::FlushGPU()
     if (!m_lpDevice)
         return;
 
-    IDirect3DQuery9* pEventQuery = nullptr;
+    DX11Query* pEventQuery = nullptr;
     m_lpDevice->CreateQuery(D3DQUERYTYPE_EVENT, &pEventQuery);
     if (pEventQuery)
     {

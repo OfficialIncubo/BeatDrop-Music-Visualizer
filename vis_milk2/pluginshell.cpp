@@ -326,7 +326,7 @@ static void ToggleTraySpout()
 	g_plugin.bSpoutOut = !g_plugin.bSpoutOut;
 	if (g_plugin.bInitialized)
 	{
-		g_plugin.spoutsender.ReleaseDX9sender();
+		g_plugin.spoutsender.ReleaseSender();
 		g_plugin.bInitialized = false;
 	}
 }
@@ -1424,7 +1424,7 @@ int       CPluginShell::GetBitDepth()
 };
 
 // SPOUT - DX9EX
-LPDIRECT3DDEVICE9EX CPluginShell::GetDevice()
+DX11Device* CPluginShell::GetDevice()
 {
 	if (m_lpDX) return m_lpDX->m_lpDevice; else return NULL;
 };
@@ -1441,7 +1441,7 @@ D3DFORMAT CPluginShell::GetBackBufZFormat()
 {
 	if (m_lpDX) return m_lpDX->GetZFormat(); else return D3DFMT_UNKNOWN;
 };
-LPD3DXFONT CPluginShell::GetFont(eFontIndex idx)
+DX11Font* CPluginShell::GetFont(eFontIndex idx)
 {
 	if (idx >= 0 && idx < NUM_BASIC_FONTS + NUM_EXTRA_FONTS) return m_d3dx_font[idx]; else return NULL;
 };
@@ -1512,49 +1512,18 @@ int CPluginShell::InitVJStuff(RECT* pClientRect)
 		upper_left_corner.x = 0;
 		upper_left_corner.y = 0;
 
-		// Create direct 3d & get some infos
-		if (!(m_vjd3d9 = Direct3DCreate9(D3D_SDK_VERSION)))
-		{
-			MessageBoxW(NULL, wasabiApiLangString(IDS_ERROR_CREATING_DIRECT3D_DEVICE_FOR_VJ_MODE),
-				wasabiApiLangString(IDS_MILKDROP_ERROR, title, 64), MB_OK | MB_SETFOREGROUND | MB_TOPMOST);
-			return false;
-		}
-
 		// Get ordinal adapter # for the currently-selected Windowed Mode display adapter
 		int ordinal_adapter = D3DADAPTER_DEFAULT;
-		int nAdapters = m_vjd3d9->GetAdapterCount();
+		int nAdapters = DX11GetAdapterCount();
 		for (int i = 0; i < nAdapters; i++)
 		{
 			D3DADAPTER_IDENTIFIER9 temp;
-			if ((m_vjd3d9->GetAdapterIdentifier(i, /*D3DENUM_NO_WHQL_LEVEL*/ 0, &temp) == D3D_OK) &&
+			if ((DX11GetAdapterIdentifier(i, &temp) == D3D_OK) &&
 				(memcmp(&temp.DeviceIdentifier, &m_adapter_guid_windowed, sizeof(GUID)) == 0))
 			{
 				ordinal_adapter = i;
 				break;
 			}
-		}
-
-		// Get current display mode for windowed-mode adapter:
-		D3DDISPLAYMODE dm;
-		if (D3D_OK != m_vjd3d9->GetAdapterDisplayMode(ordinal_adapter, &dm))
-		{
-			MessageBoxW(NULL, wasabiApiLangString(IDS_VJ_MODE_INIT_ERROR),
-				wasabiApiLangString(IDS_MILKDROP_ERROR, title, 64),
-				MB_OK | MB_SETFOREGROUND | MB_TOPMOST);
-			return false;
-		}
-
-		// And get the upper-left corner of the monitor for it:
-		HMONITOR hMon = m_vjd3d9->GetAdapterMonitor(ordinal_adapter);
-		if (hMon)
-		{
-			MONITORINFO mi;
-			mi.cbSize = sizeof(mi);
-			//if (GetMonitorInfo(hMon, &mi))
-			//{
-			//	upper_left_corner.x = mi.rcWork.left;
-			//	upper_left_corner.y = mi.rcWork.top;
-			//}
 		}
 
 		// CREATE THE WINDOW
@@ -1672,31 +1641,9 @@ int CPluginShell::InitVJStuff(RECT* pClientRect)
 		m_nTextWndHeight = rect.bottom-rect.top;
 
 
-		// Create the device
-		D3DPRESENT_PARAMETERS pres_param;
-		ZeroMemory(&pres_param,sizeof(pres_param));
-		pres_param.BackBufferCount = 0;
-		pres_param.BackBufferFormat = dm.Format;
-		pres_param.BackBufferWidth  = rect.right - rect.left;
-		pres_param.BackBufferHeight = rect.bottom - rect.top;
-		pres_param.hDeviceWindow = m_hTextWnd;
-		pres_param.AutoDepthStencilFormat = D3DFMT_D16;
-		pres_param.EnableAutoDepthStencil = FALSE;
-		pres_param.SwapEffect = D3DSWAPEFFECT_DISCARD;
-		pres_param.MultiSampleType = D3DMULTISAMPLE_NONE;
-		pres_param.Flags = 0;
-		pres_param.FullScreen_RefreshRateInHz = 0;
-		pres_param.PresentationInterval       = D3DPRESENT_INTERVAL_IMMEDIATE;//D3DPRESENT_INTERVAL_ONE;//D3DPRESENT_INTERVAL_IMMEDIATE;//m_current_mode.allow_page_tearing ? D3DPRESENT_INTERVAL_IMMEDIATE : D3DPRESENT_INTERVAL_ONE;//D3DPRESENT_INTERVAL_IMMEDIATE;//D3DPRESENT_INTERVAL_ONE;
-		//pres_param.FullScreen_PresentationInterval = 0;
-		pres_param.Windowed = TRUE;
-
+		// Create the text window's own device
 		HRESULT hr;
-		if (D3D_OK != (hr = m_vjd3d9->CreateDevice(ordinal_adapter,//D3DADAPTER_DEFAULT,
-		                    D3DDEVTYPE_HAL,
-		                    m_hTextWnd,
-		                    D3DCREATE_SOFTWARE_VERTEXPROCESSING,
-		                    &pres_param,
-		                    &m_vjd3d9_device)))
+		if (D3D_OK != (hr = DX11Device::Create(m_hTextWnd, rect.right - rect.left, rect.bottom - rect.top, ordinal_adapter, &m_vjd3d9_device)))
 		{
 			m_vjd3d9_device = NULL;
 			MessageBoxW(m_lpDX->GetHwnd(), wasabiApiLangString(IDS_ERROR_CREATING_D3D_DEVICE_FOR_VJ_MODE),
@@ -1745,7 +1692,6 @@ void CPluginShell::CleanUpVJStuff()
 		SafeRelease(m_lpDDSText);
 
 		SafeRelease(m_vjd3d9_device);
-		SafeRelease(m_vjd3d9);
 
 		if (m_hTextWnd)
 		{
@@ -1765,11 +1711,11 @@ void CPluginShell::CleanUpVJStuff()
 	}
 }
 
-int CPluginShell::AllocateFonts(IDirect3DDevice9* pDevice)
+int CPluginShell::AllocateFonts(DX11Device* pDevice)
 {
 	// Create D3DX system font:
 	for (int i=0; i<NUM_BASIC_FONTS + NUM_EXTRA_FONTS; i++)
-		if (D3DXCreateFontW(pDevice,  //m_font[i],
+		if (DX11CreateFontW(pDevice,  //m_font[i],
 		                   m_fontinfo[i].nSize,
 		                   i == HELPSCREEN_FONT ? 0 : m_fontinfo[i].nSize*4/10,
 		                   m_fontinfo[i].bBold ? 900 : 400,
@@ -1814,11 +1760,11 @@ void CPluginShell::CleanUpFonts()
 
 void CPluginShell::AllocateTextSurface()
 {
-	IDirect3DDevice9 *pDevice = m_vjd3d9_device ? m_vjd3d9_device : GetDevice();
+	DX11Device *pDevice = m_vjd3d9_device ? m_vjd3d9_device : GetDevice();
 	int w = m_vjd3d9_device ? m_nTextWndWidth  : GetWidth() ;
 	int h = m_vjd3d9_device ? m_nTextWndHeight : GetHeight();
 
-	if (D3D_OK != D3DXCreateTexture(pDevice, w, h, 1, D3DUSAGE_RENDERTARGET, GetBackBufFormat(), D3DPOOL_DEFAULT, &m_lpDDSText))
+	if (D3D_OK != DX11CreateTexture(pDevice, w, h, 1, D3DUSAGE_RENDERTARGET, GetBackBufFormat(), D3DPOOL_DEFAULT, &m_lpDDSText))
 		m_lpDDSText = NULL; // OK if there's not enough mem for it!
 	else
 	{
@@ -2085,7 +2031,7 @@ void CPluginShell::StuffParams(DXCONTEXT_PARAMS *pParams)
 }
 
 // SPOUT - DX9EX
-int CPluginShell::InitDirectX(LPDIRECT3DDEVICE9EX device, D3DPRESENT_PARAMETERS* d3dpp, HWND hwnd)
+int CPluginShell::InitDirectX(DX11Device* device, D3DPRESENT_PARAMETERS* d3dpp, HWND hwnd)
 {
     if (device) {
         m_lpDX = new DXContext(device, d3dpp, hwnd, m_szConfigIniFile);
@@ -2329,7 +2275,6 @@ int CPluginShell::PluginPreInitialize(HWND hWinampWnd, HINSTANCE hWinampInstance
 	m_nTextWndWidth = 0;
 	m_nTextWndHeight = 0;
 	m_bTextWindowClassRegistered = false;
-	m_vjd3d9        = NULL;
 	m_vjd3d9_device = NULL;
 
 	//-----
@@ -2346,7 +2291,7 @@ int CPluginShell::PluginPreInitialize(HWND hWinampWnd, HINSTANCE hWinampInstance
 }
 
 // SPOUT - DX9EX
-int CPluginShell::PluginInitialize(LPDIRECT3DDEVICE9EX device, D3DPRESENT_PARAMETERS* d3dpp, HWND hwnd, int iWidth, int iHeight)
+int CPluginShell::PluginInitialize(DX11Device* device, D3DPRESENT_PARAMETERS* d3dpp, HWND hwnd, int iWidth, int iHeight)
 {
     // note: initialize GDI before DirectX.  Also separate them because
     // when we change windowed<->fullscreen, or lose the device and restore it,
@@ -2767,7 +2712,7 @@ void CPluginShell::DrawAndDisplay(int redraw)
 			if (SUCCEEDED(m_lpDX->m_lpDevice->EndScene()))
             {
                 if (recordFrame && g_plugin.m_spoutFrameReady) {
-                    BeatDropText::ComPtr<IDirect3DSurface9> target;
+                    BeatDropText::ComPtr<DX11Surface> target;
                     GetDevice()->GetRenderTarget(0, &target.p);
                     Recording::Capture(GetDevice(), target.p, m_lpDX->m_REAL_client_width, m_lpDX->m_REAL_client_height, GetFps());
                 }
@@ -2799,7 +2744,7 @@ void CPluginShell::DrawAndDisplay(int redraw)
     if (hdrFrame && sceneFinished)
     {
         if (recordFrame && g_plugin.m_spoutFrameReady) {
-            BeatDropText::ComPtr<IDirect3DSurface9> target;
+            BeatDropText::ComPtr<DX11Surface> target;
             g_plugin.m_hdr.GetRecordingExport(&target.p);
             Recording::Capture(GetDevice(), target.p, 0, 0, GetFps());
         }
@@ -3183,7 +3128,7 @@ void CPluginShell::AnalyzeNewSound(unsigned char *pWaveL, unsigned char *pWaveR)
 	}
 }
 
-void CPluginShell::PrepareFor2DDrawing_B(IDirect3DDevice9 *pDevice, int w, int h)
+void CPluginShell::PrepareFor2DDrawing_B(DX11Device *pDevice, int w, int h)
 {
 	// New 2D drawing area will have x,y coords in the range <-1,-1> .. <1,1>
 	//         +--------+ Y=-1
@@ -3230,11 +3175,11 @@ void CPluginShell::PrepareFor2DDrawing_B(IDirect3DDevice9 *pDevice, int w, int h
 
 	// set up for 2D drawing:
 	{
-		D3DXMATRIX Ortho2D;
-		D3DXMATRIX Identity;
+		DX11Matrix Ortho2D;
+		DX11Matrix Identity;
 
-		D3DXMatrixOrthoLH(&Ortho2D, (float)w, (float)h, 0.0f, 1.0f);
-		D3DXMatrixIdentity(&Identity);
+		DX11MatrixOrthoLH(&Ortho2D, (float)w, (float)h, 0.0f, 1.0f);
+		DX11MatrixIdentity(&Identity);
 
 		pDevice->SetTransform(D3DTS_PROJECTION, &Ortho2D);
 		pDevice->SetTransform(D3DTS_WORLD, &Identity);
@@ -3316,7 +3261,7 @@ namespace
 
 }
 
-void CPluginShell::RenderHelp(IDirect3DDevice9* device, RECT viewport)
+void CPluginShell::RenderHelp(DX11Device* device, RECT viewport)
 {
     auto* font = m_d3dx_font[HELPSCREEN_FONT];
     if (!m_show_help || !device || !font) return;
@@ -3429,7 +3374,7 @@ void CPluginShell::RenderHelp(IDirect3DDevice9* device, RECT viewport)
         const int textureWidth = contentWidth + 2 * padding;
         const int textureHeight = 2 * padding + m_helpRowHeight *
             static_cast<int>(m_helpHeader + page.lines.size() + m_helpFooter.size());
-        BeatDropText::ComPtr<IDirect3DTexture9> texture;
+        BeatDropText::ComPtr<DX11Texture> texture;
         if (FAILED(device->CreateTexture(textureWidth, textureHeight, 1, 0,
             D3DFMT_A8R8G8B8, D3DPOOL_DEFAULT, &texture.p, nullptr))) return;
         D3DSURFACE_DESC desc{};

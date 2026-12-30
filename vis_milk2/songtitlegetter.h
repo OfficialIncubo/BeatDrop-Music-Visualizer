@@ -24,7 +24,7 @@
 #endif
 
 using namespace winrt;
-using namespace Windows::Media::Control;
+using namespace winrt::Windows::Media::Control;
 using namespace std::chrono_literals;
 #endif
 
