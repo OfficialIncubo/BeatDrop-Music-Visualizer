@@ -391,6 +391,18 @@ HRESULT DX11CompileShader(LPCSTR text, UINT length, const D3DXMACRO* defines, vo
         if (SUCCEEDED(hr) || !errors || !*errors) break;
         // error X3005: 'pow': identifier represents a variable, not a function
         const std::string message(static_cast<const char*>((*errors)->GetBufferPointer()), (*errors)->GetBufferSize());
+        // error X4029: infinite loop detected - loop never exits
+        // The optimiser wrongly reports this for loops that end through a flag
+        // ("if (k < 3) {} else { live = false; }") when it tries to flatten
+        // them. Asking it to keep real branches and loops avoids that path.
+        if (message.find("error X4029") != std::string::npos && !(compileFlags & D3DCOMPILE_PREFER_FLOW_CONTROL))
+        {
+            compileFlags |= D3DCOMPILE_PREFER_FLOW_CONTROL;
+            (*errors)->Release();
+            *errors = nullptr;
+            if (*code) { (*code)->Release(); *code = nullptr; }
+            continue;
+        }
         const size_t at = message.find("error X3005: '");
         const size_t quote = at == std::string::npos ? at : message.find('\'', at + 14);
         if (quote == std::string::npos || message.compare(quote, 44, "': identifier represents a variable, not a fu") != 0) break;
