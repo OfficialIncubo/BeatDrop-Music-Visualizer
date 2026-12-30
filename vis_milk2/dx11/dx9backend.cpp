@@ -27,7 +27,9 @@ void DX11DumpFrame(DX11Device* device);
 static int g_renderer = DX11_RENDERER_D3D11;
 void DX11SetRenderer(int renderer) { g_renderer = renderer == DX11_RENDERER_D3D9 ? DX11_RENDERER_D3D9 : DX11_RENDERER_D3D11; }
 int DX11GetRenderer() { return g_renderer; }
-const char* DX11ShaderCacheExtension() { return g_renderer == DX11_RENDERER_D3D9 ? "dx9shader" : "dx11shader"; }
+// The number goes up whenever the source fixes in dx11shader.cpp change what a shader
+// compiles to, so that older cached results are not picked up again.
+const char* DX11ShaderCacheExtension() { return g_renderer == DX11_RENDERER_D3D9 ? "dx9shader2" : "dx11shader2"; }
 
 namespace
 {

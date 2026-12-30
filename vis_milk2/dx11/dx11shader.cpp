@@ -429,6 +429,64 @@ static bool FixFromErrorList(std::string& source, const std::string& message)
     return changed;
 }
 
+// "ret /= float3(0.5, 0, 2.8);" and "x / 0.0": MilkDrop's Direct3D 9 compiler took
+// 1/0 in a constant as 0, so the red channel there came out 0. Current HLSL makes
+// it infinity (an error on shader models 2 and 3, a different picture on 5). A zero
+// in a written-out divisor becomes a very large number, which gives 0 again.
+// MilkDrop 3.37 and its presets' "Color Mode" lines rely on this.
+static bool FixZeroDivisors(std::string& source)
+{
+    bool changed = false;
+    auto isZero = [](const std::string& item)
+    {
+        return item.find('0') != std::string::npos && item.find_first_not_of(" \t-0.f") == std::string::npos;
+    };
+    for (size_t slash = 0; (slash = source.find('/', slash)) != std::string::npos; slash++)
+    {
+        if (slash + 1 < source.size() && (source[slash + 1] == '/' || source[slash + 1] == '*')) { slash++; continue; } // a comment
+        if (slash && source[slash - 1] == '*') continue;
+        size_t pos = slash + 1;
+        if (pos < source.size() && source[pos] == '=') pos++;
+        while (pos < source.size() && (source[pos] == ' ' || source[pos] == '\t')) pos++;
+        if (source.compare(pos, 5, "float") == 0)
+        {
+            // A constructor: each argument between the brackets that is a plain zero.
+            pos = source.find_first_not_of("float1234", pos);
+            if (pos == std::string::npos || source[pos] != '(') continue;
+            const size_t close = source.find(')', pos);
+            if (close == std::string::npos) continue;
+            std::string args = source.substr(pos + 1, close - pos - 1), list;
+            if (args.find_first_of("\r\n;") != std::string::npos) continue;
+            bool any = false;
+            for (size_t start = 0; start <= args.size();)
+            {
+                size_t comma = args.find(',', start);
+                if (comma == std::string::npos) comma = args.size();
+                std::string item = args.substr(start, comma - start);
+                if (isZero(item)) { item = "1e30"; any = true; }
+                if (start) list += ",";
+                list += item;
+                start = comma + 1;
+            }
+            if (any) { source.replace(pos + 1, close - pos - 1, list); changed = true; }
+        }
+        else
+        {
+            // A bare number: 0, 0.0, 0.0f and so on, but not 0.5 or 0x10.
+            size_t end = pos;
+            while (end < source.size() && (isdigit(static_cast<unsigned char>(source[end])) || source[end] == '.')) end++;
+            if (end == pos) continue;
+            size_t after = end;
+            if (after < source.size() && source[after] == 'f') after++;
+            if (after < source.size() && (isalnum(static_cast<unsigned char>(source[after])) || source[after] == '_')) continue;
+            if (!isZero(source.substr(pos, end - pos))) continue;
+            source.replace(pos, after - pos, "1e30");
+            changed = true;
+        }
+    }
+    return changed;
+}
+
 // Set by the Direct3D 9 backend: the card runs pixel shader model 3.
 static bool g_ninePixelShader3 = false;
 void DX9SetPixelShader3(bool supported) { g_ninePixelShader3 = supported; }
@@ -469,6 +527,7 @@ HRESULT DX11CompileShader(LPCSTR text, UINT length, const D3DXMACRO* defines, vo
     if (flags & D3DXSHADER_SKIPOPTIMIZATION) compileFlags |= D3DCOMPILE_SKIP_OPTIMIZATION;
     std::string adjusted(text, length ? length : strlen(text));
     bool changed = FixSelfInitialisers(adjusted);
+    if (FixZeroDivisors(adjusted)) changed = true;
     const bool nine = DX11UsingDirect3D9(); // Direct3D 9 joins shader stages by semantic name
     // The small Direct3D 9 shader models count instructions, so every saving matters there.
     if (nine && !(flags & (D3DXSHADER_DEBUG | D3DXSHADER_SKIPOPTIMIZATION))) compileFlags |= D3DCOMPILE_OPTIMIZATION_LEVEL3;
@@ -558,8 +617,7 @@ HRESULT DX11CompileShader(LPCSTR text, UINT length, const D3DXMACRO* defines, vo
             if (!errors || !*errors) return false;
             const std::string message(static_cast<const char*>((*errors)->GetBufferPointer()), (*errors)->GetBufferSize());
             if (message.find("error X4579") == std::string::npos) return false;
-            // "ret /= float3(0.5, 0, 2.8);" is the other source of infinity literals:
-            // a zero in a constant divisor becomes a very large number, so the result is 0 as it was with D3DX.
+            // Zero divisors on the reported lines, in case the pass before compiling missed a form.
             for (size_t at = 0; (at = message.find("): error X4579", at)) != std::string::npos; at += 10)
             {
                 const size_t open = message.rfind('(', at);
@@ -575,30 +633,7 @@ HRESULT DX11CompileShader(LPCSTR text, UINT length, const D3DXMACRO* defines, vo
                 size_t end = adjusted.find('\n', begin);
                 if (end == std::string::npos) end = adjusted.size();
                 std::string row = adjusted.substr(begin, end - begin);
-                for (size_t slash = 0; (slash = row.find('/', slash)) != std::string::npos; slash++)
-                {
-                    size_t pos = slash + 1;
-                    if (pos < row.size() && row[pos] == '=') pos++;
-                    while (pos < row.size() && row[pos] == ' ') pos++;
-                    if (row.compare(pos, 5, "float") != 0) continue;
-                    pos = row.find('(', pos);
-                    const size_t close = pos == std::string::npos ? pos : row.find(')', pos);
-                    if (close == std::string::npos) continue;
-                    // Each argument between the brackets that is a plain zero.
-                    std::string args = row.substr(pos + 1, close - pos - 1), list;
-                    for (size_t start = 0; start <= args.size();)
-                    {
-                        size_t comma = args.find(',', start);
-                        if (comma == std::string::npos) comma = args.size();
-                        std::string item = args.substr(start, comma - start);
-                        bool zero = item.find_first_of("0") != std::string::npos && item.find_first_not_of(" \t-0.f") == std::string::npos;
-                        if (zero) item = "1e30";
-                        if (start) list += ",";
-                        list += item;
-                        start = comma + 1;
-                    }
-                    row = row.substr(0, pos + 1) + list + row.substr(close);
-                }
+                FixZeroDivisors(row);
                 if (row != adjusted.substr(begin, end - begin)) mended = true;
                 if (!guardedPow && row.find("pow") != std::string::npos)
                 {
