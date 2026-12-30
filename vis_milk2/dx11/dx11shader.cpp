@@ -429,6 +429,19 @@ static bool FixFromErrorList(std::string& source, const std::string& message)
     return changed;
 }
 
+// Set by the Direct3D 9 backend: the card runs pixel shader model 3.
+static bool g_ninePixelShader3 = false;
+void DX9SetPixelShader3(bool supported) { g_ninePixelShader3 = supported; }
+
+// smoothstep(a, a, x) divides by zero. Current HLSL folds that into an infinity
+// literal, which shader models 2 and 3 refuse (error X4579); the Direct3D 9
+// compiler let it pass. This guarded version is swapped in when that happens.
+static const char kGuardedSmoothstep[] =
+    "float bd_ss(float a,float b,float x){float t=saturate((x-a)/max(b-a,1e-20));return t*t*(3-2*t);} "
+    "float2 bd_ss(float2 a,float2 b,float2 x){float2 t=saturate((x-a)/max(b-a,1e-20));return t*t*(3-2*t);} "
+    "float3 bd_ss(float3 a,float3 b,float3 x){float3 t=saturate((x-a)/max(b-a,1e-20));return t*t*(3-2*t);} "
+    "float4 bd_ss(float4 a,float4 b,float4 x){float4 t=saturate((x-a)/max(b-a,1e-20));return t*t*(3-2*t);}\n";
+
 HRESULT DX11CompileShader(LPCSTR text, UINT length, const D3DXMACRO* defines, void* include, LPCSTR function, LPCSTR profile,
     DWORD flags, DX11Blob** code, DX11Blob** errors, DX11ConstantTable** table)
 {
@@ -462,12 +475,22 @@ HRESULT DX11CompileShader(LPCSTR text, UINT length, const D3DXMACRO* defines, vo
     std::vector<D3D_SHADER_MACRO> macros;
     for (const D3DXMACRO* define = defines; define && define->Name; define++) macros.push_back({ define->Name, define->Definition });
     for (size_t i = 0; i < _countof(reserved); i++) macros.push_back({ reserved[i], renamed[i] });
+    // The Direct3D 9 compiler quietly computed "double" as float; the small
+    // shader models have no doubles and Direct3D 11 hardware need not have them.
+    macros.push_back({ "double", "float" });
+    macros.push_back({ "double2", "float2" });
+    macros.push_back({ "double3", "float3" });
+    macros.push_back({ "double4", "float4" });
     macros.push_back({ nullptr, nullptr });
     HRESULT hr = E_FAIL;
+    // One target and one set of options, with the source mended from the error list as far as that goes.
+    auto compile = [&](const char* target, UINT compileFlags) {
+    if (errors && *errors) { (*errors)->Release(); *errors = nullptr; }
+    if (*code) { (*code)->Release(); *code = nullptr; }
     for (int attempt = 0; attempt < 10; attempt++)
     {
         hr = D3DCompile(text, length, nullptr, macros.data(),
-            static_cast<ID3DInclude*>(include), function, nine ? profile : DX11ShaderTarget(vertex), compileFlags, 0, code, errors);
+            static_cast<ID3DInclude*>(include), function, target, compileFlags, 0, code, errors);
         if (SUCCEEDED(hr) || !errors || !*errors) break;
         // error X3005: 'pow': identifier represents a variable, not a function
         const std::string message(static_cast<const char*>((*errors)->GetBufferPointer()), (*errors)->GetBufferSize());
@@ -501,6 +524,89 @@ HRESULT DX11CompileShader(LPCSTR text, UINT length, const D3DXMACRO* defines, vo
         (*errors)->Release();
         *errors = nullptr;
         if (*code) { (*code)->Release(); *code = nullptr; }
+    }
+    };
+    compile(nine ? profile : DX11ShaderTarget(vertex), compileFlags);
+    if (FAILED(hr) && nine && !vertex && !(flags & (D3DXSHADER_DEBUG | D3DXSHADER_SKIPOPTIMIZATION)))
+    {
+        // The Direct3D 9 compiler fitted these presets into the small shader
+        // models; the current one is stricter and optimises differently. So a
+        // failed shader gets more tries: model 3 instead of 2 where the card
+        // has it (more instructions, constants and texture reads), then real
+        // branches and loops instead of flattened ones, then no optimiser
+        // (which is where internal compiler errors and loop unrolling limits come from).
+        const UINT plain = compileFlags & ~static_cast<UINT>(D3DCOMPILE_OPTIMIZATION_LEVEL3);
+        const bool model2 = _strnicmp(profile, "ps_2", 4) == 0;
+        const char* target = (model2 && g_ninePixelShader3) ? "ps_3_0" : profile;
+        const UINT ladder[] = { compileFlags, compileFlags | D3DCOMPILE_PREFER_FLOW_CONTROL, plain | D3DCOMPILE_SKIP_OPTIMIZATION };
+        bool guarded = false;
+        auto guard = [&]() -> bool
+        {
+            bool mended = false;
+            if (!errors || !*errors) return false;
+            const std::string message(static_cast<const char*>((*errors)->GetBufferPointer()), (*errors)->GetBufferSize());
+            if (message.find("error X4579") == std::string::npos) return false;
+            // "ret /= float3(0.5, 0, 2.8);" is the other source of infinity literals:
+            // a zero in a constant divisor becomes a very small number instead.
+            for (size_t at = 0; (at = message.find("): error X4579", at)) != std::string::npos; at += 10)
+            {
+                const size_t open = message.rfind('(', at);
+                UINT line = 0;
+                if (open == std::string::npos || sscanf_s(message.c_str() + open, "(%u", &line) != 1 || !line) continue;
+                size_t begin = 0;
+                for (UINT i = 1; i < line && begin != std::string::npos; i++)
+                {
+                    begin = adjusted.find('\n', begin);
+                    if (begin != std::string::npos) begin++;
+                }
+                if (begin == std::string::npos) continue;
+                size_t end = adjusted.find('\n', begin);
+                if (end == std::string::npos) end = adjusted.size();
+                std::string row = adjusted.substr(begin, end - begin);
+                for (size_t slash = 0; (slash = row.find('/', slash)) != std::string::npos; slash++)
+                {
+                    size_t pos = slash + 1;
+                    if (pos < row.size() && row[pos] == '=') pos++;
+                    while (pos < row.size() && row[pos] == ' ') pos++;
+                    if (row.compare(pos, 5, "float") != 0) continue;
+                    pos = row.find('(', pos);
+                    const size_t close = pos == std::string::npos ? pos : row.find(')', pos);
+                    if (close == std::string::npos) continue;
+                    // Each argument between the brackets that is a plain zero.
+                    std::string args = row.substr(pos + 1, close - pos - 1), list;
+                    for (size_t start = 0; start <= args.size();)
+                    {
+                        size_t comma = args.find(',', start);
+                        if (comma == std::string::npos) comma = args.size();
+                        std::string item = args.substr(start, comma - start);
+                        bool zero = item.find_first_of("0") != std::string::npos && item.find_first_not_of(" \t-0.f") == std::string::npos;
+                        if (zero) item = item.find('-') != std::string::npos ? "-1e-30" : "1e-30";
+                        if (start) list += ",";
+                        list += item;
+                        start = comma + 1;
+                    }
+                    row = row.substr(0, pos + 1) + list + row.substr(close);
+                }
+                if (row != adjusted.substr(begin, end - begin)) mended = true;
+                adjusted.replace(begin, end - begin, row);
+            }
+            if (!guarded)
+            {
+                guarded = mended = true;
+                adjusted.insert(0, kGuardedSmoothstep);
+                macros.insert(macros.end() - 1, D3D_SHADER_MACRO{ "smoothstep", "bd_ss" });
+            }
+            text = adjusted.data();
+            length = static_cast<UINT>(adjusted.size());
+            return mended;
+        };
+        // Each mend may uncover the next such line, so a step is repeated while mending still changes something.
+        for (int again = 0; again < 4 && FAILED(hr) && guard(); again++) compile(profile, compileFlags);
+        for (size_t step = (target == profile) ? 1 : 0; step < _countof(ladder) && FAILED(hr); step++)
+        {
+            compile(target, ladder[step]);
+            for (int again = 0; again < 4 && FAILED(hr) && guard(); again++) compile(target, ladder[step]);
+        }
     }
     {
         static volatile LONG good = 0, bad = 0;

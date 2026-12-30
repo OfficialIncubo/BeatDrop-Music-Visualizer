@@ -12,6 +12,8 @@
 #include <d3d9.h>
 #include "dx11gfx.h"
 #include <map>
+
+void DX9SetPixelShader3(bool supported); // dx11shader.cpp: lets failed model 2 shaders try model 3
 #include <mutex>
 
 using Microsoft::WRL::ComPtr;
@@ -595,6 +597,7 @@ HRESULT DX9CreateDevice(HWND window, UINT width, UINT height, UINT adapterOrdina
     D3DCAPS9 caps = {};
     hr = d3d->GetDeviceCaps(adapter, D3DDEVTYPE_HAL, &caps);
     if (FAILED(hr)) return hr;
+    DX9SetPixelShader3(caps.PixelShaderVersion >= D3DPS_VERSION(3, 0));
     DWORD behavior = D3DCREATE_PUREDEVICE | D3DCREATE_MULTITHREADED;
     behavior |= caps.VertexProcessingCaps != 0 ? D3DCREATE_HARDWARE_VERTEXPROCESSING : D3DCREATE_SOFTWARE_VERTEXPROCESSING;
     ComPtr<IDirect3DDevice9Ex> dev;

@@ -136,6 +136,7 @@ struct DX11Lock
 };
 
 // dx11shader.cpp
+void DX9SetPixelShader3(bool supported);
 HRESULT DX11Reflect(const void* code, SIZE_T bytes, DX11ShaderInfo& info);
 SIZE_T DX11BytecodeSize(const void* code); // 0 if this is not Direct3D 10+ bytecode
 HRESULT DX11CompileInternal(const std::string& source, const char* entry, const char* target, ID3DBlob** code);
