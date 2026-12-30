@@ -442,6 +442,15 @@ static const char kGuardedSmoothstep[] =
     "float3 bd_ss(float3 a,float3 b,float3 x){float3 t=saturate((x-a)/max(b-a,1e-20));return t*t*(3-2*t);} "
     "float4 bd_ss(float4 a,float4 b,float4 x){float4 t=saturate((x-a)/max(b-a,1e-20));return t*t*(3-2*t);}\n";
 
+// pow(0, y) with a base the compiler has folded to a constant zero is the same
+// trouble: log(0) becomes an infinity literal. The guarded version keeps the base
+// just above zero, so the result is still (very nearly) zero.
+static const char kGuardedPow[] =
+    "float bd_pow(float x,float y){return exp(y*log(max(x,1e-30)));} "
+    "float2 bd_pow(float2 x,float2 y){return exp(y*log(max(x,1e-30)));} "
+    "float3 bd_pow(float3 x,float3 y){return exp(y*log(max(x,1e-30)));} "
+    "float4 bd_pow(float4 x,float4 y){return exp(y*log(max(x,1e-30)));}\n";
+
 HRESULT DX11CompileShader(LPCSTR text, UINT length, const D3DXMACRO* defines, void* include, LPCSTR function, LPCSTR profile,
     DWORD flags, DX11Blob** code, DX11Blob** errors, DX11ConstantTable** table)
 {
@@ -539,7 +548,7 @@ HRESULT DX11CompileShader(LPCSTR text, UINT length, const D3DXMACRO* defines, vo
         const bool model2 = _strnicmp(profile, "ps_2", 4) == 0;
         const char* target = (model2 && g_ninePixelShader3) ? "ps_3_0" : profile;
         const UINT ladder[] = { compileFlags, compileFlags | D3DCOMPILE_PREFER_FLOW_CONTROL, plain | D3DCOMPILE_SKIP_OPTIMIZATION };
-        bool guarded = false;
+        bool guarded = false, guardedPow = false;
         auto guard = [&]() -> bool
         {
             bool mended = false;
@@ -588,8 +597,16 @@ HRESULT DX11CompileShader(LPCSTR text, UINT length, const D3DXMACRO* defines, vo
                     row = row.substr(0, pos + 1) + list + row.substr(close);
                 }
                 if (row != adjusted.substr(begin, end - begin)) mended = true;
+                if (!guardedPow && row.find("pow") != std::string::npos)
+                {
+                    // Added at the end of this pass, so the line numbers above stay right.
+                    guardedPow = mended = true;
+                    macros.insert(macros.end() - 1, D3D_SHADER_MACRO{ "pow", "bd_pow" });
+                }
                 adjusted.replace(begin, end - begin, row);
             }
+            if (guardedPow && adjusted.compare(0, sizeof(kGuardedPow) - 1, kGuardedPow) != 0 && adjusted.find("bd_pow(float x") == std::string::npos)
+                adjusted.insert(0, kGuardedPow);
             if (!guarded)
             {
                 guarded = mended = true;
