@@ -29,7 +29,7 @@ extern "C"
 
 // The June 2010 DirectX SDK dxgitype.h can be picked before the Windows SDK
 // version. Newer wincodec.h declares JPEG interfaces with these structs.
-#if defined(__dxgitype_h__) && defined(DXGI_USAGE_UNORDERED_ACCESS)
+#if defined(__dxgitype_h__) && defined(DXGI_USAGE_UNORDERED_ACCESS) && !defined(__dxgicommon_h__)
 typedef struct DXGI_JPEG_DC_HUFFMAN_TABLE
 {
     BYTE CodeCounts[12];
