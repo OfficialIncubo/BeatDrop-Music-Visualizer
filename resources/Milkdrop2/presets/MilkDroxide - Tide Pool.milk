@@ -1,14 +1,22 @@
 [preset00]
 MILKDROP_PRESET_VERSION=201
-PSVERSION=3
+PSVERSION=4
 PSVERSION_WARP=3
-PSVERSION_COMP=3
+PSVERSION_COMP=4
 fRating=5.000
 fWaveAlpha=0.000
 fDecay=1.000
 zoom=1.000
 warp=0.000
 bTexWrap=1
+wavecode_0_enabled=1
+wavecode_0_bSpectrum=1
+wavecode_0_samples=512
+wavecode_0_scaling=1.000
+wavecode_0_smoothing=0.000
+wave_0_per_point1=// this wave draws nothing. It stores the spectrum for the frame equations
+wave_0_per_point2=gmegabuf(int(sample*511 + 0.5)) = value1 + value2;
+wave_0_per_point3=x = 0.5; y = 0.5; a = 0;
 shapecode_0_enabled=1
 shapecode_0_additive=1
 shapecode_0_border_a=0.000
@@ -22,51 +30,135 @@ shape_0_per_frame3=rad = 0.02 + 0.10*q1;
 shape_0_per_frame4=r = 0.5 + 0.5*sin(time); g = 0.5 + 0.5*sin(time + 2); b = 0.5 + 0.5*sin(time + 4);
 shape_0_per_frame5=r2 = r; g2 = g; b2 = b;
 shape_0_per_frame6=a = 0.1 + 0.6*q1;
-per_frame_1=// a beat is bass well above its recent level
-per_frame_2=dt = min(60/fps, 4);
-per_frame_3=level = level + (bass - level)*(1 - pow(0.96, dt));
-per_frame_4=beat = above(bass, level*1.25 + 0.1)*above(time, last + 0.25);
-per_frame_5=last = if(beat, time, last);
-per_frame_6=pulse = max(pulse*pow(0.9, dt), beat);
-per_frame_7=// ease into each swell, so that a beat grows and does not flash
-per_frame_8=swell = swell + (pulse - swell)*(1 - pow(0.8, dt));
-per_frame_9=q1 = swell;
-per_frame_10=turn = turn + (0.004 + 0.01*pulse)*dt;
-per_frame_11=q2 = turn;
-per_frame_12=q3 = bass_att;
-per_frame_13=q4 = (0.5 + mid_att)*dt;
-warp_1=`// living ripples: sharpen against a blurred copy, and drift along its slopes
-warp_2=`shader_body
+per_frame_1=// a reef pattern grows by itself in the warp shader. The composite shader puts it under water: a tide
+per_frame_2=// that washes in and out, rings where drops land on each kick, and moving light
+per_frame_3=// a beat is a kick drum well above its recent level: the lowest three bands of the spectrum
+per_frame_4=dt = min(60/fps, 4);
+per_frame_5=kick = gmegabuf(1) + gmegabuf(2) + gmegabuf(3);
+per_frame_6=level = level + (kick - level)*(1 - pow(0.96, dt));
+per_frame_7=beat = above(kick, level*1.65 + 0.001)*above(time, last + 0.2);
+per_frame_8=last = if(beat, time, last);
+per_frame_9=pulse = max(pulse*pow(0.9, dt), beat);
+per_frame_10=// ease into each swell, so that a beat grows and does not flash
+per_frame_11=swell = swell + (pulse - swell)*(1 - pow(0.88, dt));
+per_frame_12=q1 = swell;
+per_frame_13=turn = turn + (0.004 + 0.016*swell)*dt;
+per_frame_14=q2 = turn;
+per_frame_15=q3 = min(bass_att, 2);
+per_frame_16=// a beat pushes the currents along
+per_frame_17=middle = middle + (min(mid_att, 2) - middle)*(1 - pow(0.95, dt));
+per_frame_18=high = high + (min(treb_att, 2) - high)*(1 - pow(0.90, dt));
+per_frame_19=// four drops take turns. For each, q8 to q23 hold its place, the size of its ring and its strength
+per_frame_20=idle = idle + dt/60;
+per_frame_21=drop = max(beat, above(idle, 2.5));
+per_frame_22=idle = if(drop, 0, idle);
+per_frame_23=slot = (slot + drop) % 4;
+per_frame_24=if(drop, megabuf(slot) = 0, 0);
+per_frame_25=if(drop, megabuf(10 + slot) = (rand(100)*0.01 - 0.5)*0.85/aspectx, 0);
+per_frame_26=if(drop, megabuf(20 + slot) = (rand(100)*0.01 - 0.5)*0.85/aspecty, 0);
+per_frame_27=if(drop, megabuf(30 + slot) = if(beat, 1, 0.6), 0);
+per_frame_28=n = 0;
+per_frame_29=loop(4,
+per_frame_30=  megabuf(n) = megabuf(n) + dt/60;
+per_frame_31=  megabuf(40 + n) = megabuf(n)*0.30;
+per_frame_32=  megabuf(50 + n) = megabuf(30 + n)*min(megabuf(n)*8, 1)*exp(-megabuf(n)*1.5);
+per_frame_33=  n = n + 1);
+per_frame_34=q8 = megabuf(10); q9 = megabuf(20); q10 = megabuf(40); q11 = megabuf(50);
+per_frame_35=q12 = megabuf(11); q13 = megabuf(21); q14 = megabuf(41); q15 = megabuf(51);
+per_frame_36=q16 = megabuf(12); q17 = megabuf(22); q18 = megabuf(42); q19 = megabuf(52);
+per_frame_37=q20 = megabuf(13); q21 = megabuf(23); q22 = megabuf(43); q23 = megabuf(53);
+per_frame_38=// the tide washes to and fro, and low notes push it further up the shore
+per_frame_39=low = low + (min(bass_att, 2) - low)*(1 - pow(0.96, dt));
+per_frame_40=q24 = 0.34*sin(time*0.37) + 0.08*sin(time*0.83 + 1) + 0.10*(low - 1) + 0.05*swell;
+per_frame_41=q26 = swell;
+per_frame_42=q27 = high;
+per_frame_43=q28 = time*0.05;
+per_frame_44=q4 = (0.5 + min(mid_att, 2) + 1.5*swell)*dt;
+warp_1=`// how far a ring tips the water at p. d holds its place, its size and its strength
+warp_2=`float2 ring(float2 p, float4 d)
 warp_3=`{
-warp_4=`    float2 d = texsize.zw*6;
-warp_5=`    float2 slope = float2(lum(GetBlur1(uv + float2(d.x, 0))) - lum(GetBlur1(uv - float2(d.x, 0))),
-warp_6=`                          lum(GetBlur1(uv + float2(0, d.y))) - lum(GetBlur1(uv - float2(0, d.y))));
-warp_7=`    float3 wide = GetBlur3(uv);
-warp_8=`    // lit areas grow where the neighbourhood is dark and shrink where it is bright; a beat makes them swell
-warp_9=`    float grow = (0.45 + 0.08*q3 - lum(wide))*10 + 3*q1;
-warp_10=`    float2 at = uv + (slope.yx*float2(1, -1)*3 + slope*grow)*texsize.zw;
-warp_11=`    // slow currents, stronger with the mid notes, keep the channels from settling into stripes
-warp_12=`    float2 p = (uv - 0.5)*aspect.xy;
-warp_13=`    at += float2(sin(p.y*9 + q2*0.7) + sin(p.y*17 - q2*1.1 + p.x*5), cos(p.x*8 - q2*0.9) + sin(p.x*15 + q2*0.6 - p.y*6))*q4*0.0005;
-warp_14=`    ret = tex2D(sampler_main, at).xyz;
-warp_15=`    ret += (ret - GetBlur2(at))*0.42 + (GetBlur1(at) - wide)*0.1;
-warp_16=`    ret += (0.45 - lum(wide))*0.03;
-warp_17=`    ret += (tex2D(sampler_noise_lq, uv_orig*texsize.xy*texsize_noise_lq.zw + rand_frame.xy).xyz - 0.5)*0.05;
-warp_18=`    ret = lerp(ret, ret.yzx, 0.012);
-warp_19=`}
-comp_1=`// light the pattern as if it were wet stone under water
-comp_2=`shader_body
+warp_4=`    float2 v = p - d.xy;
+warp_5=`    float r = length(v);
+warp_6=`    float w = (r - d.z)*42;
+warp_7=`    return v/max(r, 0.01)*sin(w)*exp(-w*w*0.05)*d.w;
+warp_8=`}
+warp_9=`// living ripples: sharpen against a blurred copy, and drift along its slopes
+warp_10=`shader_body
+warp_11=`{
+warp_12=`    float2 d = texsize.zw*6;
+warp_13=`    float2 slope = float2(lum(GetBlur1(uv + float2(d.x, 0))) - lum(GetBlur1(uv - float2(d.x, 0))),
+warp_14=`                          lum(GetBlur1(uv + float2(0, d.y))) - lum(GetBlur1(uv - float2(0, d.y))));
+warp_15=`    float3 wide = GetBlur3(uv);
+warp_16=`    // lit areas grow where the neighbourhood is dark and shrink where it is bright; a beat makes them swell
+warp_17=`    // some places grow into spots and others into stripes, and those places wander
+warp_18=`    float kind = tex2D(sampler_noise_mq, (uv - 0.5)*aspect.xy*0.035 + float2(q28*0.10, -q28*0.07)).x - 0.5;
+warp_19=`    float grow = (0.45 + 0.22*kind + 0.08*q3 - lum(wide))*10 + 0.7*q1;
+warp_20=`    float2 at = uv + (slope.yx*float2(1, -1)*3 + slope*grow)*texsize.zw;
+warp_21=`    // slow currents, stronger with the mid notes, keep the channels from settling into stripes.
+warp_22=`    // the pattern is a fixed number of pixels wide, so the currents slow down on a large screen
+warp_23=`    float2 p = (uv - 0.5)*aspect.xy;
+warp_24=`    at += float2(sin(p.y*9 + q2*0.7) + sin(p.y*17 - q2*1.1 + p.x*5), cos(p.x*8 - q2*0.9) + sin(p.x*15 + q2*0.6 - p.y*6))*q4*0.0005*min(1, 480*min(texsize.z, texsize.w));
+warp_25=`    // rings push the pattern as they pass
+warp_26=`    at += (ring(p, float4(q8, q9, q10, q11)) + ring(p, float4(q12, q13, q14, q15)) + ring(p, float4(q16, q17, q18, q19)) + ring(p, float4(q20, q21, q22, q23)))*texsize.zw*1.2;
+warp_27=`    ret = tex2D(sampler_main, at).xyz;
+warp_28=`    ret += (ret - GetBlur2(at))*0.42 + (GetBlur1(at) - wide)*0.1;
+warp_29=`    ret += (0.45 - lum(wide))*0.03;
+warp_30=`    ret += (tex2D(sampler_noise_lq, uv_orig*texsize.xy*texsize_noise_lq.zw + rand_frame.xy).xyz - 0.5)*0.05;
+warp_31=`    ret = lerp(ret, ret.yzx, 0.012);
+warp_32=`}
+comp_1=`// how far a ring tips the water at p. d holds its place, its size and its strength
+comp_2=`float2 ring(float2 p, float4 d)
 comp_3=`{
-comp_4=`    float2 d = texsize.zw*4;
-comp_5=`    float2 slope = float2(lum(GetBlur1(uv + float2(d.x, 0))) - lum(GetBlur1(uv - float2(d.x, 0))),
-comp_6=`                          lum(GetBlur1(uv + float2(0, d.y))) - lum(GetBlur1(uv - float2(0, d.y))));
-comp_7=`    float3 n = normalize(float3(-slope*4, 1));
-comp_8=`    float3 sun = normalize(float3(cos(q2), sin(q2), 0.9));
-comp_9=`    float h = lum(GetBlur1(uv));
-comp_10=`    float3 water = lerp(float3(0.01, 0.06, 0.16), float3(0.05, 0.62, 0.62), smoothstep(0.15, 0.75, h));
-comp_11=`    // coral where the ridges join into wide patches
-comp_12=`    water = lerp(water, float3(1.0, 0.50, 0.28), smoothstep(0.03, 0.15, lum(GetBlur2(uv)) - lum(GetBlur3(uv)))*smoothstep(0.3, 0.8, h)*0.85);
-comp_13=`    ret = water*(0.35 + 0.8*saturate(dot(n, sun)));
-comp_14=`    ret += pow(saturate(dot(reflect(-sun, n), float3(0, 0, 1))), 24)*(0.5 + 0.5*q1);
-comp_15=`    ret *= 1.15 - 0.8*dot(uv - 0.5, uv - 0.5);
+comp_4=`    float2 v = p - d.xy;
+comp_5=`    float r = length(v);
+comp_6=`    float w = (r - d.z)*42;
+comp_7=`    return v/max(r, 0.01)*sin(w)*exp(-w*w*0.05)*d.w;
+comp_8=`}
+comp_9=`// moving light on the bottom of a pool: thin bright lines where two sheets of noise agree
+comp_10=`float dapple(float2 p)
+comp_11=`{
+comp_12=`    float a = tex2D(sampler_noise_mq, p*0.11 + float2(q28*0.50, q28*0.21)).x;
+comp_13=`    float b = tex2D(sampler_noise_mq, p*0.13 - float2(q28*0.33, q28*0.45) + 0.4).y;
+comp_14=`    float c = 1 - saturate(abs(a - b)*5);
+comp_15=`    return c*c*c;
 comp_16=`}
+comp_17=`shader_body
+comp_18=`{
+comp_19=`    float2 p = (uv - 0.5)*aspect.xy;
+comp_20=`    // the edge of the tide: 1 where the water covers the reef
+comp_21=`    float rough = tex2D(sampler_noise_mq, p*0.09 + float2(q28*0.12, 0)).y - 0.5;
+comp_22=`    float shore = q24 + 0.05*sin(p.x*7 + q28*13) + 0.16*rough + p.x*0.25 - p.y*1.0;
+comp_23=`    float wet = smoothstep(-0.03, 0.10, shore);
+comp_24=`    // rings and small waves bend the light, more under deep water
+comp_25=`    float2 tip = ring(p, float4(q8, q9, q10, q11)) + ring(p, float4(q12, q13, q14, q15)) + ring(p, float4(q16, q17, q18, q19)) + ring(p, float4(q20, q21, q22, q23));
+comp_26=`    float2 wave = float2(sin(p.y*21 + q28*31) + sin(p.x*13 + p.y*17 - q28*23), cos(p.x*19 - q28*27) + sin(p.y*15 - p.x*11 + q28*19));
+comp_27=`    float2 bend = tip*0.022*(0.4 + 0.6*wet) + wave*0.0018*wet;
+comp_28=`    float2 at = uv + bend*aspect.zw;
+comp_29=`    float2 d = texsize.zw*4;
+comp_30=`    float2 slope = float2(lum(GetBlur1(at + float2(d.x, 0))) - lum(GetBlur1(at - float2(d.x, 0))),
+comp_31=`                          lum(GetBlur1(at + float2(0, d.y))) - lum(GetBlur1(at - float2(0, d.y))));
+comp_32=`    float3 n = normalize(float3(-slope*4, 1));
+comp_33=`    float3 sun = normalize(float3(cos(q2), sin(q2), 0.9));
+comp_34=`    float h = lum(GetBlur1(at));
+comp_35=`    float3 reef = lerp(float3(0.01, 0.06, 0.16), float3(0.05, 0.62, 0.62), smoothstep(0.15, 0.75, h));
+comp_36=`    // coral where the ridges join into wide patches
+comp_37=`    reef = lerp(reef, float3(1.0, 0.50, 0.28), smoothstep(0.03, 0.15, lum(GetBlur2(at)) - lum(GetBlur3(at)))*smoothstep(0.3, 0.8, h)*0.85);
+comp_38=`    ret = reef*(0.35 + 0.8*saturate(dot(n, sun)));
+comp_39=`    ret += pow(saturate(dot(reflect(-sun, n), float3(0, 0, 1))), 24)*(0.5 + 0.3*q26)*(1 - 0.7*wet);
+comp_40=`    // under the tide the reef turns blue, with light playing over it
+comp_41=`    float light = dapple(p + bend*2);
+comp_42=`    float3 deep = ret*float3(0.30, 0.62, 0.80) + float3(0.0, 0.055, 0.12);
+comp_43=`    deep += float3(0.35, 0.85, 0.80)*light*(0.30 + 0.20*q27)*(0.4 + 0.9*h);
+comp_44=`    ret = lerp(ret, deep, wet);
+comp_45=`    // clear shallows cover the rest
+comp_46=`    ret += float3(0.30, 0.55, 0.45)*light*0.30*(1 - wet);
+comp_47=`    // light on the rings, and foam along the edge of the tide
+comp_48=`    ret += float3(0.75, 0.95, 1.0)*saturate(dot(tip, normalize(float2(-0.6, -0.8))))*0.75;
+comp_49=`    ret *= 1 - 0.50*saturate(dot(tip, normalize(float2(0.6, 0.8))));
+comp_50=`    float lace = tex2D(sampler_noise_mq, p*0.55 + rough*0.2 + float2(q28*0.3, 0)).x*0.6 + tex2D(sampler_noise_mq, p*1.3 - float2(0, q28*0.4)).z*0.4;
+comp_51=`    float rim = (shore - 0.015)*34;
+comp_52=`    float trail = saturate(1 - abs(shore - 0.07)*9)*0.45;
+comp_53=`    float foam = max(exp(-rim*rim)*smoothstep(0.36, 0.62, lace), trail*smoothstep(0.52, 0.68, lace));
+comp_54=`    ret = lerp(ret, float3(0.86, 0.97, 0.98), saturate(foam)*0.85);
+comp_55=`    ret *= 1.15 - 0.8*dot(uv - 0.5, uv - 0.5);
+comp_56=`}

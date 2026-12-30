@@ -689,6 +689,7 @@ public:
 	    //void		UpdatePresetRatings();
         //int         m_nRatingReadProgress;  // equals 'm_nPresets' if all ratings are read in & ready to go; -1 if uninitialized; otherwise, it's still reading them in, and range is: [0 .. m_nPresets-1]
         bool        m_bInitialPresetSelected;
+        std::wstring m_startupPresetFile; // One-time file argument from Explorer or the command line.
 
         // PRESET HISTORY
         #define PRESET_HIST_LEN (64+2)     // make this 2 more than the # you REALLY want to be able to go back.
@@ -894,7 +895,7 @@ public:
 	    void		dumpmsg(wchar_t *s);
 	    void		Randomize();
 	    void		LoadRandomPreset(float fBlendTime);
-	    void		LoadPreset(const wchar_t *szPresetFilename, float fBlendTime);
+	    bool		LoadPreset(const wchar_t *szPresetFilename, float fBlendTime);
         void        LoadPresetTick();
         void        FindValidPresetDir();
 	    wchar_t*	GetMsgIniFile()    { return m_szMsgIniFile; };

@@ -1,173 +1,146 @@
 [preset00]
 MILKDROP_PRESET_VERSION=201
-PSVERSION=3
-PSVERSION_WARP=0
-PSVERSION_COMP=3
+PSVERSION=4
+PSVERSION_WARP=3
+PSVERSION_COMP=4
 fRating=5.000
 fWaveAlpha=0.000
-fDecay=0.700
-fGammaAdj=1.250
+fDecay=1.000
 zoom=1.000
 warp=0.000
+bTexWrap=1
 wavecode_0_enabled=1
 wavecode_0_bSpectrum=1
-wavecode_0_bAdditive=1
 wavecode_0_bDrawThick=1
 wavecode_0_samples=512
 wavecode_0_scaling=1.000
 wavecode_0_smoothing=0.500
-wave_0_per_point1=k = floor(sample*511 + 0.5);
-wave_0_per_point2=// keep this frame's spectrum where every strand can read it
-wave_0_per_point3=gmegabuf(4096 + k) = value1 + value2;
-wave_0_per_point4=// eight rings of 64 points each; every ring is one moment of sound, on its way outwards.
-wave_0_per_point5=// the first and last points of a ring are hidden, so that no line joins one ring to the next
-wave_0_per_point6=col = k % 64;
-wave_0_per_point7=c = min(max(col - 1, 0), 61);
-wave_0_per_point8=ring = int(k/64) + 0;
-wave_0_per_point9=slot = (q1 + 32 - ring) % 32;
-wave_0_per_point10=// low notes at the front and back, high notes at the sides
-wave_0_per_point11=u = abs(sin(c*0.1030030));
-wave_0_per_point12=note = int(2 + 200*u*u);
-wave_0_per_point13=loud = (gmegabuf(4096 + note) + gmegabuf(4097 + note) + gmegabuf(4098 + note))*(0.10 + 1.0*u);
-wave_0_per_point14=gmegabuf(slot*64 + col) = if(equal(ring, 0), loud, gmegabuf(slot*64 + col));
-wave_0_per_point15=high = min(gmegabuf(slot*64 + col), 1.2);
-wave_0_per_point16=age = (ring + q2)/32;
-wave_0_per_point17=dist = 0.09 + 0.80*age;
-wave_0_per_point18=turn = c*0.1030030 + q3;
-wave_0_per_point19=x = 0.5 + dist*cos(turn)/q6;
-wave_0_per_point20=y = 0.5 + (dist*sin(turn)*q4 + high*q5*(1 - 0.6*age) - 0.06)/q6;
-wave_0_per_point21=glow = min(sqrt(high)*1.3, 1);
-wave_0_per_point22=// the floor is blue; each peak takes the colour of its note
-wave_0_per_point23=hue = 5.0*u + q7;
-wave_0_per_point24=r = (0.07 + 0.14*age)*(1 - glow) + (0.5 + 0.5*cos(hue))*glow;
-wave_0_per_point25=g = (0.18 - 0.10*age)*(1 - glow) + (0.5 + 0.5*cos(hue - 2.1))*glow;
-wave_0_per_point26=b = (0.44 + 0.10*age)*(1 - glow) + (0.5 + 0.5*cos(hue - 4.2))*glow;
-wave_0_per_point27=a = (0.24 + 0.40*glow)*(1 - age)*min(1, 12*age + 0.2)*above(col, 0)*below(col, 63);
-wavecode_1_enabled=1
-wavecode_1_bSpectrum=1
-wavecode_1_bAdditive=1
-wavecode_1_bDrawThick=1
-wavecode_1_samples=512
-wavecode_1_scaling=1.000
-wavecode_1_smoothing=0.500
-wave_1_per_point1=k = floor(sample*511 + 0.5);
-wave_1_per_point2=// keep this frame's spectrum where every strand can read it
-wave_1_per_point3=gmegabuf(4096 + k) = value1 + value2;
-wave_1_per_point4=// eight rings of 64 points each; every ring is one moment of sound, on its way outwards.
-wave_1_per_point5=// the first and last points of a ring are hidden, so that no line joins one ring to the next
-wave_1_per_point6=col = k % 64;
-wave_1_per_point7=c = min(max(col - 1, 0), 61);
-wave_1_per_point8=ring = int(k/64) + 8;
-wave_1_per_point9=slot = (q1 + 32 - ring) % 32;
-wave_1_per_point10=// low notes at the front and back, high notes at the sides
-wave_1_per_point11=u = abs(sin(c*0.1030030));
-wave_1_per_point12=note = int(2 + 200*u*u);
-wave_1_per_point13=loud = (gmegabuf(4096 + note) + gmegabuf(4097 + note) + gmegabuf(4098 + note))*(0.10 + 1.0*u);
-wave_1_per_point14=gmegabuf(slot*64 + col) = if(equal(ring, 0), loud, gmegabuf(slot*64 + col));
-wave_1_per_point15=high = min(gmegabuf(slot*64 + col), 1.2);
-wave_1_per_point16=age = (ring + q2)/32;
-wave_1_per_point17=dist = 0.09 + 0.80*age;
-wave_1_per_point18=turn = c*0.1030030 + q3;
-wave_1_per_point19=x = 0.5 + dist*cos(turn)/q6;
-wave_1_per_point20=y = 0.5 + (dist*sin(turn)*q4 + high*q5*(1 - 0.6*age) - 0.06)/q6;
-wave_1_per_point21=glow = min(sqrt(high)*1.3, 1);
-wave_1_per_point22=// the floor is blue; each peak takes the colour of its note
-wave_1_per_point23=hue = 5.0*u + q7;
-wave_1_per_point24=r = (0.07 + 0.14*age)*(1 - glow) + (0.5 + 0.5*cos(hue))*glow;
-wave_1_per_point25=g = (0.18 - 0.10*age)*(1 - glow) + (0.5 + 0.5*cos(hue - 2.1))*glow;
-wave_1_per_point26=b = (0.44 + 0.10*age)*(1 - glow) + (0.5 + 0.5*cos(hue - 4.2))*glow;
-wave_1_per_point27=a = (0.24 + 0.40*glow)*(1 - age)*min(1, 12*age + 0.2)*above(col, 0)*below(col, 63);
-wavecode_2_enabled=1
-wavecode_2_bSpectrum=1
-wavecode_2_bAdditive=1
-wavecode_2_bDrawThick=1
-wavecode_2_samples=512
-wavecode_2_scaling=1.000
-wavecode_2_smoothing=0.500
-wave_2_per_point1=k = floor(sample*511 + 0.5);
-wave_2_per_point2=// keep this frame's spectrum where every strand can read it
-wave_2_per_point3=gmegabuf(4096 + k) = value1 + value2;
-wave_2_per_point4=// eight rings of 64 points each; every ring is one moment of sound, on its way outwards.
-wave_2_per_point5=// the first and last points of a ring are hidden, so that no line joins one ring to the next
-wave_2_per_point6=col = k % 64;
-wave_2_per_point7=c = min(max(col - 1, 0), 61);
-wave_2_per_point8=ring = int(k/64) + 16;
-wave_2_per_point9=slot = (q1 + 32 - ring) % 32;
-wave_2_per_point10=// low notes at the front and back, high notes at the sides
-wave_2_per_point11=u = abs(sin(c*0.1030030));
-wave_2_per_point12=note = int(2 + 200*u*u);
-wave_2_per_point13=loud = (gmegabuf(4096 + note) + gmegabuf(4097 + note) + gmegabuf(4098 + note))*(0.10 + 1.0*u);
-wave_2_per_point14=gmegabuf(slot*64 + col) = if(equal(ring, 0), loud, gmegabuf(slot*64 + col));
-wave_2_per_point15=high = min(gmegabuf(slot*64 + col), 1.2);
-wave_2_per_point16=age = (ring + q2)/32;
-wave_2_per_point17=dist = 0.09 + 0.80*age;
-wave_2_per_point18=turn = c*0.1030030 + q3;
-wave_2_per_point19=x = 0.5 + dist*cos(turn)/q6;
-wave_2_per_point20=y = 0.5 + (dist*sin(turn)*q4 + high*q5*(1 - 0.6*age) - 0.06)/q6;
-wave_2_per_point21=glow = min(sqrt(high)*1.3, 1);
-wave_2_per_point22=// the floor is blue; each peak takes the colour of its note
-wave_2_per_point23=hue = 5.0*u + q7;
-wave_2_per_point24=r = (0.07 + 0.14*age)*(1 - glow) + (0.5 + 0.5*cos(hue))*glow;
-wave_2_per_point25=g = (0.18 - 0.10*age)*(1 - glow) + (0.5 + 0.5*cos(hue - 2.1))*glow;
-wave_2_per_point26=b = (0.44 + 0.10*age)*(1 - glow) + (0.5 + 0.5*cos(hue - 4.2))*glow;
-wave_2_per_point27=a = (0.24 + 0.40*glow)*(1 - age)*min(1, 12*age + 0.2)*above(col, 0)*below(col, 63);
-wavecode_3_enabled=1
-wavecode_3_bSpectrum=1
-wavecode_3_bAdditive=1
-wavecode_3_bDrawThick=1
-wavecode_3_samples=512
-wavecode_3_scaling=1.000
-wavecode_3_smoothing=0.500
-wave_3_per_point1=k = floor(sample*511 + 0.5);
-wave_3_per_point2=// keep this frame's spectrum where every strand can read it
-wave_3_per_point3=gmegabuf(4096 + k) = value1 + value2;
-wave_3_per_point4=// eight rings of 64 points each; every ring is one moment of sound, on its way outwards.
-wave_3_per_point5=// the first and last points of a ring are hidden, so that no line joins one ring to the next
-wave_3_per_point6=col = k % 64;
-wave_3_per_point7=c = min(max(col - 1, 0), 61);
-wave_3_per_point8=ring = int(k/64) + 24;
-wave_3_per_point9=slot = (q1 + 32 - ring) % 32;
-wave_3_per_point10=// low notes at the front and back, high notes at the sides
-wave_3_per_point11=u = abs(sin(c*0.1030030));
-wave_3_per_point12=note = int(2 + 200*u*u);
-wave_3_per_point13=loud = (gmegabuf(4096 + note) + gmegabuf(4097 + note) + gmegabuf(4098 + note))*(0.10 + 1.0*u);
-wave_3_per_point14=gmegabuf(slot*64 + col) = if(equal(ring, 0), loud, gmegabuf(slot*64 + col));
-wave_3_per_point15=high = min(gmegabuf(slot*64 + col), 1.2);
-wave_3_per_point16=age = (ring + q2)/32;
-wave_3_per_point17=dist = 0.09 + 0.80*age;
-wave_3_per_point18=turn = c*0.1030030 + q3;
-wave_3_per_point19=x = 0.5 + dist*cos(turn)/q6;
-wave_3_per_point20=y = 0.5 + (dist*sin(turn)*q4 + high*q5*(1 - 0.6*age) - 0.06)/q6;
-wave_3_per_point21=glow = min(sqrt(high)*1.3, 1);
-wave_3_per_point22=// the floor is blue; each peak takes the colour of its note
-wave_3_per_point23=hue = 5.0*u + q7;
-wave_3_per_point24=r = (0.07 + 0.14*age)*(1 - glow) + (0.5 + 0.5*cos(hue))*glow;
-wave_3_per_point25=g = (0.18 - 0.10*age)*(1 - glow) + (0.5 + 0.5*cos(hue - 2.1))*glow;
-wave_3_per_point26=b = (0.44 + 0.10*age)*(1 - glow) + (0.5 + 0.5*cos(hue - 4.2))*glow;
-wave_3_per_point27=a = (0.24 + 0.40*glow)*(1 - age)*min(1, 12*age + 0.2)*above(col, 0)*below(col, 63);
-per_frame_1=// start a new ring about thirteen times a second
-per_frame_2=dt = min(60/fps, 4);
-per_frame_3=step = step + dt/4.5;
-per_frame_4=next = above(step, 0.9999);
-per_frame_5=step = step - next*int(step);
-per_frame_6=head = (head + next) % 32;
-per_frame_7=q1 = head;
-per_frame_8=q2 = step;
-per_frame_9=q3 = 1.570796 + 0.5*sin(time*0.11);
-per_frame_10=lean = 0.95 + 0.25*sin(time*0.17);
-per_frame_11=q4 = cos(lean); q5 = 0.48*sin(lean);
-per_frame_12=// waves are drawn in a square as wide as the longer side of the screen
-per_frame_13=q6 = aspectx*aspecty;
-per_frame_14=q8 = bass_att;
-per_frame_15=q7 = time*0.05;
-comp_1=`shader_body
-comp_2=`{
-comp_3=`    // lines cover less of a larger screen, so make them brighter there
-comp_4=`    float gain = clamp(max(texsize.x, texsize.y)/700, 1, 2.6);
-comp_5=`    ret = (tex2D(sampler_main, uv).xyz + GetBlur1(uv)*0.55 + GetBlur3(uv)*0.5)*gain;
-comp_6=`    // a night sky behind, and light rising from the middle
-comp_7=`    float2 p = (uv - float2(0.5, 0.58))*aspect.xy;
-comp_8=`    ret += float3(0.02, 0.03, 0.08)*(1 - uv.y) + float3(1.0, 0.45, 0.15)*exp(-dot(p*float2(3, 6), p*float2(3, 6))*4)*0.35*q8;
-comp_9=`    float star = tex2D(sampler_noise_lq, uv*aspect.xy*1.3).x;
-comp_10=`    ret += pow(saturate(star - 0.02), 60)*0.8*saturate(0.6 - uv.y);
-comp_11=`}
+wave_0_per_point1=// the picture is a map of the crater, unrolled: across it is the way round, and down it is the way
+wave_0_per_point2=// out from the middle. This wave draws the newest sound as a line along the top.
+wave_0_per_point3=// low notes are at the front and back of the crater, high notes at the sides
+wave_0_per_point4=x = 0.5 + (sample - 0.5)/q7;
+wave_0_per_point5=y = 0.5 + 0.488/q8;
+wave_0_per_point6=k = int(sample*511 + 0.5);
+wave_0_per_point7=// two copies of the spectrum take turns: this frame's is written while the last one, which is
+wave_0_per_point8=// complete, is read
+wave_0_per_point9=gmegabuf(17408 + 512*q14 + k) = value1 + value2;
+wave_0_per_point10=u = abs(sin(sample*6.2831853));
+wave_0_per_point11=note = 17408 + 512*(1 - q14) + int(2 + 200*u*u);
+wave_0_per_point12=loud = (gmegabuf(note) + gmegabuf(note + 1) + gmegabuf(note + 2))*(0.10 + 1.0*u);
+wave_0_per_point13=// keep the loudest note of this frame, so that quiet and loud music both raise the floor
+wave_0_per_point14=gmegabuf(16900) = max(gmegabuf(16900), loud);
+wave_0_per_point15=loud = min(pow(max(loud, 0)*q9, 0.6), 1);
+wave_0_per_point16=r = loud; g = loud; b = loud;
+wave_0_per_point17=a = 1;
+per_frame_1=dt = min(60/fps, 4);
+per_frame_2=// a sound takes about two and a half seconds to reach the rim. The warp shader moves the map
+per_frame_3=// by this much in each frame, and the rings drawn on the floor move with it
+per_frame_4=speed = 0.0067*dt;
+per_frame_5=q2 = speed;
+per_frame_6=q13 = 0.0022*sqrt(dt);
+per_frame_7=rings = rings + speed/0.97*26;
+per_frame_8=rings = rings - int(rings);
+per_frame_9=q12 = rings;
+per_frame_10=peak = max(max(peak*pow(0.975, dt), gmegabuf(16900)), 0.001);
+per_frame_11=gmegabuf(16900) = 0;
+per_frame_12=q9 = 0.9/peak;
+per_frame_13=// the lowest notes light the vent in the middle. They rest at 0 in silence
+per_frame_14=kick = gmegabuf(17409 + 512*flip) + gmegabuf(17410 + 512*flip) + gmegabuf(17411 + 512*flip);
+per_frame_15=flip = 1 - flip;
+per_frame_16=q14 = flip;
+per_frame_17=low = low + (min(kick*q9*0.5, 1) - low)*(1 - pow(if(above(kick*q9*0.5, low), 0.7, 0.93), dt));
+per_frame_18=q10 = low;
+per_frame_19=q3 = 1.570796 + 0.5*sin(time*0.11);
+per_frame_20=lean = 0.95 + 0.25*sin(time*0.17);
+per_frame_21=q4 = cos(lean); q5 = 0.55*sin(lean);
+per_frame_22=// waves are drawn in a square as wide as the longer side of the screen
+per_frame_23=q7 = aspectx; q8 = aspecty;
+per_frame_24=q6 = time*0.05;
+warp_1=`// move the map: the newest sound arrives at the top and rolls down, which is outwards
+warp_2=`shader_body
+warp_3=`{
+warp_4=`    // the wave draws this frame's spectrum as a thin line near the top. Copy it over a whole band,
+warp_5=`    // so that no row is missed when the map moves by more than the line is thick.
+warp_6=`    // it is also smoothed a little along the line, so that no wall is too thin to draw
+warp_7=`    float x = uv_orig.x;
+warp_8=`    float3 fresh = 0;
+warp_9=`    for (int i = -1; i < 2; i++)
+warp_10=`    {
+warp_11=`        float at = x + i*0.002;
+warp_12=`        fresh += max(tex2D(sampler_main, float2(at, 0.012)).xyz, max(tex2D(sampler_main, float2(at, 0.012 - texsize.w)).xyz, tex2D(sampler_main, float2(at, 0.012 + texsize.w)).xyz))*(i == 0 ? 0.5 : 0.25);
+warp_13=`    }
+warp_14=`    float from = uv_orig.y - min(q2, 0.028);
+warp_15=`    // a sound spreads a little as it travels
+warp_16=`    float3 old = tex2D(sampler_main, float2(x, from)).xyz*0.5 + (tex2D(sampler_main, float2(x, from - q13)).xyz + tex2D(sampler_main, float2(x, max(from + q13, 0.03))).xyz)*0.25;
+warp_17=`    ret = uv_orig.y < 0.03 ? fresh*0.5 : (from < 0.03 ? fresh : old);
+warp_18=`}
+comp_1=`// draw the map as a crater seen from above and to one side. g is a place on the ground, where
+comp_2=`// the rim is 1 from the middle. A sound stands lower as it travels out
+comp_3=`// small round stars, one or none to a cell. p is 1 across the longer side of the screen
+comp_4=`float stars(float2 p)
+comp_5=`{
+comp_6=`    float2 cell = floor(p*46);
+comp_7=`    float3 h = frac(sin(float3(dot(cell, float2(12.9898, 78.233)), dot(cell, float2(39.346, 11.135)), dot(cell, float2(73.156, 52.235))))*43758.5453);
+comp_8=`    float2 d = (frac(p*46) - 0.2 - 0.6*h.xy)/46;
+comp_9=`    float bright = saturate((h.z - 0.80)*5);
+comp_10=`    float size = max(0.00055 + 0.00045*bright*bright, 0.75*max(texsize.z*aspect.x, texsize.w*aspect.y));
+comp_11=`    return exp(-dot(d, d)/(size*size))*step(0.80, h.z)*(0.30 + 0.70*bright*bright);
+comp_12=`}
+comp_13=`float3 ground(float2 g)
+comp_14=`{
+comp_15=`    float far = (length(g) - 0.10)/0.90;
+comp_16=`    float turn = atan2(g.y, g.x) + q3;
+comp_17=`    float h = tex2Dlod(sampler_main, float4(turn*0.1591549, 0.03 + 0.97*saturate(far), 0, 0)).x;
+comp_18=`    return float3(h*(1 - 0.6*saturate(far))*saturate(far*10 + 0.15)*saturate((1 - far)*6), far, turn);
+comp_19=`}
+comp_20=`shader_body
+comp_21=`{
+comp_22=`    float2 p = (uv - float2(0.5, 0.56))*aspect.xy/min(aspect.x, aspect.y);
+comp_23=`    // on a tall screen the crater runs a little past the sides, to stay large
+comp_24=`    p /= min(0.84, 0.30 + 0.29*aspect.x/min(aspect.x, aspect.y));
+comp_25=`    // follow the line of sight down from the height of the tallest peak to the floor.
+comp_26=`    // s is how far towards the viewer the place is
+comp_27=`    float tall = q5*0.95;
+comp_28=`    float s0 = (p.y + tall)/q4;
+comp_29=`    float s1 = p.y/q4;
+comp_30=`    float before = s0;
+comp_31=`    float s = s0;
+comp_32=`    bool searching = true;
+comp_33=`    for (int i = 0; i < 44 && searching; i++)
+comp_34=`    {
+comp_35=`        s = s0 + (s1 - s0)*(i + 1)/44.0;
+comp_36=`        searching = !(ground(float2(p.x, s)).x*tall >= s*q4 - p.y);
+comp_37=`        if (searching) before = s;
+comp_38=`    }
+comp_39=`    for (int j = 0; j < 4; j++)
+comp_40=`    {
+comp_41=`        float between = (before + s)*0.5;
+comp_42=`        if (ground(float2(p.x, between)).x*tall >= between*q4 - p.y) s = between; else before = between;
+comp_43=`    }
+comp_44=`    float2 g = float2(p.x, s);
+comp_45=`    float3 here = ground(g);
+comp_46=`    float h = here.x;
+comp_47=`    float far = here.y;
+comp_48=`    // light the slopes from the upper left
+comp_49=`    float e = 0.014;
+comp_50=`    float3 n = normalize(float3((h - ground(g + float2(e, 0)).x)*0.42, e, (h - ground(g + float2(0, e)).x)*0.42));
+comp_51=`    float lit = saturate(dot(n, normalize(float3(-0.45, 0.60, -0.35))));
+comp_52=`    float gloss = pow(saturate(dot(n, normalize(float3(-0.25, 0.80, 0.35)))), 30);
+comp_53=`    // the floor is blue, and each peak takes the colour of its note
+comp_54=`    float u = abs(sin(here.z));
+comp_55=`    float hue = 5.0*u + q6;
+comp_56=`    float3 note = 0.5 + 0.5*cos(hue - float3(0, 2.1, 4.2));
+comp_57=`    float glow = saturate(sqrt(h)*1.3);
+comp_58=`    float3 rock = lerp(float3(0.06, 0.13, 0.38), float3(0.13, 0.08, 0.42), saturate(far));
+comp_59=`    float3 c = lerp(rock, note, glow)*(0.35 + 1.3*lit + 0.9*glow) + gloss*(0.30 + 0.7*glow);
+comp_60=`    // rings on the floor travel outwards with the sound, and ride over the peaks
+comp_61=`    float line0 = 1 - smoothstep(0.10, 0.22, abs(frac(far*26 - q12) - 0.5)*2);
+comp_62=`    c += (float3(0.16, 0.30, 0.80) + note*glow*1.3)*line0*(0.35 + 0.65*lit);
+comp_63=`    c *= saturate(1.15 - far)*saturate(far*8 + 0.3);
+comp_64=`    // a vent glows in the middle, brighter with the low notes
+comp_65=`    c += float3(1.0, 0.42, 0.12)*exp(-max(far, -0.2)*9)*(0.30 + 0.55*q10);
+comp_66=`    // a night sky behind
+comp_67=`    float edge = saturate((1.12 - far)*7)*step(far, 1.2);
+comp_68=`    float3 sky = float3(0.02, 0.03, 0.08)*(1 - uv.y) + stars(uv*aspect.xy + 5)*0.8*saturate(0.6 - uv.y);
+comp_69=`    ret = lerp(sky, c, edge);
+comp_70=`}

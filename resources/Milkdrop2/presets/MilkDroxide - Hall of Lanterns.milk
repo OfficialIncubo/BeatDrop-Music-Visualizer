@@ -1,7 +1,7 @@
 [preset00]
 MILKDROP_PRESET_VERSION=201
-PSVERSION=3
-PSVERSION_WARP=0
+PSVERSION=4
+PSVERSION_WARP=4
 PSVERSION_COMP=0
 fRating=5.000
 fWaveAlpha=0.000
@@ -11,48 +11,132 @@ zoom=1.012
 warp=0.150
 ob_size=0.006
 ob_a=0.500
+wavecode_0_enabled=1
+wavecode_0_bSpectrum=1
+wavecode_0_samples=512
+wavecode_0_scaling=1.000
+wavecode_0_smoothing=0.000
+wave_0_per_point1=// this wave draws nothing. It stores the spectrum for the frame equations
+wave_0_per_point2=gmegabuf(16384 + int(sample*511 + 0.5)) = value1 + value2;
+wave_0_per_point3=x = 0.5; y = 0.5; a = 0;
 shapecode_0_enabled=1
-shapecode_0_additive=0
-shapecode_0_textured=1
-shapecode_0_num_inst=6
-shapecode_0_sides=6
-shapecode_0_border_a=0.9
-shapecode_0_thickOutline=1
-shapecode_0_a=0.92
-shapecode_0_a2=0.92
-shape_0_per_frame1=// each lantern shows the whole hall inside it, slightly smaller
-shape_0_per_frame2=turn = q2 + instance*1.0472;
-shape_0_per_frame3=x = 0.5 + 0.30*cos(turn)/q8;
-shape_0_per_frame4=y = 0.5 + 0.30*sin(turn)/q7;
-shape_0_per_frame5=rad = 0.12 + 0.03*sin(time + instance*1.7) + 0.03*q1;
-shape_0_per_frame6=ang = -q2*1.5;
-shape_0_per_frame7=tex_zoom = 1.05; tex_ang = 0.4*sin(q2 + instance);
-shape_0_per_frame8=r = 1; g = 0.85 + 0.15*sin(instance*2); b = 0.7 + 0.3*cos(instance*2);
-shape_0_per_frame9=r2 = 0.9; g2 = 0.6; b2 = 0.9;
-shape_0_per_frame10=border_r = 1; border_g = 0.6 + 0.4*sin(turn); border_b = 0.25 + 0.25*cos(turn);
-shapecode_1_enabled=1
-shapecode_1_additive=1
-shapecode_1_border_a=0.000
-shapecode_1_num_inst=8
-shapecode_1_sides=20
-shapecode_1_a=0.9
-shapecode_1_a2=0.0
-shape_1_per_frame1=turn = instance*0.7854 - q2*2.2;
-shape_1_per_frame2=x = 0.5 + (0.08 + 0.05*q3)*cos(turn)/q8;
-shape_1_per_frame3=y = 0.5 + (0.08 + 0.05*q3)*sin(turn)/q7;
-shape_1_per_frame4=rad = 0.035 + 0.05*q1;
-shape_1_per_frame5=r = 1; g = 0.45 + 0.3*sin(instance + time); b = 0.15; r2 = 0.9; g2 = 0.1; b2 = 0.3;
-per_frame_1=// a beat is bass well above its recent level
-per_frame_2=dt = min(60/fps, 4);
-per_frame_3=level = level + (bass - level)*(1 - pow(0.96, dt));
-per_frame_4=beat = above(bass, level*1.25 + 0.1)*above(time, last + 0.25);
-per_frame_5=last = if(beat, time, last);
-per_frame_6=pulse = max(pulse*pow(0.9, dt), beat);
-per_frame_7=q1 = pulse;
-per_frame_8=q2 = time*0.21;
-per_frame_9=q3 = treb_att;
-per_frame_10=q7 = aspectx; q8 = aspecty;
-per_frame_11=rot = 0.006*sin(time*0.2);
-per_frame_12=ob_r = 0.5 + 0.5*sin(time*0.5); ob_g = 0.3; ob_b = 0.5 + 0.5*cos(time*0.4);
+shapecode_0_additive=1
+shapecode_0_border_a=0.000
+shapecode_0_num_inst=8
+shapecode_0_sides=20
+shapecode_0_a=0.9
+shapecode_0_a2=0.0
+shape_0_per_frame1=turn = instance*0.7854 - q2*2.2;
+shape_0_per_frame2=x = 0.5 + (0.08 + 0.05*q3)*cos(turn)/q8;
+shape_0_per_frame3=y = 0.5 + (0.08 + 0.05*q3)*sin(turn)/q7;
+shape_0_per_frame4=rad = 0.035 + 0.05*q1;
+shape_0_per_frame5=r = 1; g = 0.45 + 0.3*sin(instance + time); b = 0.15; r2 = 0.9; g2 = 0.1; b2 = 0.3;
+per_frame_1=// six lanterns hang in a ring, and each shows the whole hall inside it. The warp shader draws them as
+per_frame_2=// flat plates in 3D, so that each can turn, grow and flip over by itself, on its own range of notes
+per_frame_3=// a beat is a kick drum well above its recent level: the lowest three bands of the spectrum
+per_frame_4=dt = min(60/fps, 4);
+per_frame_5=kick = gmegabuf(16385) + gmegabuf(16386) + gmegabuf(16387);
+per_frame_6=level = level + (kick - level)*(1 - pow(0.96, dt));
+per_frame_7=beat = above(kick, level*1.65 + 0.001)*above(time, last + 0.2);
+per_frame_8=last = if(beat, time, last);
+per_frame_9=pulse = max(pulse*pow(0.9, dt), beat);
+per_frame_10=// ease into each swell, so that a beat grows and does not flash
+per_frame_11=swell = swell + (pulse - swell)*(1 - pow(0.85, dt));
+per_frame_12=q1 = swell;
+per_frame_13=q2 = time*0.21;
+per_frame_14=q3 = min(treb_att, 2);
+per_frame_15=// six ranges of notes, each measured against its own loudest of late. gmegabuf(17000) to (17005) keep
+per_frame_16=// those peaks, and (17010) to (17015) the size of each lantern, which grows quickly and shrinks slowly
+per_frame_17=wait = max(wait - dt/60, 0);
+per_frame_18=idle = idle + dt/60;
+per_frame_19=n = 0;
+per_frame_20=loop(6,
+per_frame_21=  from = int(pow(2.6, n)) + 1; to = int(pow(2.6, n + 1)) + 1;
+per_frame_22=  now = 0; k = from;
+per_frame_23=  loop(to - from, now = now + gmegabuf(16384 + k); k = k + 1);
+per_frame_24=  now = now/(to - from);
+per_frame_25=  gmegabuf(17000 + n) = max(max(gmegabuf(17000 + n)*pow(0.985, dt), now), 0.001);
+per_frame_26=  now = min(now/gmegabuf(17000 + n), 1)*above(now, 0.0004);
+per_frame_27=  was = gmegabuf(17010 + n);
+per_frame_28=  gmegabuf(17010 + n) = was + (now - was)*(1 - pow(if(above(now, was), 0.70, 0.93), dt));
+per_frame_29=  size = gmegabuf(17010 + n);
+per_frame_30=  // a new note flips its lantern, but not two lanterns at the same moment. In silence they take turns.
+per_frame_31=  // megabuf(0) to (5) hold how far each has to flip, (10) how far it has, and (20) its rest
+per_frame_32=  megabuf(20 + n) = max(megabuf(20 + n) - dt/60, 0);
+per_frame_33=  go = above(now, was + 0.35) + above(idle, 1.6)*equal(n, next);
+per_frame_34=  go = above(go, 0)*equal(wait, 0)*equal(megabuf(20 + n), 0);
+per_frame_35=  megabuf(n) = megabuf(n) + go*3.1415927;
+per_frame_36=  megabuf(20 + n) = if(go, 1.4, megabuf(20 + n));
+per_frame_37=  wait = if(go, 0.14, wait);
+per_frame_38=  next = if(go, (n + 1 + rand(4)) % 6, next);
+per_frame_39=  idle = if(go, 0, idle);
+per_frame_40=  // the flip starts gently: a speed follows the distance left, and the angle follows the speed
+per_frame_41=  megabuf(30 + n) = megabuf(30 + n) + ((megabuf(n) - megabuf(10 + n))*0.075 - megabuf(30 + n))*(1 - pow(0.80, dt));
+per_frame_42=  megabuf(10 + n) = megabuf(10 + n) + megabuf(30 + n)*dt;
+per_frame_43=  // after a whole turn, start again from 0
+per_frame_44=  whole = above(megabuf(10 + n), 6.2831853)*6.2831853;
+per_frame_45=  megabuf(n) = megabuf(n) - whole; megabuf(10 + n) = megabuf(10 + n) - whole;
+per_frame_46=  // each turns at its own speed, every other one backwards
+per_frame_47=  megabuf(40 + n) = megabuf(40 + n) + dt/60*(0.15 + 0.07*n + 2.2*size)*if(n % 2, -1, 1);
+per_frame_48=  megabuf(50 + n) = 0.098 + 0.024*sin(time*(0.45 + 0.11*n) + n*2.1) + 0.062*size + 0.008*swell;
+per_frame_49=  n = n + 1);
+per_frame_50=q9 = megabuf(50); q10 = megabuf(51); q11 = megabuf(52); q12 = megabuf(53); q13 = megabuf(54); q14 = megabuf(55);
+per_frame_51=q15 = megabuf(40); q16 = megabuf(41); q17 = megabuf(42); q18 = megabuf(43); q19 = megabuf(44); q20 = megabuf(45);
+per_frame_52=q21 = megabuf(10); q22 = megabuf(11); q23 = megabuf(12); q24 = megabuf(13); q25 = megabuf(14); q26 = megabuf(15);
+per_frame_53=// the trails fade at the same speed on every screen
+per_frame_54=q4 = pow(0.965, dt);
+per_frame_55=q7 = aspectx; q8 = aspecty;
+per_frame_56=rot = 0.006*sin(time*0.2);
+per_frame_57=ob_r = 0.5 + 0.5*sin(time*0.5); ob_g = 0.3; ob_b = 0.5 + 0.5*cos(time*0.4);
 per_pixel_1=// the corridor narrows towards the middle
 per_pixel_2=zoom = zoom + 0.02*(rad - 0.4);
+warp_1=`// draws lantern i over the picture. It has a size, a turn, and a flip about a line across it
+warp_2=`float3 lantern(float3 below, float2 p, float i, float size, float turn, float flip)
+warp_3=`{
+warp_4=`    float place = q2 + i*1.0471976;
+warp_5=`    float2 v = p - (0.31 + 0.03*q1)*float2(cos(place), sin(place));
+warp_6=`    // the line that it flips about swings slowly round
+warp_7=`    float swing = i*1.3 + q2*0.7;
+warp_8=`    float2 axis = float2(cos(swing), sin(swing));
+warp_9=`    float u = dot(v, axis);
+warp_10=`    float w = v.y*axis.x - v.x*axis.y;
+warp_11=`    // from the screen back to the tipped plate, seen from four and a half times its size away
+warp_12=`    float c = cos(flip), s = sin(flip);
+warp_13=`    float away = size*4.5;
+warp_14=`    float under = away*c - w*s;
+warp_15=`    under = abs(under) < 0.0001 ? 0.0001 : under;
+warp_16=`    float b = w*away/under;
+warp_17=`    float near = 1 + b*s/away;
+warp_18=`    float a = u*near;
+warp_19=`    float ct = cos(turn), st = sin(turn);
+warp_20=`    float2 q = float2(a*ct + b*st, b*ct - a*st)/size;
+warp_21=`    // the distance to the edge of a hexagon: 1 at the edge
+warp_22=`    float2 m = abs(q);
+warp_23=`    float hex = max(m.y, m.x*0.8660254 + m.y*0.5)/0.8660254;
+warp_24=`    // the edge stays smooth when the plate is thin
+warp_25=`    float soft = min(max(texsize.z*aspect.x, texsize.w*aspect.y)/min(aspect.x, aspect.y)/size/max(abs(c), 0.06)*1.3, 0.5);
+warp_26=`    float inside = (1 - smoothstep(1 - soft, 1 + soft*0.2, hex))*step(0.05, near)*step(near, 3);
+warp_27=`    // the hall inside. The back shows it as a mirror does, in cooler colours
+warp_28=`    float3 hall = tex2D(sampler_main, 0.5 + q*0.476).xyz;
+warp_29=`    float3 front = float3(1, 0.85 + 0.15*sin(i*2), 0.7 + 0.3*cos(i*2));
+warp_30=`    float back = step(c, 0);
+warp_31=`    hall *= lerp(front, float3(0.55, 0.95, 1.15), back)*0.95;
+warp_32=`    // a plate that is tipping catches the light
+warp_33=`    float tip = 1 - abs(c);
+warp_34=`    hall += lerp(float3(0.50, 0.26, 0.08), float3(0.06, 0.26, 0.42), back)*tip*(0.35 + 0.65*saturate(0.5 + q.y*0.5));
+warp_35=`    float3 rim = lerp(float3(1, 0.6 + 0.4*sin(place), 0.25 + 0.25*cos(place)), float3(0.25, 0.85, 1.0), back);
+warp_36=`    float band = smoothstep(0.90 - soft, 0.93, hex);
+warp_37=`    hall = lerp(hall, rim*(0.85 + 0.3*tip), band*0.9);
+warp_38=`    return lerp(below, hall, inside*0.95);
+warp_39=`}
+warp_40=`shader_body
+warp_41=`{
+warp_42=`    ret = tex2D(sampler_main, uv).xyz*q4;
+warp_43=`    float2 p = (uv_orig - 0.5)*aspect.xy/min(aspect.x, aspect.y);
+warp_44=`    ret = lantern(ret, p, 0, q9, q15, q21);
+warp_45=`    ret = lantern(ret, p, 1, q10, q16, q22);
+warp_46=`    ret = lantern(ret, p, 2, q11, q17, q23);
+warp_47=`    ret = lantern(ret, p, 3, q12, q18, q24);
+warp_48=`    ret = lantern(ret, p, 4, q13, q19, q25);
+warp_49=`    ret = lantern(ret, p, 5, q14, q20, q26);
+warp_50=`}

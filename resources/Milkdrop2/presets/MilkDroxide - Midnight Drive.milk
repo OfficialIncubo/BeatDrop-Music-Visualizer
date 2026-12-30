@@ -1,0 +1,230 @@
+[preset00]
+MILKDROP_PRESET_VERSION=201
+PSVERSION=4
+PSVERSION_WARP=3
+PSVERSION_COMP=4
+fRating=5.000
+fWaveAlpha=0.000
+fDecay=1.000
+zoom=1.000
+warp=0.000
+bTexWrap=0
+wavecode_0_enabled=1
+wavecode_0_bSpectrum=1
+wavecode_0_bDrawThick=1
+wavecode_0_samples=512
+wavecode_0_scaling=1.000
+wavecode_0_smoothing=0.500
+wave_0_per_point1=// the far end of the road is a line of the sound's spectrum, low notes in the middle
+wave_0_per_point2=x = 0.5 + (sample - 0.5)/q7;
+wave_0_per_point3=u = abs(sample - 0.5)*2;
+wave_0_per_point4=k = int(sample*511 + 0.5);
+wave_0_per_point5=gmegabuf(k) = value1 + value2;
+wave_0_per_point6=note = int(1 + 120*u*u);
+wave_0_per_point7=loud = (gmegabuf(note) + gmegabuf(note + 1) + gmegabuf(note + 2) + gmegabuf(note + 3))*(0.20 + 1.6*u);
+wave_0_per_point8=// keep the loudest note of this frame, so that quiet and loud music both light the road
+wave_0_per_point9=gmegabuf(600) = max(gmegabuf(600), loud);
+wave_0_per_point10=loud = min(pow(loud*q9, 0.4), 1);
+wave_0_per_point11=y = 0.5 + 0.488/q8;
+wave_0_per_point12=r = loud; g = loud; b = loud;
+wave_0_per_point13=a = 1;
+wavecode_1_enabled=1
+wavecode_1_bSpectrum=1
+wavecode_1_samples=512
+wavecode_1_scaling=1.000
+wavecode_1_smoothing=0.000
+wave_1_per_point1=// this wave draws nothing. It stores the spectrum before any smoothing, to find the kick drum
+wave_1_per_point2=gmegabuf(16384 + int(sample*511 + 0.5)) = value1 + value2;
+wave_1_per_point3=x = 0.5; y = 0.5; a = 0;
+per_frame_1=dt = min(60/fps, 4);
+per_frame_2=low = low + (min(bass_att, 2) - low)*(1 - pow(0.9, dt));
+per_frame_3=// distances are in tiles; the warp shader and the road below must agree on them
+per_frame_4=speed = (0.045 + 0.030*low)*dt;
+per_frame_5=travel = travel + speed;
+per_frame_6=travel = travel - 64*above(travel, 64);
+per_frame_7=q1 = travel;
+per_frame_8=q2 = speed;
+per_frame_9=kick = gmegabuf(16385) + gmegabuf(16386) + gmegabuf(16387);
+per_frame_10=level = level + (kick - level)*(1 - pow(0.96, dt));
+per_frame_11=beat = above(kick, level*1.65 + 0.005)*above(time, last + 0.2);
+per_frame_12=last = if(beat, time, last);
+per_frame_13=pulse = max(pulse*pow(0.92, dt), beat);
+per_frame_14=rise = rise + (pulse - rise)*(1 - pow(0.86, dt));
+per_frame_15=q3 = rise;
+per_frame_16=q4 = 0.035*sin(time*0.19);
+per_frame_17=q5 = 0.5 + 0.5*mid_att;
+per_frame_18=q6 = treb_att;
+per_frame_19=// waves are drawn in a square as wide as the longer side of the screen
+per_frame_20=q7 = aspectx; q8 = aspecty;
+per_frame_21=peak = max(max(peak*pow(0.975, dt), gmegabuf(600)), 0.005);
+per_frame_22=gmegabuf(600) = 0;
+per_frame_23=q9 = 0.9/peak;
+per_frame_24=// each column of tiles rises and falls with its own notes: low in the middle, high at the edges
+per_frame_25=// it rises quickly and sinks slowly. gmegabuf(700) to (708) keep the heights
+per_frame_26=n = 0;
+per_frame_27=loop(9,
+per_frame_28=  u = (n + 0.5)/9;
+per_frame_29=  note = int(1 + 120*u*u);
+per_frame_30=  now = (gmegabuf(note) + gmegabuf(note + 1) + gmegabuf(note + 2) + gmegabuf(note + 3))*(0.20 + 1.6*u);
+per_frame_31=  now = min(pow(now*q9, 0.7), 1);
+per_frame_32=  was = gmegabuf(700 + n);
+per_frame_33=  gmegabuf(700 + n) = was + (now - was)*(1 - pow(if(above(now, was), 0.80, 0.93), dt));
+per_frame_34=  n = n + 1);
+per_frame_35=q10 = gmegabuf(700); q11 = gmegabuf(701); q12 = gmegabuf(702);
+per_frame_36=q13 = gmegabuf(703); q14 = gmegabuf(704); q15 = gmegabuf(705);
+per_frame_37=q16 = gmegabuf(706); q17 = gmegabuf(707); q18 = gmegabuf(708);
+per_frame_38=// the hills and the horizon follow the low, middle and high notes slowly, so that they swell like the sea
+per_frame_39=slow = 1 - pow(0.955, dt);
+per_frame_40=landl = landl + ((q10 + q11 + q12)/3 - landl)*slow;
+per_frame_41=landm = landm + ((q13 + q14 + q15)/3 - landm)*slow;
+per_frame_42=landh = landh + ((q16 + q17 + q18)/3 - landh)*slow;
+per_frame_43=q19 = landl; q20 = landm; q21 = landh;
+per_frame_44=roll = roll + dt/60*(0.15 + 0.9*(landl + landm + landh)/3);
+per_frame_45=roll = roll - 62.831853*above(roll, 62.831853);
+per_frame_46=q22 = roll;
+per_frame_47=drift = drift + dt/60*(0.004 + 0.012*landm);
+per_frame_48=drift = drift - above(drift, 1);
+per_frame_49=q23 = drift;
+warp_1=`// the picture is a map of the road: the sound arrives at the top and rolls down towards the car
+warp_2=`shader_body
+warp_3=`{
+warp_4=`    // the wave draws this frame's spectrum as a thin line near the top. Copy it over a whole band,
+warp_5=`    // so that no row is missed when the map moves by more than the line is thick
+warp_6=`    float x = uv_orig.x;
+warp_7=`    float3 fresh = max(tex2D(sampler_main, float2(x, 0.012)).xyz, max(tex2D(sampler_main, float2(x, 0.012 - texsize.w)).xyz, tex2D(sampler_main, float2(x, 0.012 + texsize.w)).xyz));
+warp_8=`    float from = uv_orig.y - min(q2*0.97/12, 0.028);
+warp_9=`    float3 old = tex2D(sampler_main, float2(x, from)).xyz;
+warp_10=`    ret = uv_orig.y < 0.03 ? fresh*0.5 : (from < 0.03 ? fresh : old);
+warp_11=`}
+comp_1=`sampler2D sampler_pw_noise_lq;
+comp_2=`// draw the map as a road of rising tiles that runs to the horizon
+comp_3=`// the sound that passed over a tile: 0 is silent. Tiles light up twelve rows ahead
+comp_4=`// small round stars, one or none to a cell. p is 1 across the longer side of the screen
+comp_5=`float stars(float2 p)
+comp_6=`{
+comp_7=`    float2 cell = floor(p*46);
+comp_8=`    float3 h = frac(sin(float3(dot(cell, float2(12.9898, 78.233)), dot(cell, float2(39.346, 11.135)), dot(cell, float2(73.156, 52.235))))*43758.5453);
+comp_9=`    float2 d = (frac(p*46) - 0.2 - 0.6*h.xy)/46;
+comp_10=`    float bright = saturate((h.z - 0.80)*5);
+comp_11=`    float size = max(0.00055 + 0.00045*bright*bright, 0.75*max(texsize.z*aspect.x, texsize.w*aspect.y));
+comp_12=`    return exp(-dot(d, d)/(size*size))*step(0.80, h.z)*(0.30 + 0.70*bright*bright);
+comp_13=`}
+comp_14=`float heard(float2 centre)
+comp_15=`{
+comp_16=`    return tex2Dlod(sampler_main, float4(0.5 + centre.x/18, 0.03 + 0.97*saturate(1 - centre.y/12), 0, 0)).x*step(centre.y, 11.8)*step(abs(centre.x), 9);
+comp_17=`}
+comp_18=`// how high a tile stands: mostly the sound now, and partly the sound that passed over it
+comp_19=`// each tile listens to a note near its column's, so that neighbours move separately
+comp_20=`float height(float2 centre, float row)
+comp_21=`{
+comp_22=`    float own = tex2Dlod(sampler_pw_noise_lq, float4((centre.x*7 + 100)/256, (row*4 + 0.5)/256, 0, 0)).x;
+comp_23=`    own = saturate((own - 0.5)*1.8 + 0.5);
+comp_24=`    float n = min(abs(abs(centre.x) - 0.5 + (own - 0.5)*4), 8);
+comp_25=`    float now = dot(saturate(1 - abs(n - float4(0, 1, 2, 3))), float4(q10, q11, q12, q13))
+comp_26=`              + dot(saturate(1 - abs(n - float4(4, 5, 6, 7))), float4(q14, q15, q16, q17))
+comp_27=`              + saturate(1 - abs(n - 8))*q18;
+comp_28=`    return 0.90*saturate(now*(0.10 + 1.00*own + 0.40*heard(centre)))*saturate((11.5 - centre.y)*0.4)*saturate((9.5 - abs(centre.x))*0.5);
+comp_29=`}
+comp_30=`shader_body
+comp_31=`{
+comp_32=`    float2 p = (uv - 0.5)*aspect.xy;
+comp_33=`    float c0 = cos(q4), s0 = sin(q4);
+comp_34=`    p = float2(p.x*c0 - p.y*s0, p.x*s0 + p.y*c0);
+comp_35=`    float down = p.y - 0.03;
+comp_36=`    // the horizon bends in slow waves. The bend fades towards the car, so the near road keeps still
+comp_37=`    float bend = (0.003 + 0.017*q19)*sin(p.x*5 + q22) + (0.001 + 0.009*q20)*sin(p.x*12 - q22*1.4);
+comp_38=`    down -= bend*exp(-abs(down)*9);
+comp_39=`    // sky: dusk, stars, and a sun cut by bars that sink
+comp_40=`    float3 sky = lerp(float3(0.95, 0.22, 0.42), float3(0.05, 0.015, 0.16), saturate(-down*2.6));
+comp_41=`    sky = lerp(sky, float3(0.008, 0.008, 0.04), saturate(-down*3 - 0.75));
+comp_42=`    sky += stars(p + 3)*(0.55 + 0.45*q6)*saturate(-down*3 - 0.3);
+comp_43=`    float2 s = p - float2(0, -0.085);
+comp_44=`    float big = 0.145 + 0.020*q3;
+comp_45=`    float disc = 1 - smoothstep(big - 0.003, big, length(s));
+comp_46=`    float bar = frac((s.y - time*0.012)*22);
+comp_47=`    float cut = smoothstep(0.0, 0.10, abs(bar - 0.5) - saturate((s.y + 0.03)*2.2)*0.42);
+comp_48=`    float3 sun = lerp(float3(1.0, 0.85, 0.25), float3(1.0, 0.12, 0.45), saturate(s.y*3.2 + 0.45));
+comp_49=`    sky = lerp(sky, sun*1.1, disc*(s.y > -0.03 ? cut : 1));
+comp_50=`    sky += float3(1.0, 0.25, 0.40)*exp(-length(s)*5)*(0.18 + 0.25*q3);
+comp_51=`    // hills stand against the dusk
+comp_52=`    // their shape changes slowly. Middle notes lift the inner slopes, high notes the outer ones, and low notes all
+comp_53=`    float hill = tex2D(sampler_noise_mq, float2(p.x*0.06 + 0.2, 0.3 + q23)).x*0.17;
+comp_54=`    hill += (tex2D(sampler_noise_mq, float2(p.x*0.20 + 0.6, 0.7 - q23)).y - 0.5)*0.07*(0.3 + q21);
+comp_55=`    hill *= 0.70 + 0.45*q19 + 0.75*lerp(q20, q21, saturate(abs(p.x)*3 - 0.4));
+comp_56=`    hill = max(hill, 0)*saturate(abs(p.x)*3.2 - 0.25);
+comp_57=`    float3 rock = float3(0.05, 0.01, 0.10) + float3(0.9, 0.25, 0.6)*exp(-abs(hill + down)*220);
+comp_58=`    sky = lerp(sky, rock, step(-down, hill));
+comp_59=`    // road: follow the line of sight to the first tile that it meets. Distances are in tiles,
+comp_60=`    // and the eye is 1.26 above the road
+comp_61=`    float ground = 0.48/max(down, 0.0064);
+comp_62=`    float slope = p.x*2.625;
+comp_63=`    slope = abs(slope) < 0.0001 ? 0.0001 : slope;
+comp_64=`    float t = ground*(1 - 0.90/1.26);
+comp_65=`    float2 cell = float2(floor(slope*t), floor(t + q1));
+comp_66=`    float top = 0;
+comp_67=`    float side = 0; // 1 for the front of a tile, 2 for its flank
+comp_68=`    float hit = ground;
+comp_69=`    float came = 0;
+comp_70=`    // Keep the first hit and stop advancing the ray after it reaches a tile or leaves the grid.
+comp_71=`    bool tracing = true;
+comp_72=`    for (int i = 0; i < 24; i++)
+comp_73=`    {
+comp_74=`        tracing = tracing && down > 0 && t <= 12 && (cell.x + 0.5)*sign(slope) <= 9;
+comp_75=`        if (tracing)
+comp_76=`        {
+comp_77=`            top = height(float2(cell.x + 0.5, cell.y + 0.5 - q1), cell.y);
+comp_78=`            if (came > 0 && 1.26*(1 - t/ground) < top)
+comp_79=`            {
+comp_80=`                hit = t;
+comp_81=`                side = came;
+comp_82=`                tracing = false;
+comp_83=`            }
+comp_84=`            else
+comp_85=`            {
+comp_86=`                float nextx = (cell.x + step(0, slope))/slope;
+comp_87=`                float nexty = cell.y + 1 - q1;
+comp_88=`                float next = min(nextx, nexty);
+comp_89=`                hit = ground*(1 - top/1.26);
+comp_90=`                tracing = hit > next;
+comp_91=`                if (tracing)
+comp_92=`                {
+comp_93=`                    hit = ground;
+comp_94=`                    t = next;
+comp_95=`                    came = nextx < nexty ? 2 : 1;
+comp_96=`                    if (nextx < nexty) cell.x += sign(slope); else cell.y += 1;
+comp_97=`                }
+comp_98=`            }
+comp_99=`        }
+comp_100=`    }
+comp_101=`    float z = hit/1.6;
+comp_102=`    float2 at = float2(slope*hit, hit);
+comp_103=`    if (hit >= ground) { cell = float2(floor(at.x), floor(at.y + q1)); top = 0; }
+comp_104=`    float2 f = abs(float2(at.x, at.y + q1) - cell - 0.5);
+comp_105=`    float drop = top - 1.26*(1 - hit/ground); // how far below the top of the tile
+comp_106=`    float2 soft = float2(z*0.012, z*z*0.010) + 0.015;
+comp_107=`    float2 line2 = smoothstep(0.5 - 0.02 - soft, 0.5, f);
+comp_108=`    float edge = max(line2.x, line2.y);
+comp_109=`    float2 centre = float2(cell.x + 0.5, cell.y + 0.5 - q1);
+comp_110=`    float loud = heard(centre);
+comp_111=`    ret = sky;
+comp_112=`    float far = saturate(z*0.075);
+comp_113=`    float3 neon = lerp(float3(0.10, 0.75, 1.0), float3(1.0, 0.15, 0.75), saturate(abs(centre.x)/5));
+comp_114=`    float panel = 1 - smoothstep(0.36, 0.47, max(f.x, f.y));
+comp_115=`    loud = saturate(loud*1.7 - 0.12);
+comp_116=`    // the nearest tiles are large, so they are dimmer: a bright row must not flash as it leaves
+comp_117=`    float3 lit = lerp(neon, float3(1.0, 0.92, 0.80), loud*0.30)*loud*panel*0.95*saturate(0.15 + 0.45*z);
+comp_118=`    // the walls of a raised tile are dark glass, bright along the top and the corners
+comp_119=`    if (side > 0)
+comp_120=`    {
+comp_121=`        float along = side > 1.5 ? f.y : f.x;
+comp_122=`        edge = max(smoothstep(0.48 - soft.x, 0.5, along)*0.6, 1 - smoothstep(0.012, 0.03 + soft.x, drop));
+comp_123=`        lit = neon*(0.05 + 0.40*loud)*exp(-drop*2.5)*(side > 1.5 ? 0.55 : 1)*saturate(0.3 + 0.45*z);
+comp_124=`    }
+comp_125=`    float3 road = float3(0.015, 0.008, 0.04) + (neon*edge*(0.45 + 0.20*q5) + lit)*(1 - far);
+comp_126=`    // the far road sinks into dark haze, under a thin line of light at the horizon
+comp_127=`    road = lerp(road, float3(0.16, 0.03, 0.20), far*far);
+comp_128=`    road += float3(1.0, 0.30, 0.55)*exp(-down*90)*0.5;
+comp_129=`    // the sun glints down the middle
+comp_130=`    road += float3(1.0, 0.30, 0.30)*exp(-p.x*p.x*40)*0.12*(0.6 + q3)*saturate(1 - down*2.0);
+comp_131=`    ret = down > 0 ? road : sky;
+comp_132=`}

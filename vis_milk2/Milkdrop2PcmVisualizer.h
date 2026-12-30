@@ -10,6 +10,8 @@ void ToggleStretch(HWND hwnd);
 void ToggleBorderlessWindow(HWND hwnd);
 void ToggleTransparency(HWND hwnd);
 void RestoreRenderWindowIcon(HWND hwnd);
+enum class MilkRegistrationChange { Unchanged, Added, Updated, Removed };
+LSTATUS SetMilkFileRegistration(bool enable, MilkRegistrationChange& change);
 
 void PrecachePresetShaders(std::wstring& wLine, std::wofstream& compiledList, int& compiledShaders);
 void DeleteShaderCacheDirectory();

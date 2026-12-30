@@ -1,77 +1,177 @@
 [preset00]
 MILKDROP_PRESET_VERSION=201
-PSVERSION=3
-PSVERSION_WARP=3
+PSVERSION=4
+PSVERSION_WARP=4
 PSVERSION_COMP=3
 fRating=5.000
 fWaveAlpha=0.000
 fDecay=0.900
 zoom=1.000
 warp=0.000
-per_frame_1=dt = min(60/fps, 4);
-per_frame_2=// the wheel of glass clicks round on each strong mid note, and glides into place
-per_frame_3=middle = middle + (mid - middle)*(1 - pow(0.96, dt));
-per_frame_4=hit = above(mid, middle*1.10 + 0.05)*above(time, last + 0.9);
-per_frame_5=last = if(hit, time, last);
-per_frame_6=goal = goal + hit*0.523599;
-per_frame_7=turn = turn + (goal - turn)*(1 - pow(0.94, dt));
-per_frame_8=q1 = turn;
-per_frame_9=// each ring glows with its own part of the sound
-per_frame_10=ease = 1 - pow(0.92, dt);
-per_frame_11=low = low + (min(bass_att, 2.2) - low)*ease;
-per_frame_12=q2 = low;
-per_frame_13=centre = centre + (min(mid_att, 2.2) - centre)*ease;
-per_frame_14=q3 = centre;
-per_frame_15=high = high + (min(treb_att, 2.2) - high)*ease;
-per_frame_16=q4 = high;
-per_frame_17=q5 = time*0.05;
-warp_1=`// draw the window: rings of round and pointed panes, held by lead
-warp_2=`shader_body
-warp_3=`{
-warp_4=`    float2 p = (uv_orig - 0.5)*aspect.xy*3.1;
-warp_5=`    float r = length(p);
-warp_6=`    float3 light = 0;
-warp_7=`    float lead = 1;
-warp_8=`    float inner = 0;
-warp_9=`    for (int i = 0; i < 4; i++)
-warp_10=`    {
-warp_11=`        float outer = i == 0 ? 0.24 : (i == 1 ? 0.52 : (i == 2 ? 0.80 : 1.02));
-warp_12=`        float n = i == 0 ? 6 : (i == 1 ? 12 : (i == 2 ? 12 : 36));
-warp_13=`        float a = atan2(p.y, p.x) + q1*(i % 2 == 0 ? 1 : -1)*(i == 0 ? 2 : 1);
-warp_14=`        float cell = a*n/6.2831853;
-warp_15=`        float id = floor(cell);
-warp_16=`        id -= n*floor(id/n);
-warp_17=`        float across = (frac(cell) - 0.5)*6.2831853/n*r;
-warp_18=`        float mid_r = (inner + outer)*0.5;
-warp_19=`        float2 q = float2(across, r - mid_r);
-warp_20=`        float size = min((outer - inner)*0.5, 3.1415927/n*mid_r);
-warp_21=`        // a foil: a circle with four soft lobes
-warp_22=`        float band = i == 0 ? q2 : (i == 1 ? q3 : (i == 2 ? q2 : q4));
-warp_23=`        // the lobes grow deeper as that ring grows louder
-warp_24=`        float lobes = size*(0.72 + 0.04*band + (0.07 + 0.05*band)*cos(4*atan2(q.y, q.x)));
-warp_25=`        float pane = length(q) - lobes;
-warp_26=`        float2 seed = float2(id*0.137 + i*0.31, i*0.173 + 0.05);
-warp_27=`        float3 pick = tex2D(sampler_noise_lq, seed + rand_preset.xy).xyz;
-warp_28=`        float3 ruby = float3(1.0, 0.07, 0.10), cobalt = float3(0.05, 0.16, 1.0), amber = float3(1.0, 0.62, 0.08), leaf = float3(0.06, 0.75, 0.32);
-warp_29=`        float3 tint = i == 0 ? amber : (i == 1 ? lerp(ruby, amber, step(0.62, pick.x)) : (i == 2 ? lerp(cobalt, leaf, step(0.66, pick.y)) : lerp(ruby, cobalt, step(0.5, pick.z))));
-warp_30=`        float3 back = i == 1 ? cobalt*0.55 : ruby*0.55;
-warp_31=`        float inside = step(inner, r)*step(r, outer);
-warp_32=`        float edge = min(min(abs(pane), abs(r - outer)), min(abs(r - inner), 3.1415927/n*r - abs(across)));
-warp_33=`        float3 glass = pane < 0 ? tint : back;
-warp_34=`        light += inside*glass*(0.16 + 0.62*band);
-warp_35=`        lead *= 1 - inside*(1 - smoothstep(0.006, 0.016, edge));
-warp_36=`        inner = outer;
-warp_37=`    }
-warp_38=`    // hand-made glass is uneven, and clouds pass behind it
-warp_39=`    float grain = tex2D(sampler_noise_hq, p*0.5).x;
-warp_40=`    float cloud = tex2D(sampler_noise_mq, p*0.035 + float2(q5*0.10, q5*0.04)).y;
-warp_41=`    light *= (0.55 + 0.8*grain)*(0.35 + 1.15*cloud);
-warp_42=`    ret = lerp(light*lead, tex2D(sampler_main, uv_orig).xyz, 0.6);
-warp_43=`}
-comp_1=`// shafts of coloured light fall from the window through dust
+wavecode_0_enabled=1
+wavecode_0_bSpectrum=1
+wavecode_0_samples=512
+wavecode_0_scaling=1.000
+wavecode_0_smoothing=0.000
+wave_0_per_point1=// this wave draws nothing. It stores the spectrum in gmegabuf(16384) to (16895)
+wave_0_per_point2=k = int(sample*511 + 0.5);
+wave_0_per_point3=gmegabuf(16384 + k) = value1 + value2;
+wave_0_per_point4=x = 0.5; y = 0.5;
+wave_0_per_point5=a = 0;
+per_frame_1=// a tunnel whose walls are rings of stained glass. We fly along it towards a rose window
+per_frame_2=dt = min(60/fps, 4);
+per_frame_3=// four bands of the spectrum, one for each ring of glass, from low notes at the centre to high
+per_frame_4=// notes at the rim. Each is measured partly against its own loudest of late
+per_frame_5=megabuf(20) = 1; megabuf(21) = 4; megabuf(22) = 12; megabuf(23) = 40; megabuf(24) = 200;
+per_frame_6=peak = max(peak*pow(0.975, dt), 0.001);
+per_frame_7=top = 0; n = 0;
+per_frame_8=loop(4,
+per_frame_9=  from = megabuf(20 + n); count = megabuf(21 + n) - from;
+per_frame_10=  now = 0; i = 0;
+per_frame_11=  loop(count, now = now + gmegabuf(16384 + from + i); i = i + 1);
+per_frame_12=  now = max(now, 0)/count;
+per_frame_13=  note = if(equal(n, 1), now, note);
+per_frame_14=  top = max(top, now);
+per_frame_15=  own = max(megabuf(40 + n)*pow(0.975, dt), now);
+per_frame_16=  megabuf(40 + n) = own;
+per_frame_17=  now = min(pow(now/(0.6*own + 0.4*peak), 0.7), 1);
+per_frame_18=  was = megabuf(n);
+per_frame_19=  was = was + (now - was)*(1 - pow(if(above(now, was), 0.80, 0.95), dt));
+per_frame_20=  megabuf(n) = was;
+per_frame_21=  // a ring turns faster while its notes sound, each the other way to its neighbour
+per_frame_22=  megabuf(10 + n) = megabuf(10 + n) + dt/60*(0.03 + 0.45*was)*if(n % 2, -1, 1);
+per_frame_23=  n = n + 1);
+per_frame_24=peak = max(peak, top);
+per_frame_25=q10 = megabuf(0); q11 = megabuf(1); q12 = megabuf(2); q13 = megabuf(3);
+per_frame_26=// the wheel of glass clicks round on each strong middle note, and glides into place
+per_frame_27=hit = above(note, middle*1.3 + 0.001)*above(time, last + 0.9);
+per_frame_28=middle = middle + (note - middle)*(1 - pow(0.96, dt));
+per_frame_29=last = if(hit, time, last);
+per_frame_30=goal = goal + hit*0.523599;
+per_frame_31=turn = turn + (goal - turn)*(1 - pow(0.94, dt));
+per_frame_32=// the glass keeps a little of the last frame, the same share on every screen
+per_frame_33=q16 = pow(0.6, dt);
+per_frame_34=q6 = megabuf(10) + turn*2; q7 = megabuf(11) - turn; q8 = megabuf(12) + turn; q9 = megabuf(13) - turn;
+per_frame_35=// a kick makes the whole window swell a little
+per_frame_36=kick = gmegabuf(16385) + gmegabuf(16386) + gmegabuf(16387);
+per_frame_37=beat = above(kick, 1.65*level + 0.001)*above(time, struck + 0.20);
+per_frame_38=level = level + (kick - level)*(1 - pow(0.96, dt));
+per_frame_39=struck = if(beat, time, struck);
+per_frame_40=pulse = max(pulse*pow(0.9, dt), beat);
+per_frame_41=swell = swell + (pulse - swell)*(1 - pow(0.8, dt));
+per_frame_42=q14 = swell;
+per_frame_43=q5 = time*0.05;
+per_frame_44=// we fly faster with the music, and each kick pushes us on. The pattern of rings repeats after 60 sets
+per_frame_45=all = (megabuf(0) + megabuf(1) + megabuf(2) + megabuf(3))/4;
+per_frame_46=fly = fly + dt/60*(0.13 + 0.20*all + 0.18*swell);
+per_frame_47=fly = fly - 60*above(fly, 60);
+per_frame_48=q15 = fly;
+per_frame_49=// the glass keeps a little of the last frame, which softens its movement
+per_frame_50=q16 = pow(0.25, dt);
+per_frame_51=// a kick sends a band of light from the far end of the tunnel towards us
+per_frame_52=q17 = 9*pow(0.03, min(max(time - struck, 0), 9)) - 0.3;
+per_frame_53=// the tunnel winds
+per_frame_54=q18 = 0.075*sin(time*0.23) + 0.03*sin(time*0.41);
+per_frame_55=q19 = 0.055*sin(time*0.31 + 1);
+per_frame_56=q20 = all;
+warp_1=`// how far a place is inside a foil: a circle with four soft lobes, which grow deeper as the band
+warp_2=`// grows louder. Below 0 is inside
+warp_3=`float foil(float2 q, float size, float band)
+warp_4=`{
+warp_5=`    return length(q) - size*(0.64 + 0.17*band + (0.05 + 0.13*band)*cos(4*atan2(q.y, q.x)));
+warp_6=`}
+warp_7=`// the colour of the glass in ring i: a pane where pane is below 0, and the ground around it elsewhere
+warp_8=`float3 glass(float i, float2 seed, float pane)
+warp_9=`{
+warp_10=`    float3 pick = tex2D(sampler_noise_lq, seed + rand_preset.xy).xyz;
+warp_11=`    float3 ruby = float3(1.0, 0.07, 0.10), cobalt = float3(0.05, 0.16, 1.0), amber = float3(1.0, 0.62, 0.08), leaf = float3(0.06, 0.75, 0.32);
+warp_12=`    float3 tint = i < 0.5 ? amber : (i < 1.5 ? lerp(ruby, amber, step(0.62, pick.x)) : (i < 2.5 ? lerp(cobalt, leaf, step(0.66, pick.y)) : lerp(ruby, cobalt, step(0.5, pick.z))));
+warp_13=`    float3 back = (i > 0.5 && i < 1.5) || i > 2.5 ? cobalt*0.50 : float3(0.309, 0.050, 0.210);
+warp_14=`    return pane < 0 ? tint : back;
+warp_15=`}
+warp_16=`shader_body
+warp_17=`{
+warp_18=`    float2 p = (uv_orig - 0.5)*aspect.xy;
+warp_19=`    // far parts of the tunnel move to one side, so it winds
+warp_20=`    p -= float2(q18, q19)*exp(-length(p)*5);
+warp_21=`    float r = length(p);
+warp_22=`    float around = atan2(p.y, p.x);
+warp_23=`    float pixel = texsize.z*aspect.x;
+warp_24=`    float3 light = 0;
+warp_25=`    float lead = 1;
+warp_26=`    // the wall, which has a radius of 1. deep is the distance along it
+warp_27=`    float deep = 0.30/max(r, 0.01);
+warp_28=`    float far = deep*0.42 + q15;
+warp_29=`    // four rings make a set, as in the window: 0.30, 0.27, 0.25 and 0.18 of its length
+warp_30=`    float set = floor(far);
+warp_31=`    float f = far - set;
+warp_32=`    set -= 60*floor(set/60);
+warp_33=`    float i = step(0.30, f) + step(0.57, f) + step(0.82, f);
+warp_34=`    float from = i < 0.5 ? 0 : (i < 1.5 ? 0.30 : (i < 2.5 ? 0.57 : 0.82));
+warp_35=`    float wide = i < 0.5 ? 0.30 : (i < 1.5 ? 0.27 : (i < 2.5 ? 0.25 : 0.18));
+warp_36=`    float n = i < 0.5 ? 8 : (i < 1.5 ? 10 : (i < 2.5 ? 12 : 16));
+warp_37=`    float band = i < 0.5 ? q10 : (i < 1.5 ? q11 : (i < 2.5 ? q12 : q13));
+warp_38=`    float cell = (around + (i < 0.5 ? q6 : (i < 1.5 ? q7 : (i < 2.5 ? q8 : q9)))*0.6 + set*0.9)*n/6.2831853;
+warp_39=`    float id = floor(cell);
+warp_40=`    id -= n*floor(id/n);
+warp_41=`    // a place on the pane, in the units of the wall
+warp_42=`    float half_wide = wide*0.5/0.42;
+warp_43=`    float half_round = 3.1415927/n;
+warp_44=`    float2 q = float2((frac(cell) - 0.5)*2*half_round, (f - from)/0.42 - half_wide);
+warp_45=`    float pane = foil(q, min(half_wide, half_round), band);
+warp_46=`    // lead between the panes, never thinner than a pixel, and stone ribs between the sets
+warp_47=`    float2 blur = float2(pixel/max(r, 0.01), pixel*deep/max(r, 0.01));
+warp_48=`    float soft = max(blur.x, blur.y*0.6);
+warp_49=`    float edge = min(abs(pane), min(half_round - abs(q.x), half_wide - abs(q.y)));
+warp_50=`    lead = smoothstep(0.012, 0.030 + soft*1.5, edge);
+warp_51=`    float rib = min(f, 1 - f)/0.42;
+warp_52=`    float stone = 1 - smoothstep(0.055, 0.065 + blur.y, rib);
+warp_53=`    // uneven glass, and clouds that pass outside
+warp_54=`    float grain = tex2D(sampler_noise_hq, float2(cos(around), sin(around))*0.35 + far*0.4).x;
+warp_55=`    float cloud = tex2D(sampler_noise_mq, float2(cos(around), sin(around))*0.05 + float2(far*0.05, q5*0.05)).y;
+warp_56=`    light = glass(i, float2(id*0.137 + i*0.31 + set*0.071, i*0.173 + set*0.113 + 0.05), pane)*lead;
+warp_57=`    light *= (0.60 + 0.75*grain)*(0.35 + 1.15*cloud)*(0.62 + 0.22*band);
+warp_58=`    // the band of light from a kick
+warp_59=`    float gone = (deep - q17)*(0.9 + 1.2/(1 + deep));
+warp_60=`    light *= 1 + 0.5*exp(-gone*gone)*q14;
+warp_61=`    // the ribs catch the light on the side that faces the window ahead
+warp_62=`    light = lerp(light, float3(0.16, 0.11, 0.15)*(0.35 + 1.3*step(0.5, f)*(1 + 0.8*exp(-gone*gone)*q14)), stone);
+warp_63=`    // the glow of the window ahead fills the far end, and the nearest wall is darker
+warp_64=`    light = lerp(light, float3(1.0, 0.46, 0.20)*(0.42 + 0.10*q14), 0.50*saturate((deep - 1.2)*0.30)*saturate((deep - 1.2)*0.30));
+warp_65=`    light *= 0.55 + 0.45*saturate(deep - 0.30);
+warp_66=`    // the rose window at the end
+warp_67=`    float end = 0.092*(1 + 0.05*q14);
+warp_68=`    if (r < end)
+warp_69=`    {
+warp_70=`        float2 e = p/end;
+warp_71=`        float re = length(e);
+warp_72=`        float3 rose = 0;
+warp_73=`        float bars = 1;
+warp_74=`        float inner = 0;
+warp_75=`        for (int k = 0; k < 3; k++)
+warp_76=`        {
+warp_77=`            float outer = k == 0 ? 0.30 : (k == 1 ? 0.64 : 0.97);
+warp_78=`            float m = k == 0 ? 6 : 12;
+warp_79=`            float c = (around + (k == 0 ? q6 : (k == 1 ? q7 : q8)))*m/6.2831853;
+warp_80=`            float id2 = floor(c);
+warp_81=`            id2 -= m*floor(id2/m);
+warp_82=`            float mid_r = (inner + outer)*0.5;
+warp_83=`            float across = (frac(c) - 0.5)*6.2831853/m*re;
+warp_84=`            float pane2 = foil(float2(across, re - mid_r), min((outer - inner)*0.5, 3.1415927/m*mid_r), k == 0 ? q10 : (k == 1 ? q11 : q12));
+warp_85=`            float inside = step(inner, re)*step(re, outer);
+warp_86=`            rose += inside*glass(k, float2(id2*0.137 + k*0.31, k*0.173 + 0.05), pane2);
+warp_87=`            float edge2 = min(abs(pane2), min(abs(re - outer), abs(re - inner)));
+warp_88=`            bars *= 1 - inside*(1 - smoothstep(0.012, 0.03 + pixel*1.5/end, edge2));
+warp_89=`            inner = outer;
+warp_90=`        }
+warp_91=`        light = lerp(light, rose*bars*1.15 + float3(0.06, 0.03, 0.01), 1 - smoothstep(end - pixel*2, end, r));
+warp_92=`    }
+warp_93=`    ret = lerp(light, tex2D(sampler_main, uv_orig).xyz, q16);
+warp_94=`}
+comp_1=`// shafts of coloured light stream from the far end of the tunnel through dust
 comp_2=`shader_body
 comp_3=`{
-comp_4=`    float2 from = float2(0.5 + 0.18*sin(q5*2.1), 0.32);
+comp_4=`    float2 from = 0.5 + float2(q18, q19)/aspect.xy;
 comp_5=`    float2 way = (from - uv)*0.075;
 comp_6=`    float2 at = uv;
 comp_7=`    float3 beam = 0;
@@ -80,9 +180,14 @@ comp_9=`    for (int i = 0; i < 10; i++)
 comp_10=`    {
 comp_11=`        at += way;
 comp_12=`        beam += GetBlur1(at)*fade;
-comp_13=`        fade *= 0.88;
+comp_13=`        fade *= 0.90;
 comp_14=`    }
-comp_15=`    float dust = tex2D(sampler_noise_mq, (uv - 0.5)*aspect.xy*0.12 + float2(q5*0.10, -q5*0.16)).x;
-comp_16=`    ret = tex2D(sampler_main, uv).xyz*1.35 + beam*0.24*(0.5 + dust);
-comp_17=`    ret += float3(0.012, 0.011, 0.018);
-comp_18=`}
+comp_15=`    float2 p = (uv - from)*aspect.xy;
+comp_16=`    float r = length(p);
+comp_17=`    // dust drifts towards us
+comp_18=`    float2 ray = p/max(r, 0.001);
+comp_19=`    float dust = tex3D(sampler_noisevol_hq, float3(ray*0.9, 0.04/max(r, 0.03) + q15*0.25)).x;
+comp_20=`    ret = tex2D(sampler_main, uv).xyz*1.25 + beam*0.15*(0.25 + 1.3*dust);
+comp_21=`    ret += float3(1.0, 0.55, 0.25)*exp(-r*r*60)*(0.10 + 0.08*q14);
+comp_22=`    ret += float3(0.012, 0.011, 0.018);
+comp_23=`}
