@@ -1984,7 +1984,7 @@ unsigned __stdcall DoShaderPrecache(void* param) {
         auto start = std::chrono::high_resolution_clock::now();
 
         // Set UTF-8 locale for the output stream
-        compiledList.imbue(std::locale(std::locale::empty(), new std::codecvt_utf8<wchar_t>));
+        compiledList.imbue(std::locale(std::locale::classic(), new std::codecvt_utf8<wchar_t>));
 
         while (std::getline(file, line)) {
             if (shaderPrecacheCancel.load())
