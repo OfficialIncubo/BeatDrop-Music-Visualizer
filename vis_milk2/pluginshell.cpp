@@ -2534,11 +2534,9 @@ int CPluginShell::PluginRender(unsigned char *pWaveL, unsigned char *pWaveR)//, 
 	// SPOUT
 	// Allow render when minimized
 	// if (m_hidden || m_resizing)
-	if (m_resizing)
-	{
-		Sleep(30);
-		return true;
-	}
+	// Frames are drawn during a drag or resize too (the window procedure
+	// calls in from a timer); the back buffer keeps its size until the
+	// drag ends and is stretched to the window meanwhile.
 
 	// test for lost device
 	// (this happens when device is fullscreen & user alt-tabs away,

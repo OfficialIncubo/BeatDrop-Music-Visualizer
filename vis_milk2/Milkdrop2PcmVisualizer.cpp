@@ -1294,6 +1294,8 @@ void ToggleBorderlessWindow(HWND hwnd)
     }
 }
 
+void RenderFrame();
+
 LRESULT CALLBACK StaticWndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
 
 	 switch(uMsg) {
@@ -1574,8 +1576,28 @@ LRESULT CALLBACK StaticWndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lPara
             return 0;
         }
 
+        // While the user drags or sizes the window, Windows runs its own
+        // message loop on this thread and the render loop below does not get
+        // a turn. A timer keeps the picture moving until the drag ends.
+        case WM_ENTERSIZEMOVE:
+            SetTimer(hWnd, BEATDROP_TIMER_MOVE_RENDER, USER_TIMER_MINIMUM, NULL);
+            return g_plugin.PluginShellWindowProc(hWnd, uMsg, wParam, lParam);
+
+        case WM_EXITSIZEMOVE:
+            KillTimer(hWnd, BEATDROP_TIMER_MOVE_RENDER);
+            return g_plugin.PluginShellWindowProc(hWnd, uMsg, wParam, lParam);
+
         case WM_TIMER:
         {
+            if (wParam == BEATDROP_TIMER_MOVE_RENDER)
+            {
+                if (pD3DDevice)
+                {
+                    GetAudioBuf(pcmLeftIn, pcmRightIn, SAMPLE_SIZE);
+                    RenderFrame();
+                }
+                return 0;
+            }
             if (wParam == BEATDROP_TIMER_RIGHT_CLICK_MENU)
             {
                 KillTimer(hWnd, BEATDROP_TIMER_RIGHT_CLICK_MENU);
