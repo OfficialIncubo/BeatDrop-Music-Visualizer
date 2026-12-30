@@ -39,6 +39,21 @@ namespace
 // {6B1D7A52-3C0E-4E0B-9A54-2F0D6C5E1B11}
 const GUID kWrapper = { 0x6b1d7a52, 0x3c0e, 0x4e0b, { 0x9a, 0x54, 0x2f, 0x0d, 0x6c, 0x5e, 0x1b, 0x11 } };
 
+// Direct3D 9Ex wants the display mode spelled out for exclusive full screen, and
+// none for a window.
+D3DDISPLAYMODEEX* FullscreenMode(const D3DPRESENT_PARAMETERS& pp, D3DDISPLAYMODEEX& mode)
+{
+    if (pp.Windowed) return nullptr;
+    mode = {};
+    mode.Size = sizeof(mode);
+    mode.Width = pp.BackBufferWidth;
+    mode.Height = pp.BackBufferHeight;
+    mode.RefreshRate = pp.FullScreen_RefreshRateInHz;
+    mode.Format = pp.BackBufferFormat;
+    mode.ScanLineOrdering = D3DSCANLINEORDERING_PROGRESSIVE;
+    return &mode;
+}
+
 template <class T, class R> T* WrapperOf(R* raw)
 {
     if (!raw) return nullptr;
@@ -48,6 +63,9 @@ template <class T, class R> T* WrapperOf(R* raw)
 }
 template <class R> void Remember(R* raw, void* wrapper) { raw->SetPrivateData(kWrapper, &wrapper, sizeof(wrapper), 0); }
 template <class R> void Forget(R* raw) { if (raw) raw->FreePrivateData(kWrapper); }
+// Held while a wrapper is looked up or removed, so that one being destroyed on
+// another thread is neither handed out again nor allowed to erase its successor.
+std::mutex g_wrapperLock;
 
 class NineDevice;
 class NineTexture;
@@ -69,9 +87,10 @@ public:
 NineSurface* SurfaceFor(IDirect3DSurface9* raw, NineTexture* owner = nullptr, UINT level = 0)
 {
     if (!raw) return nullptr;
-    if (NineSurface* known = WrapperOf<NineSurface>(raw))
+    std::lock_guard<std::mutex> lock(g_wrapperLock);
+    NineSurface* known = WrapperOf<NineSurface>(raw);
+    if (known && known->TryAddRef())
     {
-        known->AddRef();
         raw->Release();
         return known;
     }
@@ -102,11 +121,14 @@ public:
     HRESULT UnlockRect(UINT level) override;
     HRESULT ReadBack(UINT, std::vector<BYTE>&, UINT&) override { return E_NOTIMPL; }
     void GenerateMipSubLevels() override { raw->GenerateMipSubLevels(); }
-    void DropCpuCopy() override { twin.Reset(); }
+    // The twin is the only copy a later lock could start from (a plain texture in
+    // video memory cannot be read back), so it is kept, as the managed pool did.
+    void DropCpuCopy() override {}
     NineDevice* nine;
     ComPtr<IDirect3DTexture9> raw;
     ComPtr<IDirect3DTexture9> twin;
     bool direct;        // locks go straight to the texture
+    bool target;        // a render target: locked through a copy read back from the GPU
     bool readOnlyLock = false;
 };
 
@@ -195,7 +217,8 @@ public:
     HRESULT Reset(D3DPRESENT_PARAMETERS* parameters) override
     {
         if (!parameters) return D3DERR_INVALIDCALL;
-        const HRESULT hr = dev->ResetEx(parameters, nullptr);
+        D3DDISPLAYMODEEX mode;
+        const HRESULT hr = dev->ResetEx(parameters, FullscreenMode(*parameters, mode));
         if (SUCCEEDED(hr)) pp = *parameters;
         return hr;
     }
@@ -230,8 +253,8 @@ public:
         ComPtr<IDirect3DBaseTexture9> raw;
         const HRESULT hr = dev->GetTexture(stage, &raw);
         if (FAILED(hr) || !raw) return hr;
-        *texture = WrapperOf<DX11BaseTexture>(raw.Get());
-        if (*texture) (*texture)->AddRef();
+        DX11BaseTexture* known = WrapperOf<DX11BaseTexture>(raw.Get());
+        if (known && known->TryAddRef()) *texture = known;
         return D3D_OK;
     }
     HRESULT SetFVF(DWORD fvf) override { return dev->SetFVF(fvf); }
@@ -396,8 +419,11 @@ public:
         if (!texture) return D3DERR_INVALIDCALL;
         *texture = nullptr;
         ComPtr<IDirect3DVolumeTexture9> raw;
-        const HRESULT hr = dev->CreateVolumeTexture(width, height, depth, levels, usage, format,
-            pool == D3DPOOL_MANAGED ? D3DPOOL_DEFAULT : pool, &raw, shared);
+        // No managed pool on Direct3D 9Ex. A managed volume texture is filled by
+        // locking it, which the default pool allows only for a dynamic one.
+        const bool managed = pool == D3DPOOL_MANAGED;
+        const HRESULT hr = dev->CreateVolumeTexture(width, height, depth, levels, managed ? (usage | D3DUSAGE_DYNAMIC) : usage, format,
+            managed ? D3DPOOL_DEFAULT : pool, &raw, shared);
         if (FAILED(hr)) return hr;
         NineVolumeTexture* made = new NineVolumeTexture();
         made->raw = raw;
@@ -493,8 +519,7 @@ public:
         std::lock_guard<std::mutex> lock(shaderLock);
         auto found = shaders.find(raw);
         if (found == shaders.end()) return nullptr;
-        found->second->AddRef();
-        return found->second;
+        return found->second->TryAddRef() ? found->second : nullptr; // not one that is being destroyed
     }
 };
 
@@ -508,7 +533,10 @@ NineSurface::NineSurface(IDirect3DSurface9* surface, NineTexture* texture, UINT 
 }
 NineSurface::~NineSurface()
 {
-    Forget(raw.Get());
+    {
+        std::lock_guard<std::mutex> lock(g_wrapperLock);
+        if (WrapperOf<NineSurface>(raw.Get()) == this) Forget(raw.Get()); // a newer wrapper may have taken the place
+    }
     if (owner) owner->Release();
 }
 HRESULT NineSurface::LockRect(D3DLOCKED_RECT* locked, const RECT* rect, DWORD flags)
@@ -529,17 +557,29 @@ NineTexture::NineTexture(NineDevice* device, IDirect3DTexture9* texture, DWORD u
     m_width = desc.Width;
     m_height = desc.Height;
     m_pool = pool;
-    direct = pool != D3DPOOL_DEFAULT || (usage & (D3DUSAGE_DYNAMIC | D3DUSAGE_RENDERTARGET)) != 0;
+    // Direct3D 9 refuses a lock on a render target, so that goes through the twin too.
+    target = (usage & D3DUSAGE_RENDERTARGET) != 0;
+    direct = !target && (pool != D3DPOOL_DEFAULT || (usage & D3DUSAGE_DYNAMIC) != 0);
     Remember(raw.Get(), static_cast<DX11BaseTexture*>(this));
 }
 HRESULT NineTexture::LockRect(UINT level, D3DLOCKED_RECT* locked, const RECT* rect, DWORD flags)
 {
     if (!locked) return D3DERR_INVALIDCALL;
     if (direct) return raw->LockRect(level, locked, rect, flags);
+    if (target && level != 0) return D3DERR_INVALIDCALL; // only the top level of a render target is read
     if (!twin)
     {
-        const HRESULT hr = nine->dev->CreateTexture(m_width, m_height, (m_usage & D3DUSAGE_AUTOGENMIPMAP) ? 1 : m_levels, 0, m_format,
+        const HRESULT hr = nine->dev->CreateTexture(m_width, m_height, (target || (m_usage & D3DUSAGE_AUTOGENMIPMAP)) ? 1 : m_levels, 0, m_format,
             D3DPOOL_SYSTEMMEM, &twin, nullptr);
+        if (FAILED(hr)) return hr;
+    }
+    if (target && !(flags & D3DLOCK_DISCARD))
+    {
+        // What was drawn is only on the GPU: fetch it into the twin first.
+        ComPtr<IDirect3DSurface9> from, to;
+        HRESULT hr = raw->GetSurfaceLevel(0, &from);
+        if (SUCCEEDED(hr)) hr = twin->GetSurfaceLevel(0, &to);
+        if (SUCCEEDED(hr)) hr = nine->dev->GetRenderTargetData(from.Get(), to.Get());
         if (FAILED(hr)) return hr;
     }
     readOnlyLock = (flags & D3DLOCK_READONLY) != 0;
@@ -552,8 +592,18 @@ HRESULT NineTexture::UnlockRect(UINT level)
     HRESULT hr = twin->UnlockRect(level);
     if (SUCCEEDED(hr) && !readOnlyLock)
     {
-        twin->AddDirtyRect(nullptr);
-        hr = nine->dev->UpdateTexture(twin.Get(), raw.Get());
+        if (target)
+        {
+            ComPtr<IDirect3DSurface9> from, to;
+            hr = twin->GetSurfaceLevel(0, &from);
+            if (SUCCEEDED(hr)) hr = raw->GetSurfaceLevel(0, &to);
+            if (SUCCEEDED(hr)) hr = nine->dev->UpdateSurface(from.Get(), nullptr, to.Get(), nullptr);
+        }
+        else
+        {
+            twin->AddDirtyRect(nullptr);
+            hr = nine->dev->UpdateTexture(twin.Get(), raw.Get());
+        }
     }
     return hr;
 }
@@ -606,7 +656,8 @@ HRESULT DX9CreateDevice(HWND window, UINT width, UINT height, UINT adapterOrdina
     DWORD behavior = D3DCREATE_MULTITHREADED;
     behavior |= caps.VertexProcessingCaps != 0 ? D3DCREATE_HARDWARE_VERTEXPROCESSING : D3DCREATE_SOFTWARE_VERTEXPROCESSING;
     ComPtr<IDirect3DDevice9Ex> dev;
-    hr = d3d->CreateDeviceEx(adapter, D3DDEVTYPE_HAL, window, behavior, &pp, nullptr, &dev);
+    D3DDISPLAYMODEEX mode;
+    hr = d3d->CreateDeviceEx(adapter, D3DDEVTYPE_HAL, window, behavior, &pp, FullscreenMode(pp, mode), &dev);
     if (FAILED(hr)) return hr;
 
     NineDevice* device = new NineDevice();
@@ -692,9 +743,12 @@ HRESULT DX9ReadSurface(DX11Surface* surface, std::vector<BYTE>& pixels, UINT& wi
         desc.Format = D3DFMT_A8R8G8B8;
     }
     ComPtr<IDirect3DSurface9> memory;
-    hr = dev->CreateOffscreenPlainSurface(desc.Width, desc.Height, desc.Format, D3DPOOL_SYSTEMMEM, &memory, nullptr);
-    if (SUCCEEDED(hr) && desc.Pool == D3DPOOL_SYSTEMMEM) memory = readable;
-    else if (SUCCEEDED(hr)) hr = dev->GetRenderTargetData(readable.Get(), memory.Get());
+    if (desc.Pool == D3DPOOL_SYSTEMMEM && readable == source->raw) memory = readable; // already readable as it is
+    else
+    {
+        hr = dev->CreateOffscreenPlainSurface(desc.Width, desc.Height, desc.Format, D3DPOOL_SYSTEMMEM, &memory, nullptr);
+        if (SUCCEEDED(hr)) hr = dev->GetRenderTargetData(readable.Get(), memory.Get());
+    }
     D3DLOCKED_RECT locked = {};
     if (SUCCEEDED(hr)) hr = memory->LockRect(&locked, nullptr, D3DLOCK_READONLY);
     if (FAILED(hr)) return hr;

@@ -34,6 +34,7 @@ OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 //
 
 
+#include <vector>
 #include "plugin.h"
 #include "unicode_text.h"
 #include "MediaTexture.h"
@@ -3074,8 +3075,32 @@ static bool CopyShapeFeedback(DX11Device* device, DX11Texture* feedback,
             0x03000042, 0x800f0800, 0x90e40000, 0xa0e40800, // texld oC0, v0, s0
             0x0000ffff,
         };
-        if (FAILED(device->CreatePixelShader(copyCode, &shader.p)))
-            return false;
+        if (DX11UsingDirect3D9())
+        {
+            if (FAILED(device->CreatePixelShader(copyCode, &shader.p)))
+                return false;
+        }
+        else
+        {
+            // That bytecode is Direct3D 9's; Direct3D 11 gets the same one-line
+            // shader compiled for it, once.
+            static const char copySource[] = "sampler2D s:register(s0);float4 main(float2 uv:TEXCOORD0):COLOR0{return tex2D(s,uv);}";
+            static std::vector<DWORD> compiled;
+            if (compiled.empty())
+            {
+                DX11Blob* blob = nullptr;
+                DX11Blob* errors = nullptr;
+                if (SUCCEEDED(DX11CompileShader(copySource, sizeof(copySource) - 1, nullptr, nullptr, "main", "ps_3_0", 0, &blob, &errors, nullptr)) && blob)
+                {
+                    const DWORD* words = static_cast<const DWORD*>(blob->GetBufferPointer());
+                    compiled.assign(words, words + (blob->GetBufferSize() + 3) / 4);
+                }
+                if (blob) blob->Release();
+                if (errors) errors->Release();
+            }
+            if (compiled.empty() || FAILED(device->CreatePixelShader(compiled.data(), &shader.p)))
+                return false;
+        }
     }
 
     if (FAILED(device->SetRenderTarget(0, destination)))

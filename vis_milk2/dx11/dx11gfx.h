@@ -72,6 +72,15 @@ class DX11Unknown
 {
 public:
     ULONG AddRef() { return static_cast<ULONG>(InterlockedIncrement(&m_refs)); }
+    // For a cache that keeps a pointer without a reference: adds one unless the
+    // count has already reached zero, which means the object is being destroyed
+    // on another thread and must not be handed out again.
+    bool TryAddRef()
+    {
+        for (LONG refs = m_refs; refs > 0; refs = m_refs)
+            if (InterlockedCompareExchange(&m_refs, refs + 1, refs) == refs) return true;
+        return false;
+    }
     ULONG Release()
     {
         const LONG refs = InterlockedDecrement(&m_refs);
@@ -112,6 +121,7 @@ protected:
     bool m_autoMips = false;   // the mip chain is derived from level 0
     bool m_mipsDirty = false;  // level 0 changed since the chain was built
     std::vector<std::vector<BYTE>> m_shadow; // CPU copies of locked levels
+    bool m_hasContent = false;  // the GPU copy holds something a lock must preserve
 };
 
 class DX11Texture : public DX11BaseTexture
@@ -139,7 +149,6 @@ protected:
     UINT m_width = 0, m_height = 0;
     D3DPOOL m_pool = D3DPOOL_DEFAULT;
     bool m_mapped = false;      // the lock in progress maps a staging texture
-    bool m_hasContent = false;  // the GPU copy holds something a lock must preserve
     bool m_lockReadOnly = false;
     DX11Surface* m_surface = nullptr; // cached level-0 surface, not owning
 };
@@ -376,7 +385,10 @@ public:
     virtual HRESULT GetBackBuffer(UINT chain, UINT buffer, int type, DX11Surface** surface);
     virtual HRESULT CreateStateBlock(int type, DX11StateBlock** block);
     // Between these two calls, state changes are recorded instead of applied;
-    // the resulting block captures and restores just those states.
+    // the resulting block captures and restores just those states. Only render
+    // states, texture stage states and sampler states are recorded: textures,
+    // shaders, streams and the rest are applied at once and are not part of
+    // the block.
     virtual HRESULT BeginStateBlock();
     virtual HRESULT EndStateBlock(DX11StateBlock** block);
     virtual void SetConstantBytes(bool vertex, UINT offset, const void* data, UINT bytes);
@@ -419,6 +431,12 @@ enum { DX11_RENDERER_D3D11 = 11, DX11_RENDERER_D3D9 = 9 };
 void DX11SetRenderer(int renderer);
 int DX11GetRenderer();
 inline bool DX11UsingDirect3D9() { return DX11GetRenderer() == DX11_RENDERER_D3D9; }
+// d3dcompiler_47.dll is delay-loaded: true when Windows or the package has it.
+// Checked before every call into it, since a missing one would otherwise end
+// the program at the first compile.
+bool DX11CompilerPresent();
+// True when d3d11.dll and a dxgi.dll with CreateDXGIFactory1 can be loaded.
+bool DX11GraphicsRuntimePresent();
 // "dx11shader3" or "dx9shader3": compiled shaders of one renderer mean nothing to the other.
 const char* DX11ShaderCacheExtension();
 

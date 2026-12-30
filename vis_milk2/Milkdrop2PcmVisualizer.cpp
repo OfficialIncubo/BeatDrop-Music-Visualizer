@@ -1,6 +1,7 @@
 #ifdef BEATDROP_BUILD_CRASH_LINE_MAP
 #define NOMINMAX
 #include <windows.h>
+#include <shellapi.h>
 #include <dbghelp.h>
 #include <algorithm>
 #include <cstdint>
@@ -1082,9 +1083,16 @@ void InitD3d(HWND hwnd, int width, int height) {
 	// The renderer comes from beatdrop.ini (nRenderer=11 or 9); -dx9 or -dx11
 	// on the command line overrides it for this run.
 	int renderer = g_plugin.m_nRenderer == 9 ? DX11_RENDERER_D3D9 : DX11_RENDERER_D3D11;
-	const wchar_t* commandLine = GetCommandLineW();
-	if (wcsstr(commandLine, L"-dx9")) renderer = DX11_RENDERER_D3D9;
-	else if (wcsstr(commandLine, L"-dx11")) renderer = DX11_RENDERER_D3D11;
+	// Whole arguments only: a folder or program name that happens to contain
+	// "-dx9" must not choose the renderer.
+	int argumentCount = 0;
+	if (LPWSTR* arguments = CommandLineToArgvW(GetCommandLineW(), &argumentCount)) {
+		for (int i = 1; i < argumentCount; i++) {
+			if (!_wcsicmp(arguments[i], L"-dx9")) { renderer = DX11_RENDERER_D3D9; break; }
+			if (!_wcsicmp(arguments[i], L"-dx11")) { renderer = DX11_RENDERER_D3D11; break; }
+		}
+		LocalFree(arguments);
+	}
 	DX11SetRenderer(renderer);
 
 	HRESULT Hr = DX11Device::Create(hwnd, width, height, adapterId, &pD3DDevice);
@@ -1591,10 +1599,15 @@ LRESULT CALLBACK StaticWndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lPara
         {
             if (wParam == BEATDROP_TIMER_MOVE_RENDER)
             {
-                if (pD3DDevice)
+                // A message box opened inside a frame runs its own message loop,
+                // which would bring this timer back in while the frame is still open.
+                static bool inMoveRender = false;
+                if (pD3DDevice && !inMoveRender)
                 {
+                    inMoveRender = true;
                     GetAudioBuf(pcmLeftIn, pcmRightIn, SAMPLE_SIZE);
                     RenderFrame();
+                    inMoveRender = false;
                 }
                 return 0;
             }

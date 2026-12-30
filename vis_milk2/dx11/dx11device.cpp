@@ -57,6 +57,10 @@ namespace
         return present;
     }
 
+}
+bool DX11GraphicsRuntimePresent() { return DX11RuntimePresent(); }
+namespace
+{
     void EnumerateOutputs(std::vector<OutputEntry>& list)
     {
         if (!DX11RuntimePresent()) return;
@@ -85,7 +89,7 @@ namespace
         if (entry.output) entry.output->GetDesc(&output);
         WideCharToMultiByte(CP_ACP, 0, adapter.Description, -1, identifier->Description, MAX_DEVICE_IDENTIFIER_STRING - 1, nullptr, nullptr);
         WideCharToMultiByte(CP_ACP, 0, output.DeviceName, -1, identifier->DeviceName, sizeof(identifier->DeviceName) - 1, nullptr, nullptr);
-        strcpy_s(identifier->Driver, "Direct3D 11");
+        strcpy_s(identifier->Driver, DX11UsingDirect3D9() ? "Direct3D 9" : "Direct3D 11");
         identifier->VendorId = adapter.VendorId;
         identifier->DeviceId = adapter.DeviceId;
         identifier->SubSysId = adapter.SubSysId;
@@ -169,7 +173,8 @@ HRESULT DX11Device::Create(HWND window, UINT width, UINT height, UINT adapterOrd
 
     // d3d11.dll and dxgi.dll are delay-loaded; without them (Windows Vista before
     // its platform update) the caller falls back to the Direct3D 9 renderer.
-    if (!DX11RuntimePresent()) return D3DERR_NOTAVAILABLE;
+    // Nothing can be drawn here without the shader compiler either.
+    if (!DX11RuntimePresent() || !DX11CompilerPresent()) return D3DERR_NOTAVAILABLE;
 
     std::vector<OutputEntry> outputs;
     EnumerateOutputs(outputs);
@@ -1051,11 +1056,12 @@ namespace
         return created.Get();
     }
 
-    ID3D11RasterizerState* RasterState(DX11DeviceImpl* p, bool screenSpace)
+    ID3D11RasterizerState* RasterState(DX11DeviceImpl* p, bool screenSpace, bool points)
     {
         const DWORD* rs = p->state.rs;
         const UINT fill = rs[D3DRS_FILLMODE] == D3DFILL_SOLID ? 0 : 1;
-        const UINT cull = rs[D3DRS_CULLMODE] == D3DCULL_CW ? 1 : rs[D3DRS_CULLMODE] == D3DCULL_CCW ? 2 : 0;
+        // Points have no facing in Direct3D 9, so the quads that stand in for large ones are never culled.
+        const UINT cull = points ? 0 : rs[D3DRS_CULLMODE] == D3DCULL_CW ? 1 : rs[D3DRS_CULLMODE] == D3DCULL_CCW ? 2 : 0;
         const UINT scissor = rs[D3DRS_SCISSORTESTENABLE] ? 1 : 0;
         const UINT key = fill | (cull << 1) | (scissor << 3) | ((screenSpace ? 1u : 0u) << 4);
         auto found = p->rasterStates.find(key);
@@ -1155,7 +1161,7 @@ HRESULT DX11DeviceImpl::PrepareDraw(D3DPRIMITIVETYPE type, bool& expandPoints)
     context->OMSetDepthStencilState(noDepth.Get(), 0);
     if (targetTexture->m_autoMips) targetTexture->m_mipsDirty = true;
 
-    context->RSSetState(RasterState(this, layout->rhw));
+    context->RSSetState(RasterState(this, layout->rhw, expandPoints));
     // Direct3D 9 put pixel centres on whole numbers, Direct3D 11 on halves.
     // Shifting the viewport half a pixel keeps every texel offset the renderer
     // and the presets compute exactly where it was.
@@ -1423,6 +1429,7 @@ HRESULT DX11Device::StretchRect(DX11Surface* source, const RECT* sourceRect, DX1
     const bool sameSize = sr.right - sr.left == dr.right - dr.left && sr.bottom - sr.top == dr.bottom - dr.top;
     if (to->m_autoMips) to->m_mipsDirty = true;
     to->m_shadow.clear();
+    to->m_hasContent = true; // a later lock must read this back, not start from nothing
     if (sameSize && from->DxgiFormat() == to->DxgiFormat())
     {
         ID3D11ShaderResourceView* none[DX11_STAGES] = {};
@@ -1444,6 +1451,7 @@ HRESULT DX11Device::GetRenderTargetData(DX11Surface* target, DX11Surface* dest)
     if (from->Width() != to->Width() || from->Height() != to->Height() || from->DxgiFormat() != to->DxgiFormat()) return D3DERR_INVALIDCALL;
     DX11Lock lock(m_impl);
     to->m_shadow.clear();
+    to->m_hasContent = true;
     m_impl->context->CopySubresourceRegion(to->Resource(), 0, 0, 0, 0, from->Resource(), 0, nullptr);
     return D3D_OK;
 }

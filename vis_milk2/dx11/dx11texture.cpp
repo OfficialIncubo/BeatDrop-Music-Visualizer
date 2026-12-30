@@ -94,6 +94,16 @@ HRESULT DX11Device::CreateTexture(UINT width, UINT height, UINT levels, DWORD us
         t->m_resource = opened;
         t->m_levels = desc.MipLevels;
         t->m_usage = (desc.BindFlags & D3D11_BIND_RENDER_TARGET) ? D3DUSAGE_RENDERTARGET : 0;
+        // Some senders share a typeless texture. A view of one needs the type
+        // named, and the rest of the layer wants the typed format too.
+        const DXGI_FORMAT typed =
+            desc.Format == DXGI_FORMAT_R8G8B8A8_TYPELESS ? DXGI_FORMAT_R8G8B8A8_UNORM :
+            desc.Format == DXGI_FORMAT_B8G8R8A8_TYPELESS ? DXGI_FORMAT_B8G8R8A8_UNORM :
+            desc.Format == DXGI_FORMAT_B8G8R8X8_TYPELESS ? DXGI_FORMAT_B8G8R8X8_UNORM :
+            desc.Format == DXGI_FORMAT_R10G10B10A2_TYPELESS ? DXGI_FORMAT_R10G10B10A2_UNORM :
+            desc.Format == DXGI_FORMAT_R16G16B16A16_TYPELESS ? DXGI_FORMAT_R16G16B16A16_FLOAT : desc.Format;
+        const bool typeless = typed != desc.Format;
+        desc.Format = typed;
         t->m_dxgiFormat = desc.Format;
         t->m_format = desc.Format == DXGI_FORMAT_B8G8R8X8_UNORM ? D3DFMT_X8R8G8B8 : desc.Format == DXGI_FORMAT_R8G8B8A8_UNORM ? D3DFMT_A8B8G8R8 :
             desc.Format == DXGI_FORMAT_R16G16B16A16_FLOAT ? D3DFMT_A16B16G16R16F : desc.Format == DXGI_FORMAT_R32G32B32A32_FLOAT ? D3DFMT_A32B32G32R32F :
@@ -102,8 +112,16 @@ HRESULT DX11Device::CreateTexture(UINT width, UINT height, UINT levels, DWORD us
         t->m_height = desc.Height;
         t->m_pool = pool;
         t->m_hasContent = true;
-        if (desc.BindFlags & D3D11_BIND_SHADER_RESOURCE) hr = device->CreateShaderResourceView(opened.Get(), nullptr, &t->m_view);
-        if (SUCCEEDED(hr) && (desc.BindFlags & D3D11_BIND_RENDER_TARGET)) hr = device->CreateRenderTargetView(opened.Get(), nullptr, &t->m_target);
+        D3D11_SHADER_RESOURCE_VIEW_DESC viewDesc = {};
+        viewDesc.Format = typed;
+        viewDesc.ViewDimension = D3D11_SRV_DIMENSION_TEXTURE2D;
+        viewDesc.Texture2D.MipLevels = desc.MipLevels ? desc.MipLevels : 1;
+        D3D11_RENDER_TARGET_VIEW_DESC targetDesc = {};
+        targetDesc.Format = typed;
+        targetDesc.ViewDimension = D3D11_RTV_DIMENSION_TEXTURE2D;
+        if (desc.BindFlags & D3D11_BIND_SHADER_RESOURCE) hr = device->CreateShaderResourceView(opened.Get(), typeless ? &viewDesc : nullptr, &t->m_view);
+        if (SUCCEEDED(hr) && (desc.BindFlags & D3D11_BIND_RENDER_TARGET))
+            hr = device->CreateRenderTargetView(opened.Get(), typeless ? &targetDesc : nullptr, &t->m_target);
         if (FAILED(hr))
         {
             t->Release();
@@ -298,9 +316,8 @@ HRESULT DX11Texture::GetSurfaceLevel(UINT level, DX11Surface** surface)
     *surface = nullptr;
     if (level != 0) return D3DERR_INVALIDCALL; // only the top level is ever drawn to or copied
     DX11Lock lock(m_device->Impl());
-    if (m_surface)
+    if (m_surface && m_surface->TryAddRef()) // not one whose last reference has just gone on another thread
     {
-        m_surface->AddRef();
         *surface = m_surface;
         return D3D_OK;
     }
@@ -329,9 +346,12 @@ HRESULT DX11Texture::ReadBack(UINT level, std::vector<BYTE>& pixels, UINT& pitch
     desc.SampleDesc.Count = 1;
     desc.Usage = D3D11_USAGE_STAGING;
     desc.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
-    ComPtr<ID3D11Texture2D> staging;
-    HRESULT hr = device->CreateTexture2D(&desc, nullptr, &staging);
+    // The top level is read again and again (screenshots, recording), so its
+    // staging copy is kept; the other levels are rare and get one for the call.
+    ComPtr<ID3D11Texture2D> staging = level == 0 ? m_staging : nullptr;
+    HRESULT hr = staging ? S_OK : device->CreateTexture2D(&desc, nullptr, &staging);
     if (FAILED(hr)) return hr;
+    if (level == 0) m_staging = staging;
     context->CopySubresourceRegion(staging.Get(), 0, 0, 0, 0, m_resource.Get(), level, nullptr);
     D3D11_MAPPED_SUBRESOURCE mapped = {};
     hr = context->Map(staging.Get(), 0, D3D11_MAP_READ, 0, &mapped);
@@ -441,8 +461,10 @@ DX11Surface::~DX11Surface()
 {
     if (m_texture)
     {
-        DX11Lock lock(m_texture->Device()->Impl());
-        m_texture->m_surface = nullptr;
+        {
+            DX11Lock lock(m_texture->Device()->Impl());
+            if (m_texture->m_surface == this) m_texture->m_surface = nullptr; // a newer surface may have taken the place
+        }
         m_texture->Release();
     }
 }
@@ -459,6 +481,7 @@ HRESULT DX11Device::UpdateTexture(DX11BaseTexture* source, DX11BaseTexture* dest
     for (UINT level = 0; level < levels; level++)
         m_impl->context->CopySubresourceRegion(dest->m_resource.Get(), level, 0, 0, 0, source->m_resource.Get(), level, nullptr);
     dest->m_shadow.clear();
+    dest->m_hasContent = true; // a later lock must read this back, not start from nothing
     if (dest->m_autoMips) dest->GenerateMipSubLevels();
     return D3D_OK;
 }

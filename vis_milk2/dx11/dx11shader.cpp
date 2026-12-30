@@ -3,6 +3,7 @@
   constant tables, vertex formats and the generated fixed-function shaders.
 */
 #include "dx11impl.h"
+#include "../portable_dll_loader.h"
 #include <stdio.h>
 #include <string>
 #include <vector>
@@ -22,7 +23,9 @@ const char* DX11ShaderTarget(bool vertex)
 SIZE_T DX11BytecodeSize(const void* code)
 {
     // A DXBC container: "DXBC", a 16-byte checksum, a version word, then its total size.
-    if (!code || IsBadReadPtr(code, 32)) return 0;
+    // Only the four bytes of the tag are read before it is known to be a
+    // container, so any valid shader pointer is safe here.
+    if (!code) return 0;
     const BYTE* bytes = static_cast<const BYTE*>(code);
     if (memcmp(bytes, "DXBC", 4) != 0) return 0;
     DWORD size = 0;
@@ -30,8 +33,15 @@ SIZE_T DX11BytecodeSize(const void* code)
     return size >= 32 ? size : 0;
 }
 
+bool DX11CompilerPresent()
+{
+    static const bool present = BeatDropPortableDll::LoadGraphicsLibrary(L"d3dcompiler_47.dll") != nullptr;
+    return present;
+}
+
 HRESULT DX11CompileInternal(const std::string& source, const char* entry, const char* target, ID3DBlob** code)
 {
+    if (!DX11CompilerPresent()) return D3DERR_NOTAVAILABLE;
     ComPtr<ID3DBlob> errors;
     const HRESULT hr = D3DCompile(source.data(), source.size(), nullptr, nullptr, nullptr, entry, target,
         D3DCOMPILE_OPTIMIZATION_LEVEL1, 0, code, &errors);
@@ -39,13 +49,18 @@ HRESULT DX11CompileInternal(const std::string& source, const char* entry, const 
     return hr;
 }
 
-HRESULT DX11CreateBuffer(UINT bytes, DX11Blob** buffer) { return D3DCreateBlob(bytes, buffer); }
+HRESULT DX11CreateBuffer(UINT bytes, DX11Blob** buffer)
+{
+    if (buffer) *buffer = nullptr;
+    return buffer && DX11CompilerPresent() ? D3DCreateBlob(bytes, buffer) : D3DERR_NOTAVAILABLE;
+}
 
 // ---------------------------------------------------------------------------
 // Reflection
 // ---------------------------------------------------------------------------
 HRESULT DX11Reflect(const void* code, SIZE_T bytes, DX11ShaderInfo& info)
 {
+    if (!DX11CompilerPresent()) return D3DERR_NOTAVAILABLE;
     ComPtr<ID3D11ShaderReflection> reflection;
     HRESULT hr = D3DReflect(code, bytes, IID_PPV_ARGS(&reflection));
     if (FAILED(hr)) return hr;
@@ -556,6 +571,7 @@ HRESULT DX11CompileShader(LPCSTR text, UINT length, const D3DXMACRO* defines, vo
     if (errors) *errors = nullptr;
     if (table) *table = nullptr;
     if (!text || !function || !profile || !code) return D3DERR_INVALIDCALL;
+    if (!DX11CompilerPresent()) return D3DERR_NOTAVAILABLE;
     const bool vertex = profile[0] == 'v' || profile[0] == 'V';
     // Presets are written in Direct3D 9 HLSL; this mode keeps tex2D, old
     // semantics and the rest of that dialect working on current shader models.
@@ -883,7 +899,7 @@ HRESULT DX11Device::CreateVertexShader(const DWORD* code, DX11VertexShader** sha
     DX11VertexShader* result = new DX11VertexShader();
     result->m_shader = created;
     result->m_id = m_impl->nextId++;
-    hr = D3DCreateBlob(bytes, &result->m_code);
+    hr = DX11CompilerPresent() ? D3DCreateBlob(bytes, &result->m_code) : D3DERR_NOTAVAILABLE;
     if (SUCCEEDED(hr))
     {
         memcpy(result->m_code->GetBufferPointer(), code, bytes);
