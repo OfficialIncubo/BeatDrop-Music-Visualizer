@@ -49,7 +49,7 @@ v1.6 (Codename: The eye candy of DOOM):
 - [x] ~Offer free watermark and watermarkless downloads to GH releases and itch.io (not out yet). Watermark version should be on GH releases + itch.io and should offer the watermarkless version after paying from itch.io~ (based on [a poll](https://www.reddit.com/r/milkdrop/s/QZTEtyZ63e), I'd keep it always free, but about a separate easy-to-use VJ/GUI, not sure)
 - [x] A detailed crash log screen that lets you see what happened and send logs
 - [x] Fix screen timeout or idle sleep on different modes; it keeps enabled when changing from monitor stretch mode to full-screen mode, for example
-- [ ] Taskbar hover buttons: previous preset, lock/unlock preset, reload preset and next preset
+- [x] Taskbar hover buttons: previous preset, lock/unlock preset, reload preset and next preset
 - [x] Ability to add open .milk file with BeatDrop
 
 # User-proposed features:
