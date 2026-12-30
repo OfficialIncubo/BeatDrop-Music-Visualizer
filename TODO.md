@@ -34,6 +34,7 @@ v1.7 (Codename: The new horizon of visuals):
 * \[ ] Improved Kinetronix (Visikord) Hardcut Mode (with BPM Algorithm)
 - [ ] New webcam shader variables (see MilkDrop 3's changelog)
 - [ ] New UI, mouse friendly, easy to interact
+- [ ] ASIO support
 
 v1.6.1+:
 - [ ] [Cockos/WDL EEL2](https://github.com/justinfrankel/WDL/tree/main/WDL%2Feel2) evaluation library integration (probably replacing projectM-eval or having both) ([see doc](https://www.cockos.com/EEL2/)) [NOT PLANNED]
@@ -49,7 +50,7 @@ v1.6 (Codename: The eye candy of DOOM):
 - [x] A detailed crash log screen that lets you see what happened and send logs
 - [x] Fix screen timeout or idle sleep on different modes; it keeps enabled when changing from monitor stretch mode to full-screen mode, for example
 - [ ] Taskbar hover buttons: previous preset, lock/unlock preset, reload preset and next preset
-- [ ] Ability to add open .milk file with BeatDrop
+- [x] Ability to add open .milk file with BeatDrop
 
 # User-proposed features:
 * \[ ] _madmads_ on Discord: A hotkey to disable animated song title (or real-time song title feature)
