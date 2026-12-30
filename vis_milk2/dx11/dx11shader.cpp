@@ -498,19 +498,41 @@ void DX9SetPixelShader3(bool supported) { g_ninePixelShader3 = supported; }
 // below give the same results. Only a zero range is touched: smoothstep(1, 0, x),
 // the reversed form, stays as it is.
 static const char kGuardedSmoothstep[] =
-    "float bd_ss(float a,float b,float x){float d=b-a;d=abs(d)<1e-20?1e30:d;float t=saturate((x-a)/d);return t*t*(3-2*t);} "
-    "float2 bd_ss(float2 a,float2 b,float2 x){float2 d=b-a;d=abs(d)<1e-20?1e30:d;float2 t=saturate((x-a)/d);return t*t*(3-2*t);} "
-    "float3 bd_ss(float3 a,float3 b,float3 x){float3 d=b-a;d=abs(d)<1e-20?1e30:d;float3 t=saturate((x-a)/d);return t*t*(3-2*t);} "
-    "float4 bd_ss(float4 a,float4 b,float4 x){float4 d=b-a;d=abs(d)<1e-20?1e30:d;float4 t=saturate((x-a)/d);return t*t*(3-2*t);}\n";
+    "float bd_ss(float bd_a,float bd_b,float bd_x){float bd_d=bd_b-bd_a;bd_d=abs(bd_d)<1e-20?1e30:bd_d;float bd_t=saturate((bd_x-bd_a)/bd_d);return bd_t*bd_t*(3-2*bd_t);} "
+    "float2 bd_ss(float2 bd_a,float2 bd_b,float2 bd_x){float2 bd_d=bd_b-bd_a;bd_d=abs(bd_d)<1e-20?1e30:bd_d;float2 bd_t=saturate((bd_x-bd_a)/bd_d);return bd_t*bd_t*(3-2*bd_t);} "
+    "float3 bd_ss(float3 bd_a,float3 bd_b,float3 bd_x){float3 bd_d=bd_b-bd_a;bd_d=abs(bd_d)<1e-20?1e30:bd_d;float3 bd_t=saturate((bd_x-bd_a)/bd_d);return bd_t*bd_t*(3-2*bd_t);} "
+    "float4 bd_ss(float4 bd_a,float4 bd_b,float4 bd_x){float4 bd_d=bd_b-bd_a;bd_d=abs(bd_d)<1e-20?1e30:bd_d;float4 bd_t=saturate((bd_x-bd_a)/bd_d);return bd_t*bd_t*(3-2*bd_t);} ";
 
 // pow(0, y) with a base the compiler has folded to a constant zero is the same
 // trouble: log(0) becomes an infinity literal. The guarded version keeps the base
 // just above zero, so the result is still (very nearly) zero.
 static const char kGuardedPow[] =
-    "float bd_pow(float x,float y){return exp(y*log(max(x,1e-30)));} "
-    "float2 bd_pow(float2 x,float2 y){return exp(y*log(max(x,1e-30)));} "
-    "float3 bd_pow(float3 x,float3 y){return exp(y*log(max(x,1e-30)));} "
-    "float4 bd_pow(float4 x,float4 y){return exp(y*log(max(x,1e-30)));}\n";
+    "float bd_pow(float bd_x,float bd_y){return exp(bd_y*log(max(bd_x,1e-30)));} "
+    "float2 bd_pow(float2 bd_x,float2 bd_y){return exp(bd_y*log(max(bd_x,1e-30)));} "
+    "float3 bd_pow(float3 bd_x,float3 bd_y){return exp(bd_y*log(max(bd_x,1e-30)));} "
+    "float4 bd_pow(float4 bd_x,float4 bd_y){return exp(bd_y*log(max(bd_x,1e-30)));} ";
+
+// Puts helper functions in front of the shader without adding a line, so the line
+// numbers in error messages stay those of the preset. They go at the start of the
+// first line that is not a preprocessor line.
+static void InsertHelpers(std::string& source, const char* helpers)
+{
+    size_t at = 0;
+    bool continued = false;
+    while (at < source.size())
+    {
+        size_t end = source.find('\n', at);
+        if (end == std::string::npos) end = source.size();
+        const size_t first = source.find_first_not_of(" \t\r", at);
+        const bool directive = continued || (first < end && source[first] == '#');
+        if (!directive) break;
+        size_t last = end;
+        while (last > at && (source[last - 1] == '\r' || source[last - 1] == ' ')) last--;
+        continued = last > at && source[last - 1] == '\\';
+        at = end < source.size() ? end + 1 : end;
+    }
+    source.insert(at, helpers);
+}
 
 HRESULT DX11CompileShader(LPCSTR text, UINT length, const D3DXMACRO* defines, void* include, LPCSTR function, LPCSTR profile,
     DWORD flags, DX11Blob** code, DX11Blob** errors, DX11ConstantTable** table)
@@ -597,7 +619,26 @@ HRESULT DX11CompileShader(LPCSTR text, UINT length, const D3DXMACRO* defines, vo
         if (*code) { (*code)->Release(); *code = nullptr; }
     }
     };
+    // MilkDrop gives 0 for smoothstep(a, a, x) (see kGuardedSmoothstep). On Direct3D 9
+    // that case stops the compile and is mended below; on Direct3D 11 it compiles
+    // and draws a step instead, so there the guarded version is used from the start.
+    const bool guardedEleven = !nine;
+    if (guardedEleven)
+    {
+        InsertHelpers(adjusted, kGuardedSmoothstep);
+        macros.insert(macros.end() - 1, D3D_SHADER_MACRO{ "smoothstep", "bd_ss" });
+        text = adjusted.data();
+        length = static_cast<UINT>(adjusted.size());
+    }
     compile(nine ? profile : DX11ShaderTarget(vertex), compileFlags);
+    if (FAILED(hr) && guardedEleven)
+    {
+        // A shader the guarded version does not suit is compiled with the built-in one.
+        for (size_t i = 0; i + 1 < macros.size(); i++)
+            if (!strcmp(macros[i].Name, "smoothstep")) { macros.erase(macros.begin() + i); break; }
+        compile(DX11ShaderTarget(vertex), compileFlags);
+        if (SUCCEEDED(hr)) DX11Log("guarded smoothstep left out of one shader");
+    }
     if (FAILED(hr) && nine && !vertex && !(flags & (D3DXSHADER_DEBUG | D3DXSHADER_SKIPOPTIMIZATION)))
     {
         // The Direct3D 9 compiler fitted these presets into the small shader
@@ -643,12 +684,11 @@ HRESULT DX11CompileShader(LPCSTR text, UINT length, const D3DXMACRO* defines, vo
                 }
                 adjusted.replace(begin, end - begin, row);
             }
-            if (guardedPow && adjusted.compare(0, sizeof(kGuardedPow) - 1, kGuardedPow) != 0 && adjusted.find("bd_pow(float x") == std::string::npos)
-                adjusted.insert(0, kGuardedPow);
+            if (guardedPow && adjusted.find("bd_pow(float bd_x") == std::string::npos) InsertHelpers(adjusted, kGuardedPow);
             if (!guarded)
             {
                 guarded = mended = true;
-                adjusted.insert(0, kGuardedSmoothstep);
+                InsertHelpers(adjusted, kGuardedSmoothstep);
                 macros.insert(macros.end() - 1, D3D_SHADER_MACRO{ "smoothstep", "bd_ss" });
             }
             text = adjusted.data();

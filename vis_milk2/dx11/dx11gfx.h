@@ -419,7 +419,7 @@ enum { DX11_RENDERER_D3D11 = 11, DX11_RENDERER_D3D9 = 9 };
 void DX11SetRenderer(int renderer);
 int DX11GetRenderer();
 inline bool DX11UsingDirect3D9() { return DX11GetRenderer() == DX11_RENDERER_D3D9; }
-// "dx11shader2" or "dx9shader2": compiled shaders of one renderer mean nothing to the other.
+// "dx11shader3" or "dx9shader3": compiled shaders of one renderer mean nothing to the other.
 const char* DX11ShaderCacheExtension();
 
 // ---------------------------------------------------------------------------
