@@ -5,12 +5,16 @@
   on Direct3D 9 nearly every call is handed straight to the real device. The
   classes here derive from the layer's classes and override their methods.
 
-  Nothing here uses D3DX. Shaders are compiled by the same compiler as the
-  Direct3D 11 backend (see dx11shader.cpp) for a Direct3D 9 target, and their
-  constants are read from the table the compiler stores in the bytecode.
+  With the D3DX libraries present this is the legacy path: shaders are compiled
+  by D3DX with the legacy compiler and image files are loaded by D3DX, as in the
+  original program (dx9legacy.cpp holds those calls). Without them, shaders are
+  compiled by the same compiler as the Direct3D 11 backend (see dx11shader.cpp)
+  for a Direct3D 9 target. Either way a shader's constants are read from the
+  table the compiler stores in the bytecode.
 */
 #include <d3d9.h>
 #include "dx11gfx.h"
+#include "dx9legacy.h"
 #include <map>
 
 void DX9SetPixelShader3(bool supported); // dx11shader.cpp: lets failed model 2 shaders try model 3
@@ -29,7 +33,8 @@ void DX11SetRenderer(int renderer) { g_renderer = renderer == DX11_RENDERER_D3D9
 int DX11GetRenderer() { return g_renderer; }
 // The number goes up whenever the source fixes in dx11shader.cpp change what a shader
 // compiles to, so that older cached results are not picked up again.
-const char* DX11ShaderCacheExtension() { return g_renderer == DX11_RENDERER_D3D9 ? "dx9shader3" : "dx11shader5"; }
+// The legacy Direct3D 9 path keeps the original program's extension: its cached shaders are the same.
+const char* DX11ShaderCacheExtension() { return DX9LegacyActive() ? "shader" : g_renderer == DX11_RENDERER_D3D9 ? "dx9shader3" : "dx11shader5"; }
 
 namespace
 {
@@ -685,6 +690,28 @@ HRESULT DX9CreateDevice(HWND window, UINT width, UINT height, UINT adapterOrdina
 // ---------------------------------------------------------------------------
 // Constant table: the compiler leaves it in the bytecode as a "CTAB" comment.
 // ---------------------------------------------------------------------------
+// Legacy path: an image file loaded by D3DX. A colour key marks a sprite.
+HRESULT DX9CreateTextureFromFile(DX11Device* device, LPCWSTR file, D3DCOLOR colorKey, D3DXIMAGE_INFO* info, DX11Texture** texture)
+{
+    NineDevice* nine = static_cast<NineDevice*>(device);
+    UINT size[5] = {};
+    IUnknown* made = nullptr;
+    const HRESULT hr = DX9LegacyLoadTexture(nine->dev.Get(), file, colorKey != 0, colorKey, size, &made);
+    if (FAILED(hr)) return hr;
+    ComPtr<IDirect3DTexture9> raw;
+    raw.Attach(static_cast<IDirect3DTexture9*>(made));
+    if (info)
+    {
+        info->Width = size[0];
+        info->Height = size[1];
+        info->Depth = size[2];
+        info->MipLevels = size[3];
+        info->Format = static_cast<D3DFORMAT>(size[4]);
+    }
+    *texture = new NineTexture(nine, raw.Get(), 0, D3DPOOL_DEFAULT);
+    return hr;
+}
+
 HRESULT DX9ReadConstantTable(const void* code, DX11ShaderInfo& info)
 {
     if (!code) return D3DERR_INVALIDCALL;

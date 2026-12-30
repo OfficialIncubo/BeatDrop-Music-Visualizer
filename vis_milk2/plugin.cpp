@@ -1456,9 +1456,10 @@ void CPlugin::MyPreInitialize()
     m_nMaxBytes  = 2000000000;
 
     #ifdef _DEBUG
-        m_dwShaderFlags = D3DXSHADER_DEBUG;
+        m_dwShaderFlags = D3DXSHADER_DEBUG|D3DXSHADER_USE_LEGACY_D3DX9_31_DLL;
     #else
-        m_dwShaderFlags = 0;
+        // The legacy flag only has an effect on the legacy Direct3D 9 path.
+        m_dwShaderFlags = D3DXSHADER_USE_LEGACY_D3DX9_31_DLL;//D3DXSHADER_SKIPOPTIMIZATION|D3DXSHADER_NO_PRESHADER;
     #endif
     //m_pFragmentLinker = NULL;
     //m_pCompiledFragments = NULL;
@@ -5272,18 +5273,34 @@ bool CPlugin::LoadShaderFromMemory( const char* szOrigShaderText, char* szFn, ch
     const uint32_t checksum = crc32(szShaderText, len);
     const bool cacheable = m_bShaderCaching && (!strcmp(szProfile, "ps_2_0") ||
         !strcmp(szProfile, "ps_2_a") || !strcmp(szProfile, "ps_2_b") || !strcmp(szProfile, "ps_3_0"));
+    // Legacy Direct3D 9 path: the device stops at ps_3_0, and the newer compiler
+    // D3DX would use for ps_4_0 emits code it cannot run.
+    const bool legacy = DX9LegacyActive();
+    const bool model4 = legacy && !strcmp(szProfile, "ps_4_0");
     const char* profile = szProfile;
     DWORD flags = m_dwShaderFlags;
+    if (model4)
+        flags &= ~D3DXSHADER_USE_LEGACY_D3DX9_31_DLL;
 
+    bool retried = false;
     bool crashed = false;
     std::string diagnostics;
     std::string finalDiagnostics;
     auto reportFailure = [&](HRESULT hr, const char* reason, bool creationFailed = false)
     {
         char header[512];
-        sprintf_s(header, "%s %s shader (compiled as %s, HRESULT 0x%08lX)\r\n%s\r\n",
-            profile, szWhichShader, DX11ShaderTarget(profile[0] == 'v'), (unsigned long)hr, reason);
+        if (legacy)
+            sprintf_s(header, "%s %s shader (%s, HRESULT 0x%08lX)\r\n%s\r\n",
+                profile, szWhichShader, (flags & D3DXSHADER_USE_LEGACY_D3DX9_31_DLL) ?
+                "legacy compiler" : "newer compiler", (unsigned long)hr, reason);
+        else
+            sprintf_s(header, "%s %s shader (compiled as %s, HRESULT 0x%08lX)\r\n%s\r\n",
+                profile, szWhichShader, DX11ShaderTarget(profile[0] == 'v'), (unsigned long)hr, reason);
         std::string log = header;
+        if (retried)
+            log += "The legacy compiler crashed before the retry.\r\n";
+        if (model4)
+            log += "Direct3D 9 supports up to ps_3_0. Select Pixel Shader 3.0 for this preset.\r\n";
         log += diagnostics;
 
         // Keep the latest full report separate from background precache failures.
@@ -5316,6 +5333,8 @@ bool CPlugin::LoadShaderFromMemory( const char* szOrigShaderText, char* szFn, ch
         // Add complete lines and leave room for the log location.
         constexpr size_t overlayLimit = 511;
         const size_t previewLimit = bHardErrors ? overlayLimit : overlayLimit - footer.size();
+        if (model4)
+            message += L"Direct3D 9 supports up to ps_3_0.\n";
         if (creationFailed || crashed || finalDiagnostics.empty())
         {
             wchar_t detail[128] = {};
@@ -5393,13 +5412,15 @@ bool CPlugin::LoadShaderFromMemory( const char* szOrigShaderText, char* szFn, ch
     {
         finalDiagnostics.clear();
         DX11Blob* errors = nullptr;
-        // Only local data is used here and the compiler is thread-safe, so the
-        // precache worker lets go of the lock while it compiles. Otherwise a
-        // fullscreen switch on the window thread could wait behind a slow shader.
+        // A single preset can take many seconds to compile. Only local data is
+        // used here, so the precache worker lets go of the lock while it compiles;
+        // otherwise a fullscreen switch on the window thread waits long enough to
+        // hang. The legacy compiler has an internal lock of its own, so on that
+        // path the worker also uses its own copy of it (DX11SHADER_BACKGROUND).
         if (bCompileOnly)
             shaderLock.unlock();
         HRESULT hr = CompileShaderNoCrash(szShaderText, len, nullptr, nullptr, szFn,
-            profile, flags, &pShaderByteCode, &errors, ppConstTable, &crashed);
+            profile, bCompileOnly ? flags | DX11SHADER_BACKGROUND : flags, &pShaderByteCode, &errors, ppConstTable, &crashed);
         if (bCompileOnly)
             shaderLock.lock();
         if (errors)
@@ -5430,12 +5451,19 @@ bool CPlugin::LoadShaderFromMemory( const char* szOrigShaderText, char* szFn, ch
         profile = "ps_2_b";
         hr = compile();
     }
+    if (crashed && legacy && (flags & D3DXSHADER_USE_LEGACY_D3DX9_31_DLL))
+    {
+        retried = true;
+        flags &= ~D3DXSHADER_USE_LEGACY_D3DX9_31_DLL;
+        hr = compile();
+    }
     if (FAILED(hr))
         return reportFailure(hr, crashed ? "The shader compiler crashed. Shader skipped." : "Shader compilation failed.");
 
-    if (!bCompileOnly)
+    // A newer compiler can emit SM4 bytecode, which a D3D9 device cannot run.
+    if (model4 || !bCompileOnly)
     {
-        hr = createShader();
+        hr = model4 ? D3DERR_NOTAVAILABLE : createShader();
         if (FAILED(hr))
         {
             SafeRelease(pShaderByteCode);
@@ -5445,6 +5473,12 @@ bool CPlugin::LoadShaderFromMemory( const char* szOrigShaderText, char* szFn, ch
     }
     if (cacheable)
         SaveShaderBytecodeToFile(pShaderByteCode, checksum, szProfile);
+    if (retried && !bCompileOnly)
+    {
+        wchar_t note[] = L"Legacy shader compiler crashed. The newer compiler succeeded.";
+        AddErrorNotif(note);
+    }
+
     pShaderByteCode->Release();
     pShaderByteCode = nullptr;
 

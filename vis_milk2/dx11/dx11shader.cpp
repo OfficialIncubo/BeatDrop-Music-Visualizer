@@ -3,6 +3,7 @@
   constant tables, vertex formats and the generated fixed-function shaders.
 */
 #include "dx11impl.h"
+#include "dx9legacy.h"
 #include "../portable_dll_loader.h"
 #include <stdio.h>
 #include <algorithm>
@@ -630,6 +631,82 @@ static void InsertHelpers(std::string& source, const char* helpers)
     source.insert(at, helpers);
 }
 
+// Counts compiles for the troubleshooting log, and notes each failure there.
+static void LogCompileResult(HRESULT hr, LPCSTR profile, LPCSTR function, LPCSTR text, UINT length, DX11Blob** errors)
+{
+    static volatile LONG good = 0, bad = 0;
+    const LONG total = FAILED(hr) ? InterlockedIncrement(&bad) + good : InterlockedIncrement(&good) + bad;
+    if (FAILED(hr) && errors && *errors)
+    {
+        // The first error, without the file position in front of it.
+        std::string message(static_cast<const char*>((*errors)->GetBufferPointer()));
+        size_t at = message.find("error ");
+        if (at == std::string::npos) at = 0;
+        const size_t end = message.find('\n', at);
+        DX11Log("%s compile failed: %s", profile, message.substr(at, end == std::string::npos ? end : end - at).c_str());
+        // With BEATDROP_DX11_DUMP set, the failing source goes there too.
+        wchar_t folder[MAX_PATH];
+        if (GetEnvironmentVariableW(L"BEATDROP_DX11_DUMP", folder, MAX_PATH))
+        {
+            wchar_t file[MAX_PATH + 32];
+            swprintf_s(file, L"%s\\failed-%04ld.txt", folder, bad);
+            FILE* out = nullptr;
+            if (_wfopen_s(&out, file, L"wb") == 0 && out)
+            {
+                fprintf(out, "// %s %s\n// %s\n", profile, function, message.c_str());
+                fwrite(text, 1, length ? length : strlen(text), out);
+                fclose(out);
+            }
+        }
+    }
+    if (total % 100 == 0) DX11Log("shader compiles so far: %ld good, %ld failed", good, bad);
+}
+
+bool DX9LegacyActive() { return DX11UsingDirect3D9() && DX9LegacyAvailable(); }
+
+// The legacy Direct3D 9 path: the source goes to D3DX untouched, as the original
+// program sent it.
+static HRESULT CompileLegacy(LPCSTR text, UINT length, const D3DXMACRO* defines, void* include, LPCSTR function, LPCSTR profile,
+    DWORD flags, DX11Blob** code, DX11Blob** errors, DX11ConstantTable** table)
+{
+    const bool background = (flags & DX11SHADER_BACKGROUND) != 0;
+    flags &= ~DX11SHADER_BACKGROUND;
+    if (!length) length = static_cast<UINT>(strlen(text));
+    IUnknown* made = nullptr;
+    IUnknown* messages = nullptr;
+    HRESULT hr = DX9LegacyCompile(text, length, defines, include, function, profile, flags, background, &made, &messages);
+    // Without the legacy flag D3DX wants D3DCompiler_43.dll, which may be absent;
+    // that fails before any message is written. The legacy compiler is packaged.
+    if ((FAILED(hr) || !made) && !messages && !(flags & D3DXSHADER_USE_LEGACY_D3DX9_31_DLL))
+    {
+        if (made) { made->Release(); made = nullptr; }
+        hr = DX9LegacyCompile(text, length, defines, include, function, profile, flags | D3DXSHADER_USE_LEGACY_D3DX9_31_DLL,
+            background, &made, &messages);
+    }
+    // An ID3DXBuffer has the layout of an ID3DBlob.
+    DX11Blob* report = reinterpret_cast<DX11Blob*>(messages);
+    LogCompileResult(FAILED(hr) || !made ? E_FAIL : S_OK, profile, function, text, length, &report);
+    if (errors) *errors = report;
+    else if (messages) messages->Release();
+    if (FAILED(hr) || !made)
+    {
+        if (made) made->Release();
+        return FAILED(hr) ? hr : E_FAIL;
+    }
+    *code = reinterpret_cast<DX11Blob*>(made);
+    if (table)
+    {
+        const HRESULT read = DX11GetShaderConstantTable((*code)->GetBufferPointer(), table);
+        if (FAILED(read))
+        {
+            (*code)->Release();
+            *code = nullptr;
+            return read;
+        }
+    }
+    return hr;
+}
+
 HRESULT DX11CompileShader(LPCSTR text, UINT length, const D3DXMACRO* defines, void* include, LPCSTR function, LPCSTR profile,
     DWORD flags, DX11Blob** code, DX11Blob** errors, DX11ConstantTable** table)
 {
@@ -637,6 +714,8 @@ HRESULT DX11CompileShader(LPCSTR text, UINT length, const D3DXMACRO* defines, vo
     if (errors) *errors = nullptr;
     if (table) *table = nullptr;
     if (!text || !function || !profile || !code) return D3DERR_INVALIDCALL;
+    if (DX9LegacyActive()) return CompileLegacy(text, length, defines, include, function, profile, flags, code, errors, table);
+    flags &= ~(D3DXSHADER_USE_LEGACY_D3DX9_31_DLL | DX11SHADER_BACKGROUND);
     if (!DX11CompilerPresent()) return D3DERR_NOTAVAILABLE;
     const bool vertex = profile[0] == 'v' || profile[0] == 'V';
     // Presets are written in Direct3D 9 HLSL; this mode keeps tex2D, old
@@ -813,34 +892,7 @@ HRESULT DX11CompileShader(LPCSTR text, UINT length, const D3DXMACRO* defines, vo
             for (int again = 0; again < 4 && FAILED(hr) && guard(); again++) compile(target, ladder[step]);
         }
     }
-    {
-        static volatile LONG good = 0, bad = 0;
-        const LONG total = FAILED(hr) ? InterlockedIncrement(&bad) + good : InterlockedIncrement(&good) + bad;
-        if (FAILED(hr) && errors && *errors)
-        {
-            // The first error, without the file position in front of it.
-            std::string message(static_cast<const char*>((*errors)->GetBufferPointer()));
-            size_t at = message.find("error ");
-            if (at == std::string::npos) at = 0;
-            const size_t end = message.find('\n', at);
-            DX11Log("%s compile failed: %s", profile, message.substr(at, end == std::string::npos ? end : end - at).c_str());
-            // With BEATDROP_DX11_DUMP set, the failing source goes there too.
-            wchar_t folder[MAX_PATH];
-            if (GetEnvironmentVariableW(L"BEATDROP_DX11_DUMP", folder, MAX_PATH))
-            {
-                wchar_t file[MAX_PATH + 32];
-                swprintf_s(file, L"%s\\failed-%04ld.txt", folder, bad);
-                FILE* out = nullptr;
-                if (_wfopen_s(&out, file, L"wb") == 0 && out)
-                {
-                    fprintf(out, "// %s %s\n// %s\n", profile, function, message.c_str());
-                    fwrite(text, 1, length ? length : strlen(text), out);
-                    fclose(out);
-                }
-            }
-        }
-        if (total % 100 == 0) DX11Log("shader compiles so far: %ld good, %ld failed", good, bad);
-    }
+    LogCompileResult(hr, profile, function, text, length, errors);
     if (FAILED(hr)) return hr;
     if (table)
     {

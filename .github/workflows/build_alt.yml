@@ -64,6 +64,17 @@ jobs:
         restore-keys: |
           vcpkg-archives-${{ runner.os }}-
 
+    - name: Cache Legacy DirectX SDK
+      uses: actions/cache@v6
+      with:
+        path: C:\Program Files (x86)\Microsoft DirectX SDK (June 2010)
+        key: directx-sdk-${{ hashFiles('.github/scripts/install-directx-sdk.ps1') }}
+
+    - name: Install Legacy DirectX SDK
+      shell: powershell
+      run: |
+        . .github/scripts/install-directx-sdk.ps1
+
     - name: Clone projectM-eval
       shell: bash
       run: git clone https://github.com/projectM-visualizer/projectm-eval.git
@@ -172,6 +183,9 @@ jobs:
         for runtime_arch in x86 x64; do
           runtime_dir="BeatDrop/BeatDrop Resources/dlls/$runtime_arch"
           test -d "$runtime_dir" || { echo "Missing portable $runtime_arch runtime directory"; exit 1; }
+          for runtime_dll in d3dx9_31.dll d3dx9_43.dll; do
+            test -f "$runtime_dir/$runtime_dll" || { echo "Missing portable $runtime_arch runtime DLL: $runtime_dll"; exit 1; }
+          done
           test -f "$runtime_dir/d3dcompiler_47.dll" || { echo "Missing portable $runtime_arch shader compiler DLL: d3dcompiler_47.dll"; exit 1; }
           for ffmpeg_family in avutil swresample avcodec avformat swscale; do
             compgen -G "$runtime_dir/$ffmpeg_family-*.dll" > /dev/null || { echo "Missing portable $runtime_arch FFmpeg runtime: $ffmpeg_family"; exit 1; }

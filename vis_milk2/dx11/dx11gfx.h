@@ -448,6 +448,15 @@ struct D3DXIMAGE_INFO { UINT Width, Height, Depth, MipLevels; D3DFORMAT Format; 
 enum { D3DXIFF_PNG = 3 };
 #define D3DXSHADER_DEBUG            (1 << 0)
 #define D3DXSHADER_SKIPOPTIMIZATION (1 << 2)
+// Legacy Direct3D 9 path only: compile with d3dx9_31.dll, the compiler MilkDrop
+// presets were written against. Ignored where D3DX is not in use.
+#define D3DXSHADER_USE_LEGACY_D3DX9_31_DLL (1 << 16)
+// Legacy Direct3D 9 path only: this compile runs on a background thread, so it
+// uses the second copy of the legacy compiler. Not a D3DX flag.
+#define DX11SHADER_BACKGROUND (1u << 30)
+// True when the Direct3D 9 renderer is chosen and the D3DX helpers are loaded:
+// shaders then go through D3DX exactly as in the original program.
+bool DX9LegacyActive();
 
 // Largest shader model the device runs: "ps_5_0" style targets come from this.
 const char* DX11ShaderTarget(bool vertex);

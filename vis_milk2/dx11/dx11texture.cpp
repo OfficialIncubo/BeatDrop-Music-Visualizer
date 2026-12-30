@@ -620,10 +620,13 @@ namespace
     }
 }
 
+HRESULT DX9CreateTextureFromFile(DX11Device* device, LPCWSTR file, D3DCOLOR colorKey, D3DXIMAGE_INFO* info, DX11Texture** texture); // dx9backend.cpp
+
 HRESULT DX11CreateTextureFromFileW(DX11Device* device, LPCWSTR file, D3DCOLOR colorKey, D3DXIMAGE_INFO* info, DX11Texture** texture)
 {
     if (!device || !file || !texture) return D3DERR_INVALIDCALL;
     *texture = nullptr;
+    if (DX9LegacyActive()) return DX9CreateTextureFromFile(device, file, colorKey, info, texture);
     std::vector<DWORD> pixels;
     UINT width = 0, height = 0;
     const size_t length = wcslen(file);
