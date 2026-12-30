@@ -579,9 +579,10 @@ Special thanks to:
 * Patrick Pomerleau @ Nest Immersion ([@nestdome](https://www.instagram.com/nestdome)) - helper, contributor, feature integrations to NestDrop
 * [IkeC](https://github.com/IkeC) - contributor, [Milkwave](https://github.com/IkeC/Milkwave) Developer
 * [MilkDrop2077](https://github.com/milkdrop2077) - contributor and much inspiration from him, [MilkDrop 3](https://milkdrop3.com) developer
-* [thnikkaman (Goury on Discord)](https://github.com/thnikkaman), very good guy, contributor
+* [thnikkaman (Goury on Discord)](https://github.com/thnikkaman) - very good guy, contributor
 * Me, [u/Decent-Tangerine4998](https://www.reddit.com/user/Decent-Tangerine4998) and [martin (Nitorami)](https://forums.winamp.com/member/252823-nitorami) - Tester
-* [martin (Nitorami)](https://forums.winamp.com/member/252823-nitorami), the preset legend, tested the FFT shader audio processing and suggested me with a helpful RMS normalization & self-implemented to it
+* [martin (Nitorami)](https://forums.winamp.com/member/252823-nitorami) - the preset legend, tested the FFT shader audio processing and suggested me with a helpful RMS normalization & self-implemented to it
+* [wb-harvey](https://github.com/wb-harvey) - contributor
 * ...and all the preset authors and contributors!
 
 # License

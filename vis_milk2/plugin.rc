@@ -56,6 +56,11 @@ END
 // remains consistent on all systems.
 IDI_PLUGIN_ICON         ICON                    "beatdrop_icon.ico"
 IDI_LYRICS_EDITOR_ICON  ICON                    "beatdrop_lyrics_editor_icon.ico"
+IDI_PRESET_PREVIOUS ICON "preset_previous.ico"
+IDI_PRESET_UNLOCKED ICON "preset_unlocked.ico"
+IDI_PRESET_LOCKED ICON "preset_locked.ico"
+IDI_PRESET_RELOAD ICON "preset_reload.ico"
+IDI_PRESET_NEXT ICON "preset_next.ico"
 
 
 /////////////////////////////////////////////////////////////////////////////
