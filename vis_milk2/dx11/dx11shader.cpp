@@ -349,6 +349,86 @@ static bool MovePositionOutputLast(std::string& source, const char* function)
     return false;
 }
 
+// Two more habits of Direct3D 9 shaders that current HLSL refuses, mended from
+// the compiler's own error list ("file(line,column...): error Xnnnn: ..."):
+//   X3691  static float3 p = floor(x);   a static local initialised from a parameter
+//          -> "static" is dropped, which is what the old compiler did in effect
+//   X4555  bool flag; ... flag = n > 0;  a global bool, now a read-only uniform, is assigned
+//          -> the global becomes "static bool"
+static bool FixFromErrorList(std::string& source, const std::string& message)
+{
+    auto isWord = [](char c) { return isalnum(static_cast<unsigned char>(c)) || c == '_'; };
+    auto lineStart = [&source](UINT line) -> size_t
+    {
+        size_t pos = 0;
+        for (UINT i = 1; i < line; i++)
+        {
+            pos = source.find('\n', pos);
+            if (pos == std::string::npos) return pos;
+            pos++;
+        }
+        return pos;
+    };
+    bool changed = false;
+    std::vector<std::string> globals;
+    std::vector<UINT> staticLines;
+    for (size_t at = 0; (at = message.find("): error X", at)) != std::string::npos; at += 10)
+    {
+        const bool isStatic = message.compare(at + 9, 5, "X3691") == 0;
+        if (!isStatic && message.compare(at + 9, 5, "X4555") != 0) continue;
+        const size_t open = message.rfind('(', at);
+        if (open == std::string::npos) continue;
+        UINT line = 0, column = 0;
+        if (sscanf_s(message.c_str() + open, "(%u,%u", &line, &column) != 2 || !line || !column) continue;
+        if (isStatic) { staticLines.push_back(line); continue; }
+        size_t pos = lineStart(line);
+        if (pos == std::string::npos || pos + column - 1 >= source.size()) continue;
+        pos += column - 1;
+        size_t end = pos;
+        while (end < source.size() && isWord(source[end])) end++;
+        if (end > pos) globals.push_back(source.substr(pos, end - pos));
+    }
+    for (UINT line : staticLines)
+    {
+        const size_t begin = lineStart(line);
+        if (begin == std::string::npos) continue;
+        size_t end = source.find('\n', begin);
+        if (end == std::string::npos) end = source.size();
+        for (size_t pos = begin; (pos = source.find("static", pos)) != std::string::npos && pos + 6 <= end; pos += 6)
+        {
+            if ((pos > 0 && isWord(source[pos - 1])) || (pos + 6 < source.size() && isWord(source[pos + 6]))) continue;
+            source.replace(pos, 6, "      "); // same length, so the other line and column numbers still hold
+            changed = true;
+        }
+    }
+    for (const std::string& name : globals)
+    {
+        // Find "bool ... name ... ;" outside any braces.
+        int depth = 0;
+        for (size_t pos = 0; pos < source.size(); pos++)
+        {
+            const char c = source[pos];
+            if (c == '{') depth++;
+            else if (c == '}') depth--;
+            if (depth != 0 || source.compare(pos, 4, "bool") != 0) continue;
+            if ((pos > 0 && isWord(source[pos - 1])) || (pos + 4 < source.size() && isWord(source[pos + 4]))) continue;
+            const size_t end = source.find_first_of(";(){}", pos);
+            if (end == std::string::npos || source[end] != ';') continue;
+            bool named = false;
+            for (size_t n = pos + 4; (n = source.find(name, n)) != std::string::npos && n < end; n += name.size())
+                if (!isWord(source[n - 1]) && !isWord(source[n + name.size()])) { named = true; break; }
+            if (!named) continue;
+            size_t before = pos;
+            while (before > 0 && isspace(static_cast<unsigned char>(source[before - 1]))) before--;
+            if (before >= 6 && source.compare(before - 6, 6, "static") == 0) break;
+            source.insert(pos, "static ");
+            changed = true;
+            break;
+        }
+    }
+    return changed;
+}
+
 HRESULT DX11CompileShader(LPCSTR text, UINT length, const D3DXMACRO* defines, void* include, LPCSTR function, LPCSTR profile,
     DWORD flags, DX11Blob** code, DX11Blob** errors, DX11ConstantTable** table)
 {
@@ -384,7 +464,7 @@ HRESULT DX11CompileShader(LPCSTR text, UINT length, const D3DXMACRO* defines, vo
     for (size_t i = 0; i < _countof(reserved); i++) macros.push_back({ reserved[i], renamed[i] });
     macros.push_back({ nullptr, nullptr });
     HRESULT hr = E_FAIL;
-    for (int attempt = 0; attempt < 6; attempt++)
+    for (int attempt = 0; attempt < 10; attempt++)
     {
         hr = D3DCompile(text, length, nullptr, macros.data(),
             static_cast<ID3DInclude*>(include), function, nine ? profile : DX11ShaderTarget(vertex), compileFlags, 0, code, errors);
@@ -398,6 +478,15 @@ HRESULT DX11CompileShader(LPCSTR text, UINT length, const D3DXMACRO* defines, vo
         if (message.find("error X4029") != std::string::npos && !(compileFlags & D3DCOMPILE_PREFER_FLOW_CONTROL))
         {
             compileFlags |= D3DCOMPILE_PREFER_FLOW_CONTROL;
+            (*errors)->Release();
+            *errors = nullptr;
+            if (*code) { (*code)->Release(); *code = nullptr; }
+            continue;
+        }
+        if (FixFromErrorList(adjusted, message))
+        {
+            text = adjusted.data();
+            length = static_cast<UINT>(adjusted.size());
             (*errors)->Release();
             *errors = nullptr;
             if (*code) { (*code)->Release(); *code = nullptr; }
