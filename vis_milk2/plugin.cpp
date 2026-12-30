@@ -4606,10 +4606,8 @@ const char TransitionFooter[] = R"hlsl(
 #line 1 "BeatDrop transition wrapper"
 float4 BeatDropTransition(float2 uv : TEXCOORD0) : COLOR0
 {
-    float3 ret = 0.0;
-    if (progressLinear <= 0.0)
-        ret = tex2D(mainOld, uv).rgb;
-    else
+    float3 ret = tex2D(mainOld, uv).rgb;
+    if (progressLinear > 0.0)
         BeatDropTransitionBody(uv, uv * texsize.xy, ret);
     return float4(ret, 1.0);
 }
