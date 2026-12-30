@@ -106,7 +106,11 @@ class NineTexture : public DX11Texture
 {
 public:
     NineTexture(NineDevice* device, IDirect3DTexture9* texture, DWORD usage, D3DPOOL pool);
-    ~NineTexture() override { Forget(raw.Get()); }
+    ~NineTexture() override
+    {
+        std::lock_guard<std::mutex> lock(g_wrapperLock);
+        if (WrapperOf<DX11BaseTexture>(raw.Get()) == static_cast<DX11BaseTexture*>(this)) Forget(raw.Get());
+    }
     HRESULT GetLevelDesc(UINT level, D3DSURFACE_DESC* desc) override { return desc ? raw->GetLevelDesc(level, desc) : D3DERR_INVALIDCALL; }
     HRESULT GetSurfaceLevel(UINT level, DX11Surface** surface) override
     {
@@ -135,7 +139,11 @@ public:
 class NineVolumeTexture : public DX11VolumeTexture
 {
 public:
-    ~NineVolumeTexture() override { Forget(raw.Get()); }
+    ~NineVolumeTexture() override
+    {
+        std::lock_guard<std::mutex> lock(g_wrapperLock);
+        if (WrapperOf<DX11BaseTexture>(raw.Get()) == static_cast<DX11BaseTexture*>(this)) Forget(raw.Get());
+    }
     HRESULT LockBox(UINT level, D3DLOCKED_BOX* locked, const void* box, DWORD flags) override
     {
         return locked ? raw->LockBox(level, locked, static_cast<const D3DBOX*>(box), flags) : D3DERR_INVALIDCALL;
@@ -253,6 +261,7 @@ public:
         ComPtr<IDirect3DBaseTexture9> raw;
         const HRESULT hr = dev->GetTexture(stage, &raw);
         if (FAILED(hr) || !raw) return hr;
+        std::lock_guard<std::mutex> lock(g_wrapperLock);
         DX11BaseTexture* known = WrapperOf<DX11BaseTexture>(raw.Get());
         if (known && known->TryAddRef()) *texture = known;
         return D3D_OK;
@@ -428,7 +437,10 @@ public:
         NineVolumeTexture* made = new NineVolumeTexture();
         made->raw = raw;
         made->SetUp(this, usage, format, width, height, depth);
-        Remember(raw.Get(), static_cast<DX11BaseTexture*>(made));
+        {
+            std::lock_guard<std::mutex> lock(g_wrapperLock);
+            Remember(raw.Get(), static_cast<DX11BaseTexture*>(made));
+        }
         *texture = made;
         return D3D_OK;
     }
@@ -560,6 +572,7 @@ NineTexture::NineTexture(NineDevice* device, IDirect3DTexture9* texture, DWORD u
     // Direct3D 9 refuses a lock on a render target, so that goes through the twin too.
     target = (usage & D3DUSAGE_RENDERTARGET) != 0;
     direct = !target && (pool != D3DPOOL_DEFAULT || (usage & D3DUSAGE_DYNAMIC) != 0);
+    std::lock_guard<std::mutex> lock(g_wrapperLock);
     Remember(raw.Get(), static_cast<DX11BaseTexture*>(this));
 }
 HRESULT NineTexture::LockRect(UINT level, D3DLOCKED_RECT* locked, const RECT* rect, DWORD flags)

@@ -1,7 +1,6 @@
 #ifdef BEATDROP_BUILD_CRASH_LINE_MAP
 #define NOMINMAX
 #include <windows.h>
-#include <shellapi.h>
 #include <dbghelp.h>
 #include <algorithm>
 #include <cstdint>
@@ -2628,8 +2627,15 @@ int StartThreads(HINSTANCE instance) {
             return uploadResult;
         int argumentCount = 0;
         if (auto* arguments = CommandLineToArgvW(GetCommandLineW(), &argumentCount)) {
-            const bool presetRequested = argumentCount > 1 && IsMilkFile(arguments[1]);
-            auto path = presetRequested ? PresetArgumentPath(arguments[1]) : std::wstring{};
+            LPCWSTR presetArg = nullptr;
+            for (int i = 1; i < argumentCount; ++i) {
+                if (IsMilkFile(arguments[i])) {
+                    presetArg = arguments[i];
+                    break;
+                }
+            }
+            const bool presetRequested = presetArg != nullptr;
+            auto path = presetRequested ? PresetArgumentPath(presetArg) : std::wstring{};
             LocalFree(arguments);
             if (presetRequested) {
                 if (path.empty()) {

@@ -3,8 +3,8 @@
 #include <mmreg.h>
 #include <string>
 
-struct DX11Device;
-struct DX11Surface;
+class DX11Device;
+class DX11Surface;
 
 namespace Recording
 {
