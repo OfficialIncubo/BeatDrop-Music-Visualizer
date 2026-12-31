@@ -4184,7 +4184,10 @@ void CShaderParams::CacheParams(DX11ConstantTable* pCT, bool bHardErrors, std::s
                         else {
                             g_plugin.AddError(buf, 6.0f, ERR_PRESET, true);
                         }
-		                return;
+		                // Go on without this picture: the shader reads it as black. Stopping here left the
+		                // pictures after it unset and skipped pass 2, so the shader ran on leftover values
+		                // (q1-q32, time, aspect...) that differed between Direct3D 9 and Direct3D 11.
+		                continue;
                     }
 
                     g_plugin.m_textures.push_back(x);
