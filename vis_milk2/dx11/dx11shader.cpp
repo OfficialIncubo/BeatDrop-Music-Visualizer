@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <string>
 #include <vector>
+#include <new>
 
 using Microsoft::WRL::ComPtr;
 
@@ -51,10 +52,47 @@ HRESULT DX11CompileInternal(const std::string& source, const char* entry, const 
     return hr;
 }
 
+// A plain block of memory. Made here, so that reading a cached shader needs no
+// compiler library (the legacy Direct3D 9 path runs without d3dcompiler_47.dll).
+namespace
+{
+    class MemoryBlob final : public ID3DBlob
+    {
+    public:
+        explicit MemoryBlob(UINT bytes) : m_data(bytes) {}
+        HRESULT STDMETHODCALLTYPE QueryInterface(REFIID iid, void** object) override
+        {
+            if (!object) return E_POINTER;
+            if (iid == __uuidof(IUnknown) || iid == __uuidof(ID3DBlob))
+            {
+                *object = static_cast<ID3DBlob*>(this);
+                AddRef();
+                return S_OK;
+            }
+            *object = nullptr;
+            return E_NOINTERFACE;
+        }
+        ULONG STDMETHODCALLTYPE AddRef() override { return static_cast<ULONG>(InterlockedIncrement(&m_references)); }
+        ULONG STDMETHODCALLTYPE Release() override
+        {
+            const LONG left = InterlockedDecrement(&m_references);
+            if (!left) delete this;
+            return static_cast<ULONG>(left);
+        }
+        LPVOID STDMETHODCALLTYPE GetBufferPointer() override { return m_data.data(); }
+        SIZE_T STDMETHODCALLTYPE GetBufferSize() override { return m_data.size(); }
+    private:
+        ~MemoryBlob() = default;
+        volatile LONG m_references = 1;
+        std::vector<BYTE> m_data;
+    };
+}
+
 HRESULT DX11CreateBuffer(UINT bytes, DX11Blob** buffer)
 {
-    if (buffer) *buffer = nullptr;
-    return buffer && DX11CompilerPresent() ? D3DCreateBlob(bytes, buffer) : D3DERR_NOTAVAILABLE;
+    if (!buffer) return D3DERR_INVALIDCALL;
+    *buffer = new (std::nothrow) MemoryBlob(bytes);
+    return *buffer ? D3D_OK : E_OUTOFMEMORY;
 }
 
 // ---------------------------------------------------------------------------
@@ -569,7 +607,7 @@ static bool UseNineMath(std::string& source)
             if (open >= plain.size() || plain[open] != '(') continue;
             // "float sqrt(" would be a function of the preset's own: leave it alone.
             size_t before = at;
-            while (before > 0 && (plain[before - 1] == ' ' || plain[before - 1] == '\t')) before--;
+            while (before > 0 && (plain[before - 1] == ' ' || plain[before - 1] == '\t' || plain[before - 1] == '\r' || plain[before - 1] == '\n')) before--;
             size_t start = before;
             while (start > 0 && word(plain[start - 1])) start--;
             const std::string previous = plain.substr(start, before - start);
@@ -586,7 +624,7 @@ static bool UseNineMath(std::string& source)
         const size_t open = calls[n];
         // The last letter tells the names apart: w is pow, of which only the first
         // argument is wrapped; n and s are asin and acos.
-        const size_t nameEnd = plain.find_last_not_of(" \t", open - 1);
+        const size_t nameEnd = plain.find_last_not_of(" \t\r\n", open - 1);
         const bool power = nameEnd != std::string::npos && plain[nameEnd] == 'w';
         size_t end = std::string::npos; // where the wrapped argument ends
         int depth = 0;
@@ -599,7 +637,7 @@ static bool UseNineMath(std::string& source)
             else if (c == ';' || c == '{' || c == '}') break;
         }
         if (end == std::string::npos) continue;
-        const bool arc = nameEnd != std::string::npos && plain[nameEnd] == 'n' || nameEnd != std::string::npos && plain[nameEnd] == 's';
+        const bool arc = nameEnd != std::string::npos && (plain[nameEnd] == 'n' || plain[nameEnd] == 's');
         const char* const head = arc ? "clamp(" : "abs(";
         const char* const tail = arc ? ",-1,1)" : ")";
         source.insert(end, tail); plain.insert(end, tail);
@@ -670,14 +708,16 @@ static HRESULT CompileLegacy(LPCSTR text, UINT length, const D3DXMACRO* defines,
     DWORD flags, DX11Blob** code, DX11Blob** errors, DX11ConstantTable** table)
 {
     const bool background = (flags & DX11SHADER_BACKGROUND) != 0;
-    flags &= ~DX11SHADER_BACKGROUND;
+    const bool retry = !(flags & DX11SHADER_NO_LEGACY_RETRY);
+    flags &= ~(DX11SHADER_BACKGROUND | DX11SHADER_NO_LEGACY_RETRY);
     if (!length) length = static_cast<UINT>(strlen(text));
     IUnknown* made = nullptr;
     IUnknown* messages = nullptr;
     HRESULT hr = DX9LegacyCompile(text, length, defines, include, function, profile, flags, background, &made, &messages);
     // Without the legacy flag D3DX wants D3DCompiler_43.dll, which may be absent;
     // that fails before any message is written. The legacy compiler is packaged.
-    if ((FAILED(hr) || !made) && !messages && !(flags & D3DXSHADER_USE_LEGACY_D3DX9_31_DLL))
+    // Not for a caller that left the legacy compiler out on purpose (after it crashed).
+    if (retry && (FAILED(hr) || !made) && !messages && !(flags & D3DXSHADER_USE_LEGACY_D3DX9_31_DLL))
     {
         if (made) { made->Release(); made = nullptr; }
         hr = DX9LegacyCompile(text, length, defines, include, function, profile, flags | D3DXSHADER_USE_LEGACY_D3DX9_31_DLL,
@@ -715,7 +755,7 @@ HRESULT DX11CompileShader(LPCSTR text, UINT length, const D3DXMACRO* defines, vo
     if (table) *table = nullptr;
     if (!text || !function || !profile || !code) return D3DERR_INVALIDCALL;
     if (DX9LegacyActive()) return CompileLegacy(text, length, defines, include, function, profile, flags, code, errors, table);
-    flags &= ~(D3DXSHADER_USE_LEGACY_D3DX9_31_DLL | DX11SHADER_BACKGROUND);
+    flags &= ~(D3DXSHADER_USE_LEGACY_D3DX9_31_DLL | DX11SHADER_BACKGROUND | DX11SHADER_NO_LEGACY_RETRY);
     if (!DX11CompilerPresent()) return D3DERR_NOTAVAILABLE;
     const bool vertex = profile[0] == 'v' || profile[0] == 'V';
     // Presets are written in Direct3D 9 HLSL; this mode keeps tex2D, old
@@ -811,22 +851,28 @@ HRESULT DX11CompileShader(LPCSTR text, UINT length, const D3DXMACRO* defines, vo
         length = static_cast<UINT>(adjusted.size());
     }
     compile(nine ? profile : DX11ShaderTarget(vertex), compileFlags);
-    if (FAILED(hr) && nineMath)
-    {
-        // A shader the Direct3D 9 arithmetic does not suit is compiled without it.
-        adjusted = withoutNineMath;
-        text = adjusted.data();
-        length = static_cast<UINT>(adjusted.size());
-        compile(DX11ShaderTarget(vertex), compileFlags);
-        if (SUCCEEDED(hr)) DX11Log("Direct3D 9 arithmetic left out of one shader");
-    }
     if (FAILED(hr) && guardedEleven)
     {
-        // A shader the guarded version does not suit is compiled with the built-in one.
-        for (size_t i = 0; i + 1 < macros.size(); i++)
-            if (!strcmp(macros[i].Name, "smoothstep")) { macros.erase(macros.begin() + i); break; }
-        compile(DX11ShaderTarget(vertex), compileFlags);
-        if (SUCCEEDED(hr)) DX11Log("guarded smoothstep left out of one shader");
+        // A shader one of the two additions does not suit is compiled without that
+        // one, so that the other is kept: first without the guarded smoothstep,
+        // then without the Direct3D 9 arithmetic, then without both.
+        const std::vector<D3D_SHADER_MACRO> guardedMacros = macros;
+        std::vector<D3D_SHADER_MACRO> plainMacros = macros;
+        for (size_t i = 0; i + 1 < plainMacros.size(); i++)
+            if (!strcmp(plainMacros[i].Name, "smoothstep")) { plainMacros.erase(plainMacros.begin() + i); break; }
+        const std::string withNineMath = adjusted;
+        auto attempt = [&](const std::string& source, const std::vector<D3D_SHADER_MACRO>& names, const char* note)
+        {
+            adjusted = source;
+            text = adjusted.data();
+            length = static_cast<UINT>(adjusted.size());
+            macros = names;
+            compile(DX11ShaderTarget(vertex), compileFlags);
+            if (SUCCEEDED(hr)) DX11Log("%s left out of one shader", note);
+        };
+        attempt(withNineMath, plainMacros, "guarded smoothstep");
+        if (FAILED(hr) && nineMath) attempt(withoutNineMath, guardedMacros, "Direct3D 9 arithmetic");
+        if (FAILED(hr) && nineMath) attempt(withoutNineMath, plainMacros, "guarded smoothstep and Direct3D 9 arithmetic");
     }
     if (FAILED(hr) && nine && !vertex && !(flags & (D3DXSHADER_DEBUG | D3DXSHADER_SKIPOPTIMIZATION)))
     {

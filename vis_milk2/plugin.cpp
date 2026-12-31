@@ -5420,7 +5420,7 @@ bool CPlugin::LoadShaderFromMemory( const char* szOrigShaderText, char* szFn, ch
         if (bCompileOnly)
             shaderLock.unlock();
         HRESULT hr = CompileShaderNoCrash(szShaderText, len, nullptr, nullptr, szFn,
-            profile, bCompileOnly ? flags | DX11SHADER_BACKGROUND : flags, &pShaderByteCode, &errors, ppConstTable, &crashed);
+            profile, (bCompileOnly ? flags | DX11SHADER_BACKGROUND : flags) | DX11SHADER_NO_LEGACY_RETRY, &pShaderByteCode, &errors, ppConstTable, &crashed);
         if (bCompileOnly)
             shaderLock.lock();
         if (errors)

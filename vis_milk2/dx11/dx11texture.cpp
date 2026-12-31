@@ -601,6 +601,141 @@ namespace
         return true;
     }
 
+    // DirectDraw Surface: the first image of the file, uncompressed (any bit
+    // masks up to 32 bits) or DXT1/DXT3/DXT5. The Windows decoder reads only the
+    // DXT kinds, and only from Windows 8.1 on.
+    bool LoadDds(LPCWSTR file, std::vector<DWORD>& pixels, UINT& width, UINT& height)
+    {
+        FILE* f = nullptr;
+        if (_wfopen_s(&f, file, L"rb") || !f) return false;
+        std::vector<BYTE> data;
+        fseek(f, 0, SEEK_END);
+        const long size = ftell(f);
+        fseek(f, 0, SEEK_SET);
+        if (size > 128 && size < (512 << 20))
+        {
+            data.resize(size);
+            if (fread(data.data(), 1, size, f) != static_cast<size_t>(size)) data.clear();
+        }
+        fclose(f);
+        if (data.size() <= 128 || memcmp(data.data(), "DDS ", 4) != 0) return false;
+        auto field = [&](size_t at) { DWORD v; memcpy(&v, data.data() + at, 4); return v; };
+        if (field(4) != 124 || field(76) != 32) return false;
+        height = field(12);
+        width = field(16);
+        if (!width || !height || width > 16384 || height > 16384) return false;
+        const DWORD kind = field(80), fourCC = field(84), bits = field(88);
+        const DWORD mask[4] = { field(92), field(96), field(100), field(104) }; // red, green, blue, alpha
+        const BYTE* source = data.data() + 128;
+        const size_t available = data.size() - 128;
+        const size_t total = static_cast<size_t>(width) * height;
+
+        if (kind & 4) // a four-character code
+        {
+            const bool dxt1 = fourCC == MAKEFOURCC('D', 'X', 'T', '1');
+            const bool dxt3 = fourCC == MAKEFOURCC('D', 'X', 'T', '2') || fourCC == MAKEFOURCC('D', 'X', 'T', '3');
+            const bool dxt5 = fourCC == MAKEFOURCC('D', 'X', 'T', '4') || fourCC == MAKEFOURCC('D', 'X', 'T', '5');
+            if (!dxt1 && !dxt3 && !dxt5) return false;
+            const UINT across = (width + 3) / 4, down = (height + 3) / 4;
+            const size_t blockBytes = dxt1 ? 8 : 16;
+            if (static_cast<size_t>(across) * down * blockBytes > available) return false;
+            pixels.assign(total, 0);
+            for (UINT by = 0; by < down; by++)
+            {
+                for (UINT bx = 0; bx < across; bx++)
+                {
+                    const BYTE* block = source + (static_cast<size_t>(by) * across + bx) * blockBytes;
+                    const BYTE* colour = dxt1 ? block : block + 8;
+                    const UINT c0 = colour[0] | (colour[1] << 8), c1 = colour[2] | (colour[3] << 8);
+                    DWORD palette[4];
+                    auto expand = [](UINT c) -> DWORD
+                    {
+                        const UINT r = (c >> 11) & 31, g = (c >> 5) & 63, b = c & 31;
+                        return 0xFF000000 | (((r << 3) | (r >> 2)) << 16) | (((g << 2) | (g >> 4)) << 8) | ((b << 3) | (b >> 2));
+                    };
+                    auto mix = [](DWORD a, DWORD b, UINT wa, UINT wb) -> DWORD
+                    {
+                        DWORD out = 0xFF000000;
+                        for (int shift = 0; shift < 24; shift += 8)
+                            out |= ((((a >> shift) & 255) * wa + ((b >> shift) & 255) * wb) / (wa + wb)) << shift;
+                        return out;
+                    };
+                    palette[0] = expand(c0);
+                    palette[1] = expand(c1);
+                    if (!dxt1 || c0 > c1)
+                    {
+                        palette[2] = mix(palette[0], palette[1], 2, 1);
+                        palette[3] = mix(palette[0], palette[1], 1, 2);
+                    }
+                    else
+                    {
+                        palette[2] = mix(palette[0], palette[1], 1, 1);
+                        palette[3] = 0; // transparent black
+                    }
+                    BYTE alpha[8] = {};
+                    ULONGLONG alphaBits = 0;
+                    if (dxt5)
+                    {
+                        alpha[0] = block[0];
+                        alpha[1] = block[1];
+                        for (int i = 2; i < 8; i++)
+                        {
+                            if (alpha[0] > alpha[1]) alpha[i] = static_cast<BYTE>(((8 - i) * alpha[0] + (i - 1) * alpha[1]) / 7);
+                            else alpha[i] = i < 6 ? static_cast<BYTE>(((6 - i) * alpha[0] + (i - 1) * alpha[1]) / 5) : (i == 6 ? 0 : 255);
+                        }
+                        for (int i = 0; i < 6; i++) alphaBits |= static_cast<ULONGLONG>(block[2 + i]) << (8 * i);
+                    }
+                    else if (dxt3)
+                    {
+                        memcpy(&alphaBits, block, 8);
+                    }
+                    const DWORD indices = colour[4] | (colour[5] << 8) | (colour[6] << 16) | (static_cast<DWORD>(colour[7]) << 24);
+                    for (UINT py = 0; py < 4; py++)
+                    {
+                        for (UINT px = 0; px < 4; px++)
+                        {
+                            const UINT x = bx * 4 + px, y = by * 4 + py, n = py * 4 + px;
+                            if (x >= width || y >= height) continue;
+                            DWORD pixel = palette[(indices >> (2 * n)) & 3];
+                            if (dxt5) pixel = (pixel & 0x00FFFFFF) | (static_cast<DWORD>(alpha[(alphaBits >> (3 * n)) & 7]) << 24);
+                            else if (dxt3) pixel = (pixel & 0x00FFFFFF) | (static_cast<DWORD>(((alphaBits >> (4 * n)) & 15) * 17) << 24);
+                            pixels[static_cast<size_t>(y) * width + x] = pixel;
+                        }
+                    }
+                }
+            }
+            return true;
+        }
+
+        // Uncompressed: each channel is where its bit mask says.
+        if (bits != 8 && bits != 16 && bits != 24 && bits != 32) return false;
+        const UINT bytes = bits / 8;
+        if (total * bytes > available) return false;
+        const bool luminance = (kind & 0x20000) != 0 || (!(kind & 0x40) && !(kind & 2)); // grey, in the red mask
+        const bool hasAlpha = (kind & 1) != 0 && mask[3] != 0;
+        const bool alphaOnly = (kind & 2) != 0 && !(kind & 0x40) && !luminance;
+        auto channel = [](DWORD value, DWORD m) -> DWORD
+        {
+            if (!m) return 0;
+            DWORD shift = 0;
+            while (!((m >> shift) & 1)) shift++;
+            const DWORD top = m >> shift;
+            return top ? ((value & m) >> shift) * 255 / top : 0;
+        };
+        pixels.resize(total);
+        for (size_t n = 0; n < total; n++)
+        {
+            DWORD value = 0;
+            memcpy(&value, source + n * bytes, bytes);
+            DWORD r, g, b, a = hasAlpha ? channel(value, mask[3]) : 255;
+            if (alphaOnly) { r = g = b = 255; a = channel(value, mask[3] ? mask[3] : 0xFF); }
+            else if (luminance) r = g = b = channel(value, mask[0] ? mask[0] : 0xFF);
+            else { r = channel(value, mask[0]); g = channel(value, mask[1]); b = channel(value, mask[2]); }
+            pixels[n] = (a << 24) | (r << 16) | (g << 8) | b;
+        }
+        return true;
+    }
+
     bool LoadWic(LPCWSTR file, std::vector<DWORD>& pixels, UINT& width, UINT& height)
     {
         ComScope com;
@@ -631,8 +766,9 @@ HRESULT DX11CreateTextureFromFileW(DX11Device* device, LPCWSTR file, D3DCOLOR co
     UINT width = 0, height = 0;
     const size_t length = wcslen(file);
     const bool tga = length > 4 && _wcsicmp(file + length - 4, L".tga") == 0;
-    if (!(tga && LoadTga(file, pixels, width, height)) && !LoadWic(file, pixels, width, height) &&
-        !(!tga && LoadTga(file, pixels, width, height)))
+    const bool dds = length > 4 && _wcsicmp(file + length - 4, L".dds") == 0;
+    if (!(tga && LoadTga(file, pixels, width, height)) && !(dds && LoadDds(file, pixels, width, height)) &&
+        !LoadWic(file, pixels, width, height) && !(!tga && LoadTga(file, pixels, width, height)))
         return D3DERR_NOTFOUND;
     if (colorKey)
     {

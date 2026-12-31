@@ -434,6 +434,7 @@ xcopy $(SolutionDir)resources\Milkdrop2\* $(SolutionDir)..\musikcube\bin\debug\p
     <ClInclude Include="AutoWide.h" />
     <ClInclude Include="defines.h" />
     <ClInclude Include="dx11\dx11gfx.h" />
+    <ClInclude Include="dx11\dx9legacy.h" />
     <ClInclude Include="dx11\dx11impl.h" />
     <ClInclude Include="dx11\dx11math.h" />
     <ClInclude Include="dxcontext.h" />

@@ -454,6 +454,9 @@ enum { D3DXIFF_PNG = 3 };
 // Legacy Direct3D 9 path only: this compile runs on a background thread, so it
 // uses the second copy of the legacy compiler. Not a D3DX flag.
 #define DX11SHADER_BACKGROUND (1u << 30)
+// Legacy Direct3D 9 path only: the caller chooses the compiler itself, so a
+// compile that fails without the legacy flag is not tried again with it.
+#define DX11SHADER_NO_LEGACY_RETRY (1u << 29)
 // True when the Direct3D 9 renderer is chosen and the D3DX helpers are loaded:
 // shaders then go through D3DX exactly as in the original program.
 bool DX9LegacyActive();

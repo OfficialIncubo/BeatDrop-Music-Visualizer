@@ -721,8 +721,10 @@ bool MediaTexture::InitGif(const wchar_t* path, unsigned int colorKey)
 
     IWICImagingFactory* factory = nullptr;
     IWICBitmapDecoder* decoder = nullptr;
+    // The first version of the factory: the plain name means the second one with
+    // a current Windows SDK, which Vista and an unpatched Windows 7 do not have.
     hr = CoCreateInstance(
-        CLSID_WICImagingFactory,
+        CLSID_WICImagingFactory1,
         nullptr,
         CLSCTX_INPROC_SERVER,
         IID_PPV_ARGS(&factory));

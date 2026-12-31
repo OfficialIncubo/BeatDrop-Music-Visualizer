@@ -676,6 +676,12 @@ HRESULT DX9CreateDevice(HWND window, UINT width, UINT height, UINT adapterOrdina
     ComPtr<IDirect3DDevice9Ex> dev;
     D3DDISPLAYMODEEX mode;
     hr = d3d->CreateDeviceEx(adapter, D3DDEVTYPE_HAL, window, behavior, &pp, FullscreenMode(pp, mode), &dev);
+    if (FAILED(hr) && (behavior & D3DCREATE_HARDWARE_VERTEXPROCESSING))
+    {
+        // Some old cards report vertex processing and then refuse the device.
+        behavior = (behavior & ~D3DCREATE_HARDWARE_VERTEXPROCESSING) | D3DCREATE_SOFTWARE_VERTEXPROCESSING;
+        hr = d3d->CreateDeviceEx(adapter, D3DDEVTYPE_HAL, window, behavior, &pp, FullscreenMode(pp, mode), &dev);
+    }
     if (FAILED(hr)) return hr;
 
     NineDevice* device = new NineDevice();

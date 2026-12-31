@@ -325,7 +325,12 @@ Initial supported scope: ordinary windowed/borderless presentation on one HDR mo
 
 BeatDrop draws through its own layer in `vis_milk2/dx11`, which keeps the Direct3D 9 drawing model MilkDrop was written for and runs it on Direct3D 11 (the default) or on Direct3D 9. Set `nRenderer=11` or `nRenderer=9` under `[settings]` in `beatdrop.ini`, or start BeatDrop with `-dx11` or `-dx9`; the choice applies at start-up. If the chosen renderer cannot create a device, the other one is tried. HDR output needs the Direct3D 11 renderer.
 
-Neither renderer uses D3DX: shaders are compiled with the system `d3dcompiler_47.dll`, images are loaded through WIC and text is drawn through GDI, so no legacy DirectX SDK, `d3dx9_31.dll` or `d3dx9_43.dll` is needed to build or run. Preset shaders written for the old compiler are adjusted on the fly where newer HLSL is stricter (reserved words such as `line` and `point`, a variable read in its own initialiser, a variable named like a built-in function). Compiled shaders are cached per renderer (`.dx11shader` / `.dx9shader`).
+The two renderers are separate paths:
+
+- **Direct3D 11** compiles shaders with `d3dcompiler_47.dll`, loads images through WIC (with its own readers for TGA and DDS) and caches compiled shaders as `.dx11shader5`. Preset shaders written for the old compiler are adjusted on the fly where newer HLSL is stricter (reserved words such as `line` and `point`, a variable read in its own initialiser, a variable named like a built-in function), and `sqrt`, `log`, `pow`, `asin` and `acos` follow the Direct3D 9 rules for arguments outside their range.
+- **Direct3D 9** is the legacy path: the portable `d3dx9_43.dll` and `d3dx9_31.dll` from `BeatDrop Resources/dlls`, preset shaders compiled unchanged by the legacy D3DX compiler and cached as `.shader`, and images loaded by D3DX. If the D3DX libraries cannot be loaded it still runs, compiling with `d3dcompiler_47.dll` instead (cached as `.dx9shader3`).
+
+Text is drawn through GDI on both. Building needs the legacy DirectX SDK (June 2010) for the D3DX headers, `d3dx9.lib` and the redistributable cabinets, through `DXSDK_DIR`.
 
 ### Portable HDR dependencies
 
