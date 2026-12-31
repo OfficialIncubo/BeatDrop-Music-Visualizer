@@ -605,6 +605,9 @@ static const char kNineReciprocal[] =
 // Turns each division "a / b" into "a * bd_rcp(b)" and "a /= b;" into
 // "a *= bd_rcp(b);". A divisor that is a plain number is left alone: it cannot
 // be zero at run time, and two whole numbers keep their whole-number division.
+// For the same reason a divisor that is a variable declared "int" in this
+// shader is left alone, as is "a /= b" where a is one: the reciprocal would
+// turn a whole-number division into a fractional one.
 static bool UseNineDivision(std::string& source)
 {
     const std::string plain = WithoutComments(source);
@@ -622,6 +625,42 @@ static bool UseNineDivision(std::string& source)
         }
         return std::string::npos;
     };
+    // The names declared as whole numbers: "int a", "int a = 1, b", a parameter "int a".
+    std::vector<std::string> wholeNumbers;
+    for (size_t at = 0; at < plain.size();)
+    {
+        if (!word(plain[at]) || (at > 0 && (word(plain[at - 1]) || plain[at - 1] == '.'))) { at++; continue; }
+        size_t end = at;
+        while (end < plain.size() && word(plain[end])) end++;
+        const std::string type = plain.substr(at, end - at);
+        at = end;
+        if (type != "int" && type != "uint" && type != "int2" && type != "int3" && type != "int4") continue;
+        // One or more names, separated by commas outside any bracket.
+        int depth = 0;
+        bool expectName = true;
+        for (; at < plain.size(); at++)
+        {
+            const char c = plain[at];
+            if (blank(c)) continue;
+            if (expectName && depth == 0)
+            {
+                if (!(isalpha(static_cast<unsigned char>(c)) || c == '_')) break;
+                size_t nameEnd = at;
+                while (nameEnd < plain.size() && word(plain[nameEnd])) nameEnd++;
+                wholeNumbers.push_back(plain.substr(at, nameEnd - at));
+                at = nameEnd - 1;
+                expectName = false;
+            }
+            else if (c == '(' || c == '[') depth++;
+            else if (c == ')' || c == ']') { if (--depth < 0) break; }
+            else if (c == ',' && depth == 0) expectName = true;
+            else if (c == ';' || c == '{' || c == '}') break;
+        }
+    }
+    auto wholeNumber = [&](size_t from, size_t to)
+    {
+        return std::find(wholeNumbers.begin(), wholeNumbers.end(), plain.substr(from, to - from)) != wholeNumbers.end();
+    };
     struct Insert { size_t at; const char* text; };
     std::vector<Insert> inserts;
     std::vector<size_t> slashes;
@@ -636,6 +675,12 @@ static bool UseNineDivision(std::string& source)
         size_t at = slash + 1;
         if (at < plain.size() && plain[at] == '=')
         {
+            // "a /= b" with a whole-number a stays a whole-number division.
+            size_t leftEnd = slash;
+            while (leftEnd > 0 && blank(plain[leftEnd - 1])) leftEnd--;
+            size_t leftStart = leftEnd;
+            while (leftStart > 0 && word(plain[leftStart - 1])) leftStart--;
+            if (leftEnd > leftStart && wholeNumber(leftStart, leftEnd)) continue;
             // "/=": everything up to the end of the statement is the divisor.
             size_t start = at + 1, end = start;
             int depth = 0;
@@ -683,6 +728,7 @@ static bool UseNineDivision(std::string& source)
         {
             end = at;
             while (end < plain.size() && word(plain[end])) end++;
+            if (wholeNumber(at, end)) continue;
         }
         else continue;
         // What follows belongs to the divisor too: a call, an index, a member.
