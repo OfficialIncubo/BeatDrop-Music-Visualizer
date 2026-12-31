@@ -764,8 +764,212 @@ static bool UseNineDivision(std::string& source)
     return true;
 }
 
+// The first component of a value, whatever its width.
+static const char kNineFloat1[] =
+    "float bd_f1(float bd_x){return bd_x;} "
+    "float bd_f1(float2 bd_x){return bd_x.x;} "
+    "float bd_f1(float3 bd_x){return bd_x.x;} "
+    "float bd_f1(float4 bd_x){return bd_x.x;} ";
+
+// "float1" as the old Direct3D 9 compiler reads it. There a float1 variable is a
+// vector of one, and arithmetic between it and a wider vector keeps only the
+// first component: "abs(colour + f)" is one number. The newer compiler treats
+// the variable as a plain number and keeps every component. So each run of
+// arithmetic that has a float1 variable as one of its terms is wrapped:
+// "colour + f" becomes "bd_f1(colour + f)". Where every term is a single number
+// already the wrap changes nothing.
+static bool UseNineFloat1(std::string& source)
+{
+    if (source.find("float1") == std::string::npos) return false;
+    const std::string plain = WithoutComments(source);
+    auto blank = [](char c) { return c == ' ' || c == '\t' || c == '\r' || c == '\n'; };
+    auto wordAt = [&](size_t at, size_t& end) // the identifier or number starting at "at"
+    {
+        end = at;
+        while (end < plain.size() && IsWord(plain[end])) end++;
+        return plain.substr(at, end - at);
+    };
+    // The names declared float1: "float1 a", "float1 a = 1, b", a parameter "float1 a".
+    std::vector<std::string> names;
+    for (size_t at = 0; (at = plain.find("float1", at)) != std::string::npos; at += 6)
+    {
+        if ((at > 0 && (IsWord(plain[at - 1]) || plain[at - 1] == '.')) || (at + 6 < plain.size() && IsWord(plain[at + 6]))) continue;
+        int depth = 0;
+        bool expectName = true;
+        for (size_t i = at + 6; i < plain.size(); i++)
+        {
+            const char c = plain[i];
+            if (blank(c)) continue;
+            if (expectName && depth == 0)
+            {
+                if (!(isalpha(static_cast<unsigned char>(c)) || c == '_')) break;
+                size_t end;
+                const std::string name = wordAt(i, end);
+                size_t next = end;
+                while (next < plain.size() && blank(plain[next])) next++;
+                if (next < plain.size() && plain[next] == '(') break; // a function that returns float1
+                names.push_back(name);
+                i = end - 1;
+                expectName = false;
+            }
+            else if (c == '(' || c == '[') depth++;
+            else if (c == ')' || c == ']') { if (--depth < 0) break; }
+            else if (c == ',' && depth == 0) expectName = true;
+            else if (c == ';' || c == '{' || c == '}') break;
+        }
+    }
+    if (names.empty()) return false;
+    // A name that is also declared with another type somewhere, or is a macro, is left alone.
+    auto previousWord = [&](size_t at)
+    {
+        while (at > 0 && blank(plain[at - 1])) at--;
+        size_t start = at;
+        while (start > 0 && IsWord(plain[start - 1])) start--;
+        return plain.substr(start, at - start);
+    };
+    auto isName = [&](const std::string& word) { return std::find(names.begin(), names.end(), word) != names.end(); };
+    for (size_t at = 0; at < plain.size();)
+    {
+        if (!IsWord(plain[at]) || (at > 0 && plain[at - 1] == '.')) { at++; continue; }
+        size_t end;
+        const std::string word = wordAt(at, end);
+        if (isName(word))
+        {
+            const std::string before = previousWord(at);
+            const bool otherType = before != "float1" && (before.compare(0, 5, "float") == 0 || before.compare(0, 3, "int") == 0 ||
+                before.compare(0, 4, "uint") == 0 || before.compare(0, 4, "half") == 0 || before.compare(0, 4, "bool") == 0 ||
+                before.compare(0, 6, "double") == 0 || before.compare(0, 7, "sampler") == 0 || before == "define");
+            if (otherType) names.erase(std::remove(names.begin(), names.end(), word), names.end());
+        }
+        at = end;
+    }
+    if (names.empty()) return false;
+
+    struct Span { size_t from, to; };
+    std::vector<Span> spans;
+    auto stops = [](char c) { return c == ',' || c == ';' || c == '{' || c == '}' || c == '=' || c == '?' || c == ':' || c == '<' || c == '>' || c == '!' || c == '&' || c == '|' || c == '^'; };
+    for (size_t at = 0; at < plain.size();)
+    {
+        if (!IsWord(plain[at]) || (at > 0 && (IsWord(plain[at - 1]) || plain[at - 1] == '.'))) { at++; continue; }
+        size_t end;
+        const std::string word = wordAt(at, end);
+        const size_t start = at;
+        at = end;
+        if (!isName(word)) continue;
+        // Not on a preprocessor line.
+        size_t line = plain.rfind('\n', start);
+        line = line == std::string::npos ? 0 : line + 1;
+        while (line < start && blank(plain[line])) line++;
+        if (plain[line] == '#') continue;
+        // The variable itself, not a member or an element of it, and not its declaration.
+        size_t from = start, to = end;
+        size_t next = to;
+        while (next < plain.size() && blank(plain[next])) next++;
+        if (next < plain.size() && (plain[next] == '.' || plain[next] == '[' || plain[next] == '(')) continue;
+        if (previousWord(start) == "float1") continue;
+        // "(f)" is still the variable.
+        for (;;)
+        {
+            size_t left = from, right = to;
+            while (left > 0 && blank(plain[left - 1])) left--;
+            while (right < plain.size() && blank(plain[right])) right++;
+            if (left == 0 || plain[left - 1] != '(' || right >= plain.size() || plain[right] != ')') break;
+            size_t name = left - 1;
+            while (name > 0 && blank(plain[name - 1])) name--;
+            if (name > 0 && IsWord(plain[name - 1])) break; // a call or a constructor
+            size_t after = right + 1;
+            while (after < plain.size() && blank(plain[after])) after++;
+            if (after < plain.size() && (plain[after] == '.' || plain[after] == '[')) break;
+            from = left - 1;
+            to = right + 1;
+        }
+        // Outwards to the ends of the run of arithmetic it stands in.
+        size_t left = from;
+        bool good = true;
+        for (int leftDepth = 0; left > 0;)
+        {
+            const char c = plain[left - 1];
+            if (c == ')' || c == ']') leftDepth++;
+            else if (c == '(' || c == '[') { if (leftDepth == 0) break; leftDepth--; }
+            else if (leftDepth == 0 && stops(c)) break;
+            else if (leftDepth == 0 && IsWord(c))
+            {
+                size_t wordStart = left - 1;
+                while (wordStart > 0 && IsWord(plain[wordStart - 1])) wordStart--;
+                const std::string keyword = plain.substr(wordStart, left - wordStart);
+                if (keyword == "return" || keyword == "else" || keyword == "do") break;
+                left = wordStart;
+                continue;
+            }
+            left--;
+        }
+        size_t right = to;
+        for (int rightDepth = 0; right < plain.size(); right++)
+        {
+            const char c = plain[right];
+            if (c == '(' || c == '[') rightDepth++;
+            else if (c == ')' || c == ']') { if (rightDepth == 0) break; rightDepth--; }
+            else if (rightDepth == 0 && stops(c)) break;
+        }
+        if (right >= plain.size()) continue;
+        // "f *= x" and "f = x": the run is what is assigned to, not a value.
+        if (plain[right] == '=' && !(right + 1 < plain.size() && plain[right + 1] == '=')) good = false;
+        while (left < from && blank(plain[left])) left++;
+        while (right > to && blank(plain[right - 1])) right--;
+        if (!good || (left == from && right == to)) continue;
+        // It needs an operator between two terms, and a term that is not a number or a float1 name.
+        bool binary = false, otherTerm = false, hadTerm = false;
+        int termDepth = 0;
+        for (size_t i = left; i < right; i++)
+        {
+            const char c = plain[i];
+            if (blank(c)) continue;
+            if (c == '(' || c == '[') { termDepth++; hadTerm = true; continue; }
+            if (c == ')' || c == ']') { termDepth--; continue; }
+            if (IsWord(c))
+            {
+                size_t wordEnd;
+                const std::string term = wordAt(i, wordEnd);
+                // The sign inside "1e-5" belongs to the number.
+                if (isdigit(static_cast<unsigned char>(term[0])) && (term.back() == 'e' || term.back() == 'E') && wordEnd < right && (plain[wordEnd] == '-' || plain[wordEnd] == '+'))
+                    wordEnd++;
+                if (!isdigit(static_cast<unsigned char>(term[0])) && !isName(term)) otherTerm = true;
+                hadTerm = true;
+                i = wordEnd - 1;
+                continue;
+            }
+            if (c == '.') { hadTerm = true; continue; }
+            if (termDepth == 0 && (c == '+' || c == '-' || c == '*' || c == '/' || c == '%'))
+            {
+                if (hadTerm) binary = true;
+                hadTerm = false;
+            }
+        }
+        if (!binary || !otherTerm) continue;
+        bool seen = false;
+        for (const Span& span : spans) seen = seen || (span.from == left && span.to == right);
+        if (!seen) spans.push_back({ left, right });
+    }
+    if (spans.empty()) return false;
+    // From the last place to the first, so that what is inserted never moves a place still to come.
+    struct Insert { size_t at; int order; const char* text; };
+    std::vector<Insert> inserts;
+    for (const Span& span : spans)
+    {
+        inserts.push_back({ span.from, 0, "bd_f1(" });
+        inserts.push_back({ span.to, 1, ")" });
+    }
+    // At one place, a closing bracket goes in front of an opening one.
+    std::stable_sort(inserts.begin(), inserts.end(), [](const Insert& a, const Insert& b) { return a.at != b.at ? a.at > b.at : a.order < b.order; });
+    for (const Insert& insert : inserts) source.insert(insert.at, insert.text);
+    InsertHelpers(source, kNineFloat1);
+    return true;
+}
+
 static bool UseNineMath(std::string& source)
 {
+    // Before the divisions: those put a float1 divisor inside a call, where it would not be found.
+    const bool truncated = UseNineFloat1(source);
     const bool divided = UseNineDivision(source);
     static const char* const names[] = { "sqrt", "rsqrt", "log", "log2", "log10", "pow", "asin", "acos" };
     auto word = [](char c) { return isalnum(static_cast<unsigned char>(c)) || c == '_'; };
@@ -819,7 +1023,7 @@ static bool UseNineMath(std::string& source)
         source.insert(open + 1, head); plain.insert(open + 1, head);
         changed = true;
     }
-    return changed || divided;
+    return changed || divided || truncated;
 }
 
 // Puts helper functions in front of the shader without adding a line, so the line
