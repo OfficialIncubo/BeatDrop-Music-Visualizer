@@ -590,8 +590,122 @@ static const char kGuardedPow[] =
 // pow(abs(a), b). The arcsine and arccosine there are built on that square root
 // and stay finite outside -1..1; here their argument is kept inside that range.
 // No line is added or removed.
+static void InsertHelpers(std::string& source, const char* helpers);
+
+// A reciprocal as Direct3D 9 shader code computes it: 1/0 is the largest number
+// rather than infinity, so a later "times zero" gives 0 and not not-a-number.
+static const char kNineReciprocal[] =
+    "float bd_rcp(float bd_x){return clamp(1/bd_x,-3.4e38,3.4e38);} "
+    "float bd_rcp(int bd_x){return clamp(1/(float)bd_x,-3.4e38,3.4e38);} "
+    "float2 bd_rcp(float2 bd_x){return clamp(1/bd_x,-3.4e38,3.4e38);} "
+    "float3 bd_rcp(float3 bd_x){return clamp(1/bd_x,-3.4e38,3.4e38);} "
+    "float4 bd_rcp(float4 bd_x){return clamp(1/bd_x,-3.4e38,3.4e38);} ";
+
+// Turns each division "a / b" into "a * bd_rcp(b)" and "a /= b;" into
+// "a *= bd_rcp(b);". A divisor that is a plain number is left alone: it cannot
+// be zero at run time, and two whole numbers keep their whole-number division.
+static bool UseNineDivision(std::string& source)
+{
+    const std::string plain = WithoutComments(source);
+    auto word = [](char c) { return isalnum(static_cast<unsigned char>(c)) || c == '_'; };
+    auto blank = [](char c) { return c == ' ' || c == '\t' || c == '\r' || c == '\n'; };
+    auto closing = [&](size_t open) -> size_t // the bracket that closes the one at "open"
+    {
+        int depth = 0;
+        for (size_t at = open; at < plain.size(); at++)
+        {
+            const char c = plain[at];
+            if (c == '(' || c == '[') depth++;
+            else if (c == ')' || c == ']') { if (--depth == 0) return at; }
+            else if (c == ';' || c == '{' || c == '}') break;
+        }
+        return std::string::npos;
+    };
+    struct Insert { size_t at; const char* text; };
+    std::vector<Insert> inserts;
+    std::vector<size_t> slashes;
+    for (size_t slash = 0; (slash = plain.find('/', slash)) != std::string::npos; slash++)
+    {
+        // Not inside a preprocessor line: an #include path, or a macro whose text is pasted elsewhere.
+        size_t line = plain.rfind('\n', slash);
+        line = line == std::string::npos ? 0 : line + 1;
+        while (line < slash && blank(plain[line])) line++;
+        if (plain[line] == '#') continue;
+
+        size_t at = slash + 1;
+        if (at < plain.size() && plain[at] == '=')
+        {
+            // "/=": everything up to the end of the statement is the divisor.
+            size_t start = at + 1, end = start;
+            int depth = 0;
+            for (; end < plain.size(); end++)
+            {
+                const char c = plain[end];
+                if (c == '(' || c == '[') depth++;
+                else if (c == ')' || c == ']') { if (--depth < 0) break; }
+                else if ((c == ';' || c == ',') && depth == 0) break;
+                else if (c == '{' || c == '}') { end = plain.size(); break; }
+            }
+            if (end >= plain.size() || depth != 0 || plain[end] != ';') continue;
+            slashes.push_back(slash);
+            inserts.push_back({ start, "bd_rcp(" });
+            inserts.push_back({ end, ")" });
+            continue;
+        }
+        while (at < plain.size() && blank(plain[at])) at++;
+        const size_t start = at;
+        while (at < plain.size() && (plain[at] == '-' || plain[at] == '+' || blank(plain[at]))) at++;
+        if (at >= plain.size()) continue;
+        if (isdigit(static_cast<unsigned char>(plain[at])) || plain[at] == '.') continue; // a plain number
+        size_t end;
+        if (plain[at] == '(')
+        {
+            end = closing(at);
+            if (end == std::string::npos) continue;
+            end++;
+        }
+        else if (word(plain[at]))
+        {
+            end = at;
+            while (end < plain.size() && word(plain[end])) end++;
+        }
+        else continue;
+        // What follows belongs to the divisor too: a call, an index, a member.
+        for (;;)
+        {
+            size_t next = end;
+            while (next < plain.size() && blank(plain[next])) next++;
+            if (next >= plain.size()) break;
+            if (plain[next] == '(' || plain[next] == '[')
+            {
+                const size_t close = closing(next);
+                if (close == std::string::npos) { end = std::string::npos; break; }
+                end = close + 1;
+            }
+            else if (plain[next] == '.' && next + 1 < plain.size() && (isalpha(static_cast<unsigned char>(plain[next + 1])) || plain[next + 1] == '_'))
+            {
+                end = next + 1;
+                while (end < plain.size() && word(plain[end])) end++;
+            }
+            else break;
+        }
+        if (end == std::string::npos) continue;
+        slashes.push_back(slash);
+        inserts.push_back({ start, "bd_rcp(" });
+        inserts.push_back({ end, ")" });
+    }
+    if (slashes.empty()) return false;
+    for (size_t slash : slashes) source[slash] = '*';
+    // From the last to the first, so that what is inserted never moves a place still to come.
+    std::stable_sort(inserts.begin(), inserts.end(), [](const Insert& a, const Insert& b) { return a.at > b.at; });
+    for (const Insert& insert : inserts) source.insert(insert.at, insert.text);
+    InsertHelpers(source, kNineReciprocal);
+    return true;
+}
+
 static bool UseNineMath(std::string& source)
 {
+    const bool divided = UseNineDivision(source);
     static const char* const names[] = { "sqrt", "rsqrt", "log", "log2", "log10", "pow", "asin", "acos" };
     auto word = [](char c) { return isalnum(static_cast<unsigned char>(c)) || c == '_'; };
     std::string plain = WithoutComments(source);
@@ -644,7 +758,7 @@ static bool UseNineMath(std::string& source)
         source.insert(open + 1, head); plain.insert(open + 1, head);
         changed = true;
     }
-    return changed;
+    return changed || divided;
 }
 
 // Puts helper functions in front of the shader without adding a line, so the line
