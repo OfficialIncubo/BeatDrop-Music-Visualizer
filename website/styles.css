@@ -203,6 +203,7 @@ kbd { font-family: inherit; font-size: .77rem; display: inline-block; background
 .download-section h2 { font-size: clamp(2rem, 3.2vw, 3rem); }
 .download-layout > div:first-child > p:not(.eyebrow) { color: #d5c6e3; font-size: .97rem; margin: 24px 0 29px; max-width: 475px; }
 .download-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.download-edition-title { margin-top: 26px; }
 .download-actions .button { min-width: 205px; }
 .download-portable { color: white; border-color: #9d83b4; }
 .download-portable:hover { background: #48296c; border-color: #c7aade; }
