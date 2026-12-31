@@ -3,6 +3,7 @@
 */
 #include <new>
 #include "dx11impl.h"
+#include "dx11jpeg.h"
 #include <wincodec.h>
 
 // With a current SDK the plain name means the Windows 8 factory, which Windows
@@ -737,6 +738,38 @@ namespace
         return true;
     }
 
+    // JPEG files go through the decoder that matches the Direct3D 9 path pixel for pixel
+    // (see dx11jpeg.h). A file it does not handle is left to WIC.
+    bool LoadJpeg(LPCWSTR file, std::vector<DWORD>& pixels, UINT& width, UINT& height)
+    {
+        FILE* in = nullptr;
+        if (_wfopen_s(&in, file, L"rb") || !in) return false;
+        std::vector<uint8_t> data;
+        BYTE start[2] = {};
+        bool read = fread(start, 1, 2, in) == 2 && start[0] == 0xFF && start[1] == 0xD8; // a JPEG, whatever its name says
+        if (read)
+        {
+            _fseeki64(in, 0, SEEK_END);
+            const __int64 size = _ftelli64(in);
+            _fseeki64(in, 0, SEEK_SET);
+            read = size > 2 && size <= 256ll * 1024 * 1024;
+            if (read)
+            {
+                data.resize(static_cast<size_t>(size));
+                read = fread(data.data(), 1, data.size(), in) == data.size();
+            }
+        }
+        fclose(in);
+        if (!read) return false;
+        std::vector<uint32_t> decoded;
+        unsigned w = 0, h = 0;
+        if (!DX11DecodeJpeg(data.data(), data.size(), decoded, w, h) || !w || !h || w > 16384 || h > 16384) return false;
+        width = w;
+        height = h;
+        pixels.assign(decoded.begin(), decoded.end());
+        return true;
+    }
+
     bool LoadWic(LPCWSTR file, std::vector<DWORD>& pixels, UINT& width, UINT& height)
     {
         ComScope com;
@@ -771,6 +804,7 @@ HRESULT DX11CreateTextureFromFileW(DX11Device* device, LPCWSTR file, D3DCOLOR co
     try
     {
         if (!(tga && LoadTga(file, pixels, width, height)) && !(dds && LoadDds(file, pixels, width, height)) &&
+            !(!tga && !dds && LoadJpeg(file, pixels, width, height)) &&
             !LoadWic(file, pixels, width, height) && !(!tga && LoadTga(file, pixels, width, height)))
             return D3DERR_NOTFOUND;
     }

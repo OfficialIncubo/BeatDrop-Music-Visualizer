@@ -383,6 +383,7 @@ xcopy $(SolutionDir)resources\Milkdrop2\* $(SolutionDir)..\musikcube\bin\debug\p
     <ClCompile Include="dx11\dx11font.cpp" />
     <ClCompile Include="dx11\dx11shader.cpp" />
     <ClCompile Include="dx11\dx11texture.cpp" />
+    <ClCompile Include="dx11\dx11jpeg.cpp" />
     <ClCompile Include="dxcontext.cpp" />
     <ClCompile Include="fft.cpp" />
     <ClCompile Include="menu.cpp" />
@@ -435,6 +436,7 @@ xcopy $(SolutionDir)resources\Milkdrop2\* $(SolutionDir)..\musikcube\bin\debug\p
     <ClInclude Include="defines.h" />
     <ClInclude Include="dx11\dx11gfx.h" />
     <ClInclude Include="dx11\dx9legacy.h" />
+    <ClInclude Include="dx11\dx11jpeg.h" />
     <ClInclude Include="dx11\dx11impl.h" />
     <ClInclude Include="dx11\dx11math.h" />
     <ClInclude Include="dxcontext.h" />
