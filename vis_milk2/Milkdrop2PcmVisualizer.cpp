@@ -1344,6 +1344,18 @@ static HRESULT InitD3d(HWND hwnd, UINT width, UINT height) {
 		pD3DDevice = nullptr;
 		return FAILED(Hr) ? Hr : E_FAIL;
 	}
+	if (renderer == DX11_RENDERER_D3D9 && DX11UsingDirect3D9() && !DX9LegacyActive()) {
+		// Direct3D 9 was asked for, which means the legacy path; say so when it is not what runs.
+		static bool told = false;
+		if (!told) {
+			told = true;
+			MessageBoxW(hwnd,
+				L"The legacy Direct3D 9 path needs d3dx9_43.dll and d3dx9_31.dll, and they could not be loaded.\n\n"
+				L"Restore them in BeatDrop Resources\\dlls, or install the DirectX End-User Runtime.\n\n"
+				L"BeatDrop continues on Direct3D 9 with the newer shader compiler, so some presets may look different.",
+				L"BeatDrop Music Visualizer", MB_OK | MB_ICONWARNING | MB_SETFOREGROUND);
+		}
+	}
 
 	// The render target is as large as the window's client area; the device
 	// copies it to the window on Present.

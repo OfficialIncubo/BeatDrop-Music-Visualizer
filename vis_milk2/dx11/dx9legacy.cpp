@@ -63,3 +63,6 @@ HRESULT DX9LegacyLoadTexture(IDirect3DDevice9* device, const wchar_t* file, bool
     *texture = made;
     return hr;
 }
+
+const void* DX9LegacyBufferData(IUnknown* buffer) { return buffer ? static_cast<ID3DXBuffer*>(buffer)->GetBufferPointer() : nullptr; }
+UINT DX9LegacyBufferSize(IUnknown* buffer) { return buffer ? static_cast<ID3DXBuffer*>(buffer)->GetBufferSize() : 0; }

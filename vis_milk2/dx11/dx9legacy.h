@@ -11,8 +11,8 @@ bool DX9LegacyAvailable();
 
 // D3DXCompileShader with the flags as the original passed them. `background`
 // uses the second copy of the legacy compiler, so that precaching does not hold
-// up the window thread. The two results are ID3DXBuffer objects, which have the
-// same layout as ID3DBlob (GetBufferPointer, GetBufferSize).
+// up the window thread. The two results are ID3DXBuffer objects; read them with
+// the two functions below and release them.
 HRESULT DX9LegacyCompile(const char* text, UINT length, const void* defines, void* include, const char* function,
     const char* profile, DWORD flags, bool background, IUnknown** code, IUnknown** errors);
 
@@ -23,3 +23,7 @@ HRESULT DX9LegacyCompile(const char* text, UINT length, const void* defines, voi
 // height, depth, mip levels and D3DFORMAT.
 struct IDirect3DDevice9;
 HRESULT DX9LegacyLoadTexture(IDirect3DDevice9* device, const wchar_t* file, bool sprite, DWORD colorKey, UINT size[5], IUnknown** texture);
+
+// The contents of an ID3DXBuffer.
+const void* DX9LegacyBufferData(IUnknown* buffer);
+UINT DX9LegacyBufferSize(IUnknown* buffer);

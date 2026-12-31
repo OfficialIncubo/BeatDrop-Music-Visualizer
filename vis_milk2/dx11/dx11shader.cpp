@@ -91,8 +91,9 @@ namespace
 HRESULT DX11CreateBuffer(UINT bytes, DX11Blob** buffer)
 {
     if (!buffer) return D3DERR_INVALIDCALL;
-    *buffer = new (std::nothrow) MemoryBlob(bytes);
-    return *buffer ? D3D_OK : E_OUTOFMEMORY;
+    try { *buffer = new MemoryBlob(bytes); }
+    catch (const std::bad_alloc&) { return E_OUTOFMEMORY; }
+    return D3D_OK;
 }
 
 // ---------------------------------------------------------------------------
@@ -658,6 +659,20 @@ static bool UseNineDivision(std::string& source)
         if (at >= plain.size()) continue;
         if (isdigit(static_cast<unsigned char>(plain[at])) || plain[at] == '.') continue; // a plain number
         size_t end;
+        // A cast in front, "(float)x": the divisor goes on after it.
+        for (;;)
+        {
+            if (plain[at] != '(') break;
+            const size_t close = closing(at);
+            if (close == std::string::npos) break;
+            bool typeName = close > at + 1;
+            for (size_t i = at + 1; i < close && typeName; i++) typeName = word(plain[i]) || blank(plain[i]);
+            size_t next = close + 1;
+            while (next < plain.size() && blank(plain[next])) next++;
+            if (!typeName || next >= plain.size() || !(word(plain[next]) || plain[next] == '(') ||
+                isdigit(static_cast<unsigned char>(plain[next]))) break;
+            at = next;
+        }
         if (plain[at] == '(')
         {
             end = closing(at);
@@ -837,17 +852,25 @@ static HRESULT CompileLegacy(LPCSTR text, UINT length, const D3DXMACRO* defines,
         hr = DX9LegacyCompile(text, length, defines, include, function, profile, flags | D3DXSHADER_USE_LEGACY_D3DX9_31_DLL,
             background, &made, &messages);
     }
-    // An ID3DXBuffer has the layout of an ID3DBlob.
-    DX11Blob* report = reinterpret_cast<DX11Blob*>(messages);
-    LogCompileResult(FAILED(hr) || !made ? E_FAIL : S_OK, profile, function, text, length, &report);
-    if (errors) *errors = report;
-    else if (messages) messages->Release();
-    if (FAILED(hr) || !made)
+    // An ID3DXBuffer is not an ID3DBlob (its size is a DWORD), so each result is
+    // copied into a block of our own.
+    auto copied = [](IUnknown* buffer) -> DX11Blob*
     {
-        if (made) made->Release();
-        return FAILED(hr) ? hr : E_FAIL;
-    }
-    *code = reinterpret_cast<DX11Blob*>(made);
+        if (!buffer) return nullptr;
+        DX11Blob* blob = nullptr;
+        const UINT bytes = DX9LegacyBufferSize(buffer);
+        if (SUCCEEDED(DX11CreateBuffer(bytes, &blob)) && bytes) memcpy(blob->GetBufferPointer(), DX9LegacyBufferData(buffer), bytes);
+        buffer->Release();
+        return blob;
+    };
+    DX11Blob* report = copied(messages);
+    DX11Blob* result = (FAILED(hr) || !made) ? nullptr : copied(made);
+    if (!result && made && (FAILED(hr))) made->Release();
+    LogCompileResult(result ? S_OK : E_FAIL, profile, function, text, length, &report);
+    if (errors) *errors = report;
+    else if (report) report->Release();
+    if (!result) return FAILED(hr) ? hr : E_FAIL;
+    *code = result;
     if (table)
     {
         const HRESULT read = DX11GetShaderConstantTable((*code)->GetBufferPointer(), table);

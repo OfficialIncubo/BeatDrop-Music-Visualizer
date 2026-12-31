@@ -1,6 +1,7 @@
 /*
   BeatDrop Direct3D 11 rendering layer: textures, surfaces and image files.
 */
+#include <new>
 #include "dx11impl.h"
 #include <wincodec.h>
 
@@ -720,7 +721,7 @@ namespace
             DWORD shift = 0;
             while (!((m >> shift) & 1)) shift++;
             const DWORD top = m >> shift;
-            return top ? ((value & m) >> shift) * 255 / top : 0;
+            return top ? static_cast<DWORD>(static_cast<ULONGLONG>((value & m) >> shift) * 255 / top) : 0;
         };
         pixels.resize(total);
         for (size_t n = 0; n < total; n++)
@@ -767,9 +768,16 @@ HRESULT DX11CreateTextureFromFileW(DX11Device* device, LPCWSTR file, D3DCOLOR co
     const size_t length = wcslen(file);
     const bool tga = length > 4 && _wcsicmp(file + length - 4, L".tga") == 0;
     const bool dds = length > 4 && _wcsicmp(file + length - 4, L".dds") == 0;
-    if (!(tga && LoadTga(file, pixels, width, height)) && !(dds && LoadDds(file, pixels, width, height)) &&
-        !LoadWic(file, pixels, width, height) && !(!tga && LoadTga(file, pixels, width, height)))
-        return D3DERR_NOTFOUND;
+    try
+    {
+        if (!(tga && LoadTga(file, pixels, width, height)) && !(dds && LoadDds(file, pixels, width, height)) &&
+            !LoadWic(file, pixels, width, height) && !(!tga && LoadTga(file, pixels, width, height)))
+            return D3DERR_NOTFOUND;
+    }
+    catch (const std::bad_alloc&)
+    {
+        return E_OUTOFMEMORY; // an image too large to hold in memory
+    }
     if (colorKey)
     {
         // Pixels of the key colour become transparent black.
