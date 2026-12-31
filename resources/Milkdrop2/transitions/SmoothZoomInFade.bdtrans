@@ -1,20 +1,18 @@
 name: Smooth Zoom In Fade
 author: Incubo_
-description: The outgoing image zooms in while the incoming image grows from the center and fades in until it fills the frame. The outgoing image fills the area around the incoming image.
+description: The outgoing image zooms in while the incoming image grows from the center and fades in until it fills the frame. The outgoing image fades out by halfway. The incoming image has black outside its bounds and continues to zoom after the fade.
 code:
 shader_body
 {
+    // Smaller UV ranges zoom into the center of each image.
     float p = progressCosine;
-    float2 centered = uv - 0.5;
-    float2 oldUV = 0.5 + centered * lerp(1.0, 0.35, p);
-
-    // Enlarge a complete incoming image from an inset to full frame.
-    float incomingSize = lerp(0.61, 1.0, p);
-    float2 newUV = 0.5 + centered / incomingSize;
-    // Feather the incoming opacity into the full-frame outgoing image.
-    float extent = max(abs(centered.x), abs(centered.y));
-    float feather = max(0.00001, 0.015 * (1.0 - p));
-    float coverage = smoothstep(0.0, feather, 0.5 * incomingSize - extent);
-    float opacity = p >= 1.0 ? 1.0 : p * coverage;
-    ret = lerp(tex2D(mainOld, oldUV).rgb, tex2D(mainNew, saturate(newUV)).rgb, opacity);
+    float bridge = .25;
+    float2 centered = uv - .5;
+    float2 oldUV = .5 + centered * lerp(1, bridge, p);
+    float2 newUV = .5 + centered * (.5+lerp(1, bridge, p) + bridge);
+    // Mask only the incoming sample outside its valid image bounds.
+    float2 inside = step(0.0, newUV) * step(newUV, 1.0);
+    float3 incoming = tex2D(mainNew, saturate(newUV)).rgb * (inside.x * inside.y);
+    float fade = smoothstep(0.0, 0.75, progressLinear);
+    ret = lerp(tex2D(mainOld, oldUV).rgb, incoming, fade);
 }
