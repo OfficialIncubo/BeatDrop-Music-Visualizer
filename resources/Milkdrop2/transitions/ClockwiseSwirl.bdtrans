@@ -4,7 +4,7 @@ description: Twirl the old preset clockwise around the center while the new pres
 code:
 shader_body
 {
-    float p = saturate(progressCosine);
+    float p = saturate(progressLogarithmic);
     float swirlSpeed = 2.5; // Center rotation in turns per second.
     float2 aspectScale = float2(texsize.x * texsize.w, 1.0);
     float2 offset = (uv - 0.5) * aspectScale;

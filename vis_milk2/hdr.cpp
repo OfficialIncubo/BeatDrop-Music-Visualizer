@@ -423,7 +423,7 @@ bool HdrPresenter::ExpandPresetHighlights(DX11Device* source) {
     bool ok=CopyHdrTexture9(source,p->presetDisplay.Get(),display.Get(),p->presetHighlights.Get(),true);
     source->SetPixelShaderConstantF(0,saved,1);return ok;
 }
-bool HdrPresenter::CaptureSdrExport(DX11Device* source) {
+bool HdrPresenter::CaptureExports(DX11Device* source, bool hdrScreenshot) {
     if(!p||!p->originalTarget||source!=p->sourceDevice.Get())return false;
     ComPtr<DX11Surface> current,display,destination;
     if(FAILED(source->GetRenderTarget(0,&current))||FAILED(p->shared9->GetSurfaceLevel(0,&display))||current.Get()!=display.Get()||FAILED(p->cleanSdr->GetSurfaceLevel(0,&destination)))return false;
@@ -432,7 +432,8 @@ bool HdrPresenter::CaptureSdrExport(DX11Device* source) {
     float values[]={white,(std::max)(white,settings.peak>0?settings.peak:report),settings.highlights,settings.compression},saved[4];
     source->GetPixelShaderConstantF(0,saved,1);source->SetPixelShaderConstantF(0,values,1);
     p->exportReady=CopyHdrTexture9(source,p->shared9.Get(),destination.Get(),p->sdrExport.Get(),true);
-    if (Recording::WantsHdr() && Recording::FrameDue()) {
+    const bool recordHdr = Recording::WantsHdr() && Recording::FrameDue();
+    if (hdrScreenshot || recordHdr) {
         if (!p->pqShader) {
             const bool redLow=!DX11UsingDirect3D9();
             const D3DXMACRO macros[]={{"RECORD_PQ","1"},{redLow?"RECORD_PQ_RED_LOW":nullptr,redLow?"1":nullptr},{nullptr,nullptr}};
@@ -444,15 +445,20 @@ bool HdrPresenter::CaptureSdrExport(DX11Device* source) {
         ComPtr<DX11Surface> pq;
         p->pqReady=p->cleanPq && SUCCEEDED(p->cleanPq->GetSurfaceLevel(0,&pq)) &&
             CopyHdrTexture9(source,p->shared9.Get(),pq.Get(),p->pqShader.Get(),true);
-        if (!p->pqReady) Recording::FallbackToSdr();
+        if (!p->pqReady && recordHdr) Recording::FallbackToSdr();
     } else if (!Recording::WantsHdr()) {
         p->cleanPq.Reset();
     }
     source->SetPixelShaderConstantF(0,saved,1);return p->exportReady;
 }
-bool HdrPresenter::GetRecordingExport(DX11Surface** surface) const {
-    if (!Recording::WantsHdr()) return GetSdrExport(surface);
+float HdrPresenter::PaperWhiteNits() const {
+    return settings.paperWhite > 0 ? settings.paperWhite : (p ? p->whiteNits : 80.0f);
+}
+bool HdrPresenter::GetHdrExport(DX11Surface** surface) const {
     return surface && p && p->pqReady && SUCCEEDED(p->cleanPq->GetSurfaceLevel(0,surface));
+}
+bool HdrPresenter::GetRecordingExport(DX11Surface** surface) const {
+    return Recording::WantsHdr() ? GetHdrExport(surface) : GetSdrExport(surface);
 }
 bool HdrPresenter::GetSdrExport(DX11Surface** surface) const {
     return surface && p && p->exportReady && SUCCEEDED(p->cleanSdr->GetSurfaceLevel(0,surface));
@@ -482,8 +488,8 @@ bool HdrPresenter::EndFrame(DX11Device* source){
 
 bool HdrPresenter::Present(DX11Device* source,std::wstring& reason){
     auto fallBackToSdr = [&](const wchar_t* message) {
-        // Screenshots already need an SDR copy. Use that image for the
-        // fallback frame without touching the shared D3D11 input again.
+        // Use the tone-mapped copy for the fallback frame without
+        // touching the shared D3D11 input again.
         if (p && source == p->sourceDevice.Get() && p->frameReady && p->exportReady) {
             ComPtr<DX11Surface> back;
             if (SUCCEEDED(source->GetRenderTarget(0,&back)))

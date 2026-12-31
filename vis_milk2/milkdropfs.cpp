@@ -1893,7 +1893,7 @@ bool CPlugin::RenderFrame(int bRedraw)
     if (drawTitle && fProgress >= 1.0f)
         m_supertext.fStartTime = -1.0f;
 
-    if (m_hdr.Active()) m_hdr.CaptureSdrExport(lpDevice);
+    if (m_hdr.Active()) m_hdr.CaptureExports(lpDevice, m_hdrScreenshotRequested);
 
 	// flip buffers
 	DX11Texture* pTemp = m_lpVS[0];

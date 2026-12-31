@@ -28,7 +28,9 @@ public:
     bool BeginLegacyComposite(DX11Device* source);
     bool EndLegacyComposite(DX11Device* source, bool expandHighlights = true);
     bool ExpandPresetHighlights(DX11Device* source); // inside scene, before overlays
-    bool CaptureSdrExport(DX11Device* source); // inside the scene, after overlays
+    bool CaptureExports(DX11Device* source, bool hdrScreenshot); // inside the scene, after overlays
+    float PaperWhiteNits() const;
+    bool GetHdrExport(DX11Surface** surface) const; // caller releases
     bool GetRecordingExport(DX11Surface** surface) const;
     bool GetSdrExport(DX11Surface** surface) const; // caller releases
     bool BeginSpoutExport(DX11Device* source);

@@ -836,6 +836,8 @@ static void ShowTrayContextMenu(const ContextMenuRequest& request)
             DestroyMenu(audioMenu);
     }
 	AppendMenuW(menu, MF_STRING, TRAY_MENU_SCREENSHOT, L"Save screenshot");
+	AppendMenuW(menu, MF_STRING, TRAY_MENU_RECORD,
+		request.recording ? L"Stop visual recording" : L"Start visual recording");
 	AppendMenuW(menu, MF_SEPARATOR, 0, NULL);
 	AppendMenuW(menu, MF_STRING, TRAY_MENU_PLAY, L"Play");
 	AppendMenuW(menu, MF_STRING, TRAY_MENU_PAUSE, L"Pause");
@@ -2775,7 +2777,10 @@ void CPluginShell::DrawAndDisplay(int redraw)
 		sceneFinished = SUCCEEDED(m_lpDX->m_lpDevice->EndScene());
 	}
 
-    // The HDR export is already a separate SDR surface captured before the UI.
+    // Read back the requested HDR still after closing the scene.
+    g_plugin.FinishHdrScreenshot(hdrFrame && sceneFinished);
+
+    // Use the pre-UI exports for HDR recording and Spout.
     if (hdrFrame && sceneFinished)
     {
         if (recordFrame && g_plugin.m_spoutFrameReady) {

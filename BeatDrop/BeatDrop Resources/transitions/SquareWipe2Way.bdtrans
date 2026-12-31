@@ -1,0 +1,19 @@
+name: Square/Box Wipe (2-Way)
+author: Incubo_
+description: Randomly reveal the incoming image from the center out or from the edges in. The box follows the screen aspect ratio. The boundary is hard with no feathering.
+code:
+shader_body
+{
+    float p = randStatic.y%2 == 0 ? progressLinear : progressCosine;
+    // Equal fractions of screen width and height in normalized UV space.
+    float2 offset = abs(uv - 0.5);
+    float distanceFromCenter = max(offset.x, offset.y);
+    float fromOutside = step(32768.0, randStatic.x);
+
+    float centerReveal = step(distanceFromCenter, p * 0.5);
+    float outsideReveal = step((1.0 - p) * 0.5, distanceFromCenter);
+    float mask = lerp(centerReveal, outsideReveal, fromOutside);
+    mask = p >= 1.0 ? 1.0 : mask;
+
+    ret = lerp(tex2D(mainOld, uv).rgb, tex2D(mainNew, uv).rgb, mask);
+}

@@ -250,7 +250,7 @@ namespace
             ",\"state\":" + Quote(state) + ",\"timestamps\":{\"start\":" + std::to_string(start) +
             "},\"assets\":{\"large_image\":" + Quote(Artwork) + ",\"large_url\":" + Quote(Website) +
             ",\"large_text\":" + Quote(ApplicationName) +
-            "},\"buttons\":[{\"label\":\"BeatDrop Website\",\"url\":" + Quote(Website) + "}]}";
+            "},\"buttons\":[{\"label\":\"Visit official BeatDrop website\",\"url\":" + Quote(Website) + "}]}";
     }
 
     std::string Command(std::string_view activity, unsigned nonce)

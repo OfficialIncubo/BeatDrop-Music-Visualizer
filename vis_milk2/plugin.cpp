@@ -647,6 +647,7 @@ SPOUT :
 #include "Milkdrop2PcmVisualizer.h"
 #include "songtitlegetter.h"
 #include "AMDDetection.h"
+#include "hdr_screenshot.h"
 //#include <random> // defined in header
 
 #include <dwmapi.h>  // Link with Dwmapi.lib
@@ -8986,15 +8987,7 @@ LRESULT CPlugin::MyWindowProc(HWND hWnd, unsigned uMsg, WPARAM wParam, LPARAM lP
             if (m_UI_mode == UI_REGULAR)
             {
                 if ((GetKeyState(VK_CONTROL) & mask) != 0) {
-                    wchar_t filename[MAX_PATH];
-                    if (CaptureScreenshotWithFilename(filename, MAX_PATH)) {
-                        wchar_t msg[MAX_PATH + 32];
-                        swprintf_s(msg, MAX_PATH + 32, L"Saved screenshot to %s%s", SUBDIR, filename);
-                        AddNotif(msg);
-                    }
-                    else {
-                        AddErrorNotif(L"Failed to save screenshot.");
-                    }
+                    if (!(lParam & (static_cast<LPARAM>(1) << 30))) CaptureScreenshot();
                     return 0;
                 }
                 if (bShiftHeldDown)
@@ -13901,120 +13894,78 @@ void CPlugin::ToggleRecording()
     else AddNotif(L"Recording started. Press Shift + X to stop.");
 }
 
-void CPlugin::CaptureScreenshot() {
-    wchar_t filename[MAX_PATH];
-    CaptureScreenshotWithFilename(filename, MAX_PATH);
+void CPlugin::CaptureScreenshot()
+{
+    if (m_bHdr || m_hdr.Active()) {
+        // Capture the next UI-free HDR frame, inside the normal render pass.
+        m_hdrScreenshotRequested = true;
+        return;
+    }
+    auto* device = GetDevice();
+    if (!device) return;
+
+    BeatDropText::ComPtr<DX11Surface> target;
+    EnterCriticalSection(&g_cs);
+    PrepareFor2DDrawing(device);
+    const bool saved = RenderFrame(1) &&
+        SUCCEEDED(device->GetRenderTarget(0, &target.p)) && SaveScreenshot(target.p, false);
+    LeaveCriticalSection(&g_cs);
+    if (!saved) AddErrorNotif(L"Failed to save screenshot.");
 }
 
-bool CPlugin::CaptureScreenshotWithFilename(wchar_t* outFilename, size_t outFilenameSize) {
-    DX11Device* pDevice = GetDevice();
-    if (!pDevice) {
-        OutputDebugStringW(L"[CaptureScreenshot] ERROR: Device not available\n");
+void CPlugin::FinishHdrScreenshot(bool frameReady)
+{
+    if (!m_hdrScreenshotRequested) return;
+    m_hdrScreenshotRequested = false;
+    BeatDropText::ComPtr<DX11Surface> target;
+    if (!frameReady || !m_hdr.Active() || !m_hdr.GetHdrExport(&target.p)) {
+        AddErrorNotif(L"No HDR frame available. Enable HDR and try again.");
+    } else if (!SaveScreenshot(target.p, true)) {
+        AddErrorNotif(L"Failed to save HDR screenshot.");
+    }
+}
+
+bool CPlugin::SaveScreenshot(DX11Surface* target, bool hdr)
+{
+    wchar_t directory[MAX_PATH];
+    if (FAILED(StringCchPrintfW(directory, _countof(directory), L"%s%s",
+                                m_szBaseDir, SUBDIR L"screenshots")))
+        return false;
+    if (!CreateDirectoryW(directory, nullptr) && GetLastError() != ERROR_ALREADY_EXISTS)
+        return false;
+
+    const wchar_t* name = wcsrchr(m_szCurrentPresetFile, L'\\');
+    name = name ? name + 1 : m_szCurrentPresetFile;
+    wchar_t preset[MAX_PATH];
+    StringCchCopyW(preset, _countof(preset), *name ? name : L"unknown");
+    if (auto* ext = wcsrchr(preset, L'.')) *ext = 0;
+    for (auto* ch = preset; *ch; ++ch)
+        if (*ch < L' ' || wcschr(L"\\/:*?\"<>|", *ch)) *ch = L'_';
+
+    SYSTEMTIME now;
+    GetLocalTime(&now);
+    wchar_t path[MAX_PATH];
+    const int maxName = int(_countof(path) - wcslen(directory)) - 40;
+    if (maxName < 1 || FAILED(StringCchPrintfW(path, _countof(path),
+            L"%s\\BeatDrop-%02u%02u%04u-%02u%02u%02u-%03u-%.*s%s",
+            directory, now.wDay, now.wMonth, now.wYear, now.wHour, now.wMinute,
+            now.wSecond, now.wMilliseconds, maxName, preset, hdr ? L"-HDR.jpg" : L".png")))
+        return false;
+
+    const HRESULT hr = hdr ? SaveHdrScreenshotJpeg(GetDevice(), target, m_hdr.PaperWhiteNits(), path)
+                           : DX11SaveSurfaceToFileW(path, D3DXIFF_PNG, target);
+    if (FAILED(hr)) {
+        wchar_t error[80];
+        StringCchPrintfW(error, _countof(error), L"Screenshot export failed (0x%08X)\n", hr);
+        OutputDebugStringW(error);
         return false;
     }
 
-    // Lock the critical section to prevent the main render thread from 
-    // interfering with our render target while we generate the capture.
-    EnterCriticalSection(&g_cs);
-
-    DX11Surface* pRenderTarget = nullptr;
-    HRESULT hr=S_OK;
-    if (m_hdr.Active()) {
-        // Use the completed, UI-free SDR conversion. Replaying a frame here
-        // would advance preset feedback just to take a screenshot.
-        if (!m_hdr.GetSdrExport(&pRenderTarget)) hr=E_FAIL;
-    } else {
-        PrepareFor2DDrawing(pDevice);
-        RenderFrame(1);
-        hr=pDevice->GetRenderTarget(0,&pRenderTarget);
-    }
-    if (FAILED(hr) || !pRenderTarget) {
-        wchar_t msg[256];
-        swprintf_s(msg, 256, L"CaptureScreenshot: Failed to get render target (HRESULT 0x%08X)", hr);
-        LeaveCriticalSection(&g_cs);
-        return false;
-    }
-
-    wchar_t presetName[MAX_PATH] = L"unknown";
-    if (m_szCurrentPresetFile[0]) {
-        wchar_t* filenameOnly = wcsrchr(m_szCurrentPresetFile, L'\\');
-        if (filenameOnly) {
-            filenameOnly++;
-        }
-        else {
-            filenameOnly = m_szCurrentPresetFile;
-        }
-
-        wcsncpy_s(presetName, MAX_PATH, filenameOnly, _TRUNCATE);
-
-        wchar_t* ext = wcsrchr(presetName, L'.');
-        if (ext) *ext = L'\0';
-
-        for (wchar_t* p = presetName; *p; p++) {
-            if (*p == L'/' || *p == L':' || *p == L'*' ||
-                *p == L'?' || *p == L'"' || *p == L'<' || *p == L'>' || *p == L'|') {
-                *p = L'_';
-            }
-        }
-    }
-
-    wchar_t captureDir[MAX_PATH];
-    swprintf_s(captureDir, MAX_PATH, L"%s%s", m_szBaseDir, SUBDIR L"screenshots\\");
-
-    wchar_t debugMsg[MAX_PATH + 50];
-    swprintf_s(debugMsg, MAX_PATH + 50, L"[CaptureScreenshot] BaseDir: %s\n", m_szBaseDir);
-    OutputDebugStringW(debugMsg);
-    swprintf_s(debugMsg, MAX_PATH + 50, L"[CaptureScreenshot] CaptureDir: %s\n", captureDir);
-    OutputDebugStringW(debugMsg);
-
-    CreateDirectoryW(captureDir, NULL);
-
-    SYSTEMTIME st;
-    GetLocalTime(&st);
-
-    wchar_t justFilename[MAX_PATH];
-    swprintf_s(justFilename, MAX_PATH, L"BeatDrop-%02d%02d%04d-%02d%02d%02d-%s.png",
-        st.wDay, st.wMonth, st.wYear,
-        st.wHour, st.wMinute, st.wSecond,
-        presetName);
-
-    wchar_t fullPath[MAX_PATH];
-    swprintf_s(fullPath, MAX_PATH, L"%s%s", captureDir, justFilename);
-
-    hr = DX11SaveSurfaceToFileW(fullPath, D3DXIFF_PNG, pRenderTarget);
-
-    wchar_t resultMsg[MAX_PATH + 100];
-    swprintf_s(resultMsg, MAX_PATH + 100, L"[CaptureScreenshot] DX11SaveSurfaceToFileW result: 0x%08X\n", hr);
-    OutputDebugStringW(resultMsg);
-
-    pRenderTarget->Release();
-
-    // Capture succeeded, release render thread lock.
-    LeaveCriticalSection(&g_cs);
-
-    if (SUCCEEDED(hr)) {
-        wchar_t msg[512];
-        swprintf_s(msg, 512, L"Screenshot saved: %s", fullPath);
-
-        wchar_t successMsg[MAX_PATH + 50];
-        swprintf_s(successMsg, MAX_PATH + 50, L"[CaptureScreenshot] SUCCESS: %s\n", justFilename);
-        OutputDebugStringW(successMsg);
-
-        if (outFilename && outFilenameSize > 0) {
-            wcsncpy_s(outFilename, outFilenameSize, justFilename, _TRUNCATE);
-        }
-        return true;
-    }
-    else {
-        wchar_t msg[256];
-        swprintf_s(msg, 256, L"Failed to save screenshot: HRESULT 0x%08X", hr);
-
-        wchar_t errorMsg[100];
-        swprintf_s(errorMsg, 100, L"[CaptureScreenshot] FAILED: HRESULT 0x%08X\n", hr);
-        OutputDebugStringW(errorMsg);
-
-        return false;
-    }
+    wchar_t message[MAX_PATH + 32];
+    StringCchPrintfW(message, _countof(message), L"Saved %s screenshot to %s",
+                     hdr ? L"HDR" : L"SDR", SUBDIR L"screenshots");
+    AddNotif(message);
+    return true;
 }
 
 extern void UpdateTrayIconForDesktopMode();

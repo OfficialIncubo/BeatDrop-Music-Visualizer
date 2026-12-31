@@ -139,6 +139,9 @@
     <ClCompile Include="minih264.c">
       <Filter>library\sources</Filter>
     </ClCompile>
+    <ClCompile Include="hdr_screenshot.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
     <ClCompile Include="recording.cpp">
       <Filter>library\sources</Filter>
     </ClCompile>
@@ -283,6 +286,9 @@
     </ClInclude>
     <ClInclude Include="recording.h">
       <Filter>library\headers</Filter>
+    </ClInclude>
+    <ClInclude Include="hdr_screenshot.h">
+      <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="hdr.h">
       <Filter>library\headers</Filter>

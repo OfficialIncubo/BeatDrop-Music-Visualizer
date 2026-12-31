@@ -915,7 +915,9 @@ public:
 	    void		LaunchSongTitleAnim();
         void        ToggleRecording();
         void        CaptureScreenshot();
-        bool        CaptureScreenshotWithFilename(wchar_t* outFilename, size_t outFilenameSize);
+        void        FinishHdrScreenshot(bool frameReady);
+        bool        m_hdrScreenshotRequested = false;
+        bool        SaveScreenshot(DX11Surface* target, bool hdr);
 
 	    bool		RenderStringToTitleTexture();
 	    void		ShowSongTitleAnim(/*DX11Texture* lpRenderTarget,*/ int w, int h, float fProgress);

@@ -390,6 +390,9 @@ xcopy $(SolutionDir)resources\Milkdrop2\* $(SolutionDir)..\musikcube\bin\debug\p
     <ClCompile Include="MediaTexture.cpp" />
     <ClCompile Include="minih264.c" />
     <ClCompile Include="recording.cpp" />
+    <ClCompile Include="hdr_screenshot.cpp">
+      <AdditionalIncludeDirectories>$(WindowsSDK_IncludePath);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+    </ClCompile>
     <ClCompile Include="hdr.cpp">
       <AdditionalIncludeDirectories>$(WindowsSDK_IncludePath);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
     </ClCompile>
@@ -445,6 +448,7 @@ xcopy $(SolutionDir)resources\Milkdrop2\* $(SolutionDir)..\musikcube\bin\debug\p
     <ClInclude Include="menu.h" />
     <ClInclude Include="MediaTexture.h" />
     <ClInclude Include="hdr.h" />
+    <ClInclude Include="hdr_screenshot.h" />
     <ClInclude Include="recording.h" />
     <ClInclude Include="webcam.h" />
     <ClInclude Include="Milkdrop2PcmVisualizer.h" />
