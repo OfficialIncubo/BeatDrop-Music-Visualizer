@@ -199,9 +199,9 @@ BeatDrop loads the file as its first preset on startup or opens it in a running 
 Register again if you move the portable package or want a different BeatDrop executable to handle presets. Use **Remove .milk registration** to remove BeatDrop's association entries and its Explorer context menu command.
 
 ---------------------------------------------------------------------------------------------------------------------------------------------
-![BeatDrop custom HLSL transition preview](website/assets/screenshots/custom-hlsl-transition.gif)
-
 ## USER-DEFINED HLSL TRANSITIONS
+
+![BeatDrop custom HLSL transition preview](website/assets/screenshots/custom-hlsl-transition.gif)
 
 A custom HLSL transition is a small shader that decides how the outgoing preset turns into the incoming one during a soft cut. You can make a wipe, zoom, dissolve, or distortion and watch it run between live presets.
 
