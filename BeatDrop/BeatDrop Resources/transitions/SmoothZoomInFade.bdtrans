@@ -1,0 +1,20 @@
+name: Smooth Zoom In Fade
+author: Incubo_
+description: The outgoing image zooms in while the incoming image grows from the center and fades in until it fills the frame. The outgoing image fills the area around the incoming image.
+code:
+shader_body
+{
+    float p = progressCosine;
+    float2 centered = uv - 0.5;
+    float2 oldUV = 0.5 + centered * lerp(1.0, 0.35, p);
+
+    // Enlarge a complete incoming image from an inset to full frame.
+    float incomingSize = lerp(0.61, 1.0, p);
+    float2 newUV = 0.5 + centered / incomingSize;
+    // Feather the incoming opacity into the full-frame outgoing image.
+    float extent = max(abs(centered.x), abs(centered.y));
+    float feather = max(0.00001, 0.015 * (1.0 - p));
+    float coverage = smoothstep(0.0, feather, 0.5 * incomingSize - extent);
+    float opacity = p >= 1.0 ? 1.0 : p * coverage;
+    ret = lerp(tex2D(mainOld, oldUV).rgb, tex2D(mainNew, saturate(newUV)).rgb, opacity);
+}
