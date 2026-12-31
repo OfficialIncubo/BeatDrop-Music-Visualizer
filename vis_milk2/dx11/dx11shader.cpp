@@ -966,12 +966,61 @@ static bool UseNineFloat1(std::string& source)
     return true;
 }
 
+// 1/sqrt(0) as Direct3D 9 shader code computes it: the largest number rather
+// than infinity. normalize() is built on it, so there normalize(0) is 0, where
+// Direct3D 11 gives not-a-number.
+static const char kNineRootReciprocal[] =
+    "float bd_rsq(float bd_x){return min(rsqrt(abs(bd_x)),3.4e38);} "
+    "float2 bd_rsq(float2 bd_x){return min(rsqrt(abs(bd_x)),3.4e38);} "
+    "float3 bd_rsq(float3 bd_x){return min(rsqrt(abs(bd_x)),3.4e38);} "
+    "float4 bd_rsq(float4 bd_x){return min(rsqrt(abs(bd_x)),3.4e38);} "
+    "float bd_nrm(float bd_x){return bd_x*min(rsqrt(bd_x*bd_x),3.4e38);} "
+    "float2 bd_nrm(float2 bd_x){return bd_x*min(rsqrt(dot(bd_x,bd_x)),3.4e38);} "
+    "float3 bd_nrm(float3 bd_x){return bd_x*min(rsqrt(dot(bd_x,bd_x)),3.4e38);} "
+    "float4 bd_nrm(float4 bd_x){return bd_x*min(rsqrt(dot(bd_x,bd_x)),3.4e38);} ";
+
+// Turns each call of normalize() and rsqrt() into one of the helpers above.
+static bool UseNineRootReciprocal(std::string& source)
+{
+    static const struct { const char* name; const char* helper; } renames[] = { { "normalize", "bd_nrm" }, { "rsqrt", "bd_rsq" } };
+    const std::string plain = WithoutComments(source);
+    struct Call { size_t at, length; const char* helper; };
+    std::vector<Call> found;
+    for (const auto& rename : renames)
+    {
+        const size_t length = strlen(rename.name);
+        for (size_t at = 0; (at = plain.find(rename.name, at)) != std::string::npos; at += length)
+        {
+            if (at > 0 && (IsWord(plain[at - 1]) || plain[at - 1] == '.')) continue;
+            size_t open = at + length;
+            while (open < plain.size() && (plain[open] == ' ' || plain[open] == '\t')) open++;
+            if (open >= plain.size() || plain[open] != '(') continue;
+            // "float3 normalize(" would be a function of the preset's own: leave it alone.
+            size_t before = at;
+            while (before > 0 && (plain[before - 1] == ' ' || plain[before - 1] == '\t' || plain[before - 1] == '\r' || plain[before - 1] == '\n')) before--;
+            size_t start = before;
+            while (start > 0 && IsWord(plain[start - 1])) start--;
+            const std::string previous = plain.substr(start, before - start);
+            if (previous.compare(0, 5, "float") == 0 || previous.compare(0, 4, "half") == 0 || previous.compare(0, 3, "int") == 0 ||
+                previous.compare(0, 6, "double") == 0 || previous == "define") continue;
+            found.push_back({ at, length, rename.helper });
+        }
+    }
+    if (found.empty()) return false;
+    // From the last to the first, so that a change of length never moves a call still to come.
+    std::sort(found.begin(), found.end(), [](const Call& a, const Call& b) { return a.at > b.at; });
+    for (const Call& call : found) source.replace(call.at, call.length, call.helper);
+    InsertHelpers(source, kNineRootReciprocal);
+    return true;
+}
+
 static bool UseNineMath(std::string& source)
 {
     // Before the divisions: those put a float1 divisor inside a call, where it would not be found.
     const bool truncated = UseNineFloat1(source);
     const bool divided = UseNineDivision(source);
-    static const char* const names[] = { "sqrt", "rsqrt", "log", "log2", "log10", "pow", "asin", "acos" };
+    const bool rooted = UseNineRootReciprocal(source);
+    static const char* const names[] = { "sqrt", "log", "log2", "log10", "pow", "asin", "acos" };
     auto word = [](char c) { return isalnum(static_cast<unsigned char>(c)) || c == '_'; };
     std::string plain = WithoutComments(source);
     std::vector<size_t> calls; // the position of each call's opening bracket
@@ -1023,7 +1072,7 @@ static bool UseNineMath(std::string& source)
         source.insert(open + 1, head); plain.insert(open + 1, head);
         changed = true;
     }
-    return changed || divided || truncated;
+    return changed || divided || truncated || rooted;
 }
 
 // Puts helper functions in front of the shader without adding a line, so the line
