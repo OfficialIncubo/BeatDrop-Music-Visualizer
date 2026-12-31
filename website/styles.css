@@ -155,6 +155,13 @@ h3 { font-size: 1.35rem; }
 .feature-picture img { border-radius: 7px; width: 100%; height: auto; border: 1px solid #cec6d8; }
 .feature-picture figcaption { color: var(--muted); font-size: .7rem; margin-top: 12px; }
 .feature-image-stack { display: grid; gap: 24px; }
+.hdr-feature, .capture-feature { align-items: start; }
+.hdr-gallery { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.hdr-gallery figure:first-child { grid-column: 1 / -1; }
+.hdr-gallery figure { min-width: 0; overflow-wrap: break-word; }
+.webcam-examples { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.webcam-examples figure, .webcam-settings { min-width: 0; overflow-wrap: break-word; }
+.webcam-settings { max-width: 360px; }
 .spout-picture img { max-height: 435px; object-fit: contain; background: #050505; }
 .feature-copy h3 { font-size: clamp(1.8rem, 2.5vw, 2.4rem); margin: 0 0 22px; }
 .feature-copy > p:not(.eyebrow) { font-size: .96rem; color: var(--muted); line-height: 1.8; margin-bottom: 20px; }
@@ -214,6 +221,7 @@ kbd { font-family: inherit; font-size: .77rem; display: inline-block; background
 .support-section h2 { margin-bottom: 20px; }
 .support-section .support-copy > p:not(.eyebrow) { max-width: 760px; color: #e2d9ec; font-size: .93rem; }
 .support-section .support-note { font-size: .78rem !important; color: #c8b8d9 !important; margin-bottom: 0; }
+.support-note + h3 { margin-top: 24px; }
 .support-button { flex: 0 0 auto; }
 .start-section { padding-block: 95px 65px; }
 .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 50px; list-style: none; margin: 0; padding: 0; counter-reset: steps; }

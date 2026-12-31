@@ -199,13 +199,19 @@ BeatDrop loads the file as its first preset on startup or opens it in a running 
 Register again if you move the portable package or want a different BeatDrop executable to handle presets. Use **Remove .milk registration** to remove BeatDrop's association entries and its Explorer context menu command.
 
 ---------------------------------------------------------------------------------------------------------------------------------------------
+![BeatDrop custom HLSL transition preview](website/assets/screenshots/custom-hlsl-transition.gif)
+
 ## USER-DEFINED HLSL TRANSITIONS
 
-![BeatDrop custom HLSL transitions preview](.github/assets/custom-hlsl-transitions.gif)
+A custom HLSL transition is a small shader that decides how the outgoing preset turns into the incoming one during a soft cut. You can make a wipe, zoom, dissolve, or distortion and watch it run between live presets.
 
-Write your own preset blends in HLSL. Drop `.bdtrans` files into `BeatDrop Resources/transitions`, then choose **Normal** (built-in), **Custom** (your shaders), or **Hybrid** (both) under **Transition type** in the right-click menu. Pick a blend under **Transition pattern**. Use HLSL noise samplers such as `noiseLQ` and `noiseLQNearest` in new transitions. Existing `iNoise*` names still work. Saved changes are picked up when you open the menu, cycle transitions, or start the next soft blend. See the [transition shader guide](resources/Milkdrop2/docs/USER-DEFINED%20TRANSITION%20SHADER%20DOCUMENTATION.txt).
+1. Save a `.bdtrans` file in `BeatDrop Resources/transitions`.
+2. Right-click the visualizer and open **Transition type**. Choose **Custom** to use custom shaders or **Hybrid** to mix them with the built-in patterns. **Normal** uses the built-in patterns.
+3. Choose your shader under **Transition pattern**, then press **Space** to try it on the next preset with a soft cut.
 
-A separate easy-to-use custom transition editor program will come later, but probably entirely free.
+Open the included **BeatDrop Custom Transition Editor** (`BeatDropTransitionEditor.exe`) to create or edit a transition. Load an existing file or start with a blank shader. Click **Compile** or press **F5**, then play, loop, or scrub the preview using two test images. Turn on **Auto-Recompile** to preview edits after a pause in typing. Save the finished file to the transitions folder and reopen BeatDrop's context menu to refresh the list.
+
+In shader code, `mainOld` is the outgoing image, `mainNew` is the incoming image, and `progressLinear` runs from 0 to 1. Write the blended pixel to `ret`. The [transition shader guide](resources/Milkdrop2/docs/USER-DEFINED%20TRANSITION%20SHADER%20DOCUMENTATION.txt) covers the other inputs, easing curves, and samplers.
 
 ---------------------------------------------------------------------------------------------------------------------------------------------
 ## REAL-TIME SONG INFORMATION
@@ -282,30 +288,45 @@ The bundled FFmpeg libraries encode direct SDR recordings as limited-range Rec.7
 
 ## WEBCAM
 
-*[webcam feature screenshot coming soon...]*
+Blend a live camera into a preset to put yourself, a performance, or the view from your camera inside the visuals. BeatDrop fills the visualizer with the camera image and crops the edges as needed to keep its proportions.
 
-Press `W` in the visualizer to cycle through **Deep (without burn)**, **Deep (with burn)**, **Top**, and **Off**. Press `Shift + W` to select the next camera in Windows' list, wrapping back to the first after the last. Switching an active camera keeps the selected rendering mode; when capture is off, the shortcut selects the camera to use next without opening it. The camera image fills the visualizer while keeping its aspect ratio; edges are cropped to fit.
+![Webcam footage blended into Geiss's Octopus Blue preset](website/assets/screenshots/webcam-octopus-blue.png)
 
-After selecting a camera, the notification reads `Changed webcam: {device_name}`. Capture control responds to Windows events without a polling timer. Supported frame sizes are checked against the camera's reported format, the current graphics device's texture capabilities, and the sample/container size limits; there is no fixed camera resolution or application memory cap.
+*Geiss - Octopus Blue*. Also see [shifter - feathers (wings)](website/assets/screenshots/webcam-feathers.png) and [Se7enSlasher + Gemini - Laser Show (Random Texture Spin Trip Remix)](website/assets/screenshots/webcam-laser-show.png).
 
-Both deep modes reveal the camera through the preset's black background while retaining bright visual details. Deep without burn sends the live camera through a separate warp pass and then the preset's composite shader, keeping it out of persistent feedback. This uses two extra textures at the preset's render resolution, allocated when needed and released on mode changes or device reset. Deep with burn adds the camera before warp into persistent feedback, so its imagery can leave trails. Top blends the camera over the finished preset, before sprites are drawn. Sprites, song titles, lyrics and on-screen controls remain above the camera, and Spout receives the combined visual.
+1. Right-click the visualizer or the BeatDrop tray icon. Open **Webcam/camera devices** and choose your camera. You can choose a device while capture is disabled.
+2. Open **Webcam modes (layers)** and choose a mode. **Top** is a good starting point because it blends the camera over the finished preset. Try a Deep mode to let the preset warp the camera image.
+3. Open **Webcam mode opacities...** and adjust the slider for your mode. The preview updates as you drag. Each mode saves its own value, and **Reset** sets that slider to 50%. Start low with burn enabled because the camera can build up in the trails.
 
-The visual-window and tray context menus include **Webcam/camera devices**, **Webcam modes (layers)**, and **Webcam mode opacities** after the first separator. Select a camera by name, choose Deep (no burn), Deep (with burn), Top, or Disabled, and open all three opacity controls with one click on **Webcam mode opacities...**. Menu selections do not show success notifications over the visualizer; keyboard shortcuts retain their notifications. The opacity window stays open independently, so both visualizer and tray context menus remain available. Selecting the opacity entry again brings the existing window forward. Each layer has a **Reset** button that sets its opacity to 0.5. The three sliders preview changes live from 0 to 1 (0.001 increments); their values are saved to the existing INI settings on exit. Selecting a device while Disabled keeps capture off.
+| Mode | What you see |
+| --- | --- |
+| **Deep (no burn)** | The camera shows through dark areas and moves with the preset's warps. Camera frames stay out of the trail history. |
+| **Deep (with burn)** | The camera also feeds into the next frame, so movement can leave trails. The length and strength depend on the preset and opacity. |
+| **Top** | The camera blends over the finished preset, above its effects and below sprites, song titles and lyrics. |
+| **Disabled** | Turns off capture and releases the camera. |
 
-Each mode has its own opacity setting. Close BeatDrop, edit these keys under `[settings]` in `beatdrop.ini`, then restart:
+![Webcam mode opacities dialog with separate sliders and Reset buttons for the three modes](website/assets/screenshots/webcam-opacity-settings.png)
 
-```ini
-fWebcamDeepOpacity=0.500000
-fWebcamBurnOpacity=0.500000
-fWebcamTopOpacity=0.500000
-```
-
-Values range from `0` (no camera contribution) to `1` (full strength), with defaults of 100% for deep without burn, 5% for deep with burn, and 50% for top. Deep opacity scales the camera before its warp pass; top opacity controls alpha blending. Burn mode blends continuously on every render frame, including between camera deliveries, with its contribution weighted by render time and the camera's measured cadence. It does not alternate between injection and skipped frames. Try burn opacity `0.02` for softer trails or `0.10` for a stronger camera contribution. Preset shaders and decay can still amplify feedback, so an exact MilkDrop 3 match is not guaranteed.
-
-Resizing, changing presets, switching fullscreen or monitor stretch, and entering Desktop Mode keep capture active. Cycling to Off or exiting BeatDrop releases the camera. Webcam capture starts disabled each time BeatDrop opens. If the camera cannot be opened or is disconnected, a message appears and capture turns off; press `W` to retry after checking the device and Windows camera permissions.
+Press **W** to cycle through the modes or **Shift + W** to select the next camera. BeatDrop starts with the camera off. If capture fails, check that the camera is connected and that Windows allows desktop apps to use it, then choose a mode again. Spout output includes the blended visual. The opacity values are saved in `beatdrop.ini` when BeatDrop closes.
 
 ---------------------------------------------------------------------------------------------------------------------------------------------
 ## HDR output
+
+These screenshots are original Ultra HDR JPEGs. To see the extra highlight brightness, open an image in a browser or photo app that supports Ultra HDR gain maps on an HDR-capable phone or monitor. Enable HDR in your device settings if needed. Other viewers show the JPEG's SDR image. If the GitHub preview looks like SDR, open or download the original file and try it in an HDR-capable viewer. [About Ultra HDR images](https://developer.android.com/media/grow/ultra-hdr/display)
+
+[<img src="website/assets/screenshots/hdr-liquid-arrows.jpg" width="320" alt="Martin - liquid arrows in Ultra HDR">](website/assets/screenshots/hdr-liquid-arrows.jpg)
+[<img src="website/assets/screenshots/hdr-displacement-beacon.jpg" width="320" alt="bdrv + al - temporary displacement beacon...1a (Stahl’s music response mix spiralingling) in Ultra HDR">](website/assets/screenshots/hdr-displacement-beacon.jpg)
+[<img src="website/assets/screenshots/hdr-fractal-pumpkin.jpg" width="320" alt="YoheiNishitsuji - Martin - MilkDrop2077 - Fractal Pumpkin2 in Ultra HDR">](website/assets/screenshots/hdr-fractal-pumpkin.jpg)
+[<img src="website/assets/screenshots/hdr-lights-in-the-sky.jpg" width="320" alt="Goody - Lights in the Sky in Ultra HDR">](website/assets/screenshots/hdr-lights-in-the-sky.jpg)
+[<img src="website/assets/screenshots/hdr-trichromatic-mind-games.jpg" width="320" alt="Goody&#x27;s Trichromatic Mind Games in Ultra HDR">](website/assets/screenshots/hdr-trichromatic-mind-games.jpg)
+
+*Preset credits*
+
+- [Martin - liquid arrows](website/assets/screenshots/hdr-liquid-arrows.jpg)
+- [bdrv + al - temporary displacement beacon...1a (Stahl’s music response mix spiralingling)](website/assets/screenshots/hdr-displacement-beacon.jpg)
+- [YoheiNishitsuji - Martin - MilkDrop2077 - Fractal Pumpkin2](website/assets/screenshots/hdr-fractal-pumpkin.jpg)
+- [Goody - Lights in the Sky](website/assets/screenshots/hdr-lights-in-the-sky.jpg)
+- [Goody's Trichromatic Mind Games](website/assets/screenshots/hdr-trichromatic-mind-games.jpg)
 
 Press **Ctrl+H** or select **HDR output** in either context menu. HDR is session-only and starts disabled. Menu toggles are silent; Ctrl+H displays the enabled/disabled notification. Errors and fallback messages remain visible. HDR presentation follows the player device's VSync/presentation interval instead of forcing unsynchronized output. The existing FPS limiter remains shared by HDR and SDR; explicitly unsynchronized device modes are still supported. Enable Windows HDR first on a compatible display. Unsupported systems, disabled HDR, unsupported modes, or GPU failures fall back to SDR.
 
@@ -533,6 +554,9 @@ BeatDrop Music Visualizer is free and open-source software built with dedication
 [![Support my hard work on Ko-fi!](https://img.shields.io/badge/Ko--fi-Support%20me!-8A2BE2?style=flat&logo=ko-fi&logoColor=white)](https://ko-fi.com/officialincubo_)
 
 *Every contribution helps keep the project active and continuously updated.*
+
+**Supporters:**
+- hatecubed - first supporter, 10$
 
 ---------------------------------------------------------------------------------------------------------------------------------------------
 

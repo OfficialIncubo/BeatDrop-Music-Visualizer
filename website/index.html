@@ -173,6 +173,49 @@
         <figure class="feature-picture spout-picture"><img src="assets/screenshots/spout-input.jpg" width="1140" height="942" loading="lazy" decoding="async" alt="A Spout Sender image is received and composited inside a BeatDrop preset"><figcaption>A live Spout source invoked as a sprite, brought into BeatDrop.</figcaption></figure>
         <div class="feature-copy"><p class="eyebrow">Spout · Video · GIFs</p><h3>Make BeatDrop part<br> of your visual setup.</h3><p>Send the visualizer’s output to Spout-compatible apps such as OBS, Resolume, NestDrop, TouchDesigner, Synesthesia etc. You can also bring a Spout feed as a sprite by putting <code>Spout/</code> or <code>Spout\</code> prefixes, along with the sender name to your image path from your <code>beatdrop_img.ini</code> file, or add GIFs and videos as sprites and textures. Presets will automatically load GIFs and videos if available.</p><p class="feature-detail">OBS requires a Spout plug-in. Check preset permissions before using visuals in a stream or performance.</p><a class="text-link" href="https://github.com/OfficialIncubo/BeatDrop-Music-Visualizer#features">Explore media and Spout support <svg class="icon" aria-hidden="true"><use href="#icon-arrow"/></svg></a></div>
       </article>
+      <article class="feature-row" id="webcam" aria-labelledby="webcam-title">
+        <div class="feature-picture feature-image-stack">
+          <figure>
+            <img src="assets/screenshots/webcam-octopus-blue.png" width="1280" height="720" loading="lazy" decoding="async" alt="Webcam footage warped into blue and violet trails in Geiss's Octopus Blue preset">
+            <figcaption>Geiss - Octopus Blue &middot; Deep (no burn)</figcaption>
+          </figure>
+          <div class="webcam-examples">
+            <figure>
+              <a href="assets/screenshots/webcam-feathers.png"><img src="assets/screenshots/webcam-feathers.png" width="1280" height="720" loading="lazy" decoding="async" alt="Open the full-size webcam example with mirrored imagery and colorful feathers"></a>
+              <figcaption>shifter - feathers (wings) &middot; Deep (with burn)</figcaption>
+            </figure>
+            <figure>
+              <a href="assets/screenshots/webcam-laser-show.png"><img src="assets/screenshots/webcam-laser-show.png" width="1280" height="720" loading="lazy" decoding="async" alt="Open the full-size webcam example with cyan and magenta laser beams"></a>
+              <figcaption>Se7enSlasher + Gemini - Laser Show (Random Texture Spin Trip Remix) &middot; Top</figcaption>
+            </figure>
+          </div>
+        </div>
+        <div class="feature-copy">
+          <p class="eyebrow">Live camera</p>
+          <h3 id="webcam-title">Blend your camera into a preset.</h3>
+          <p>Right-click the visualizer and choose a camera under <strong>Webcam/camera devices</strong>. Then open <strong>Webcam modes (layers)</strong> and pick how the camera blends with the preset.</p>
+          <p><strong>Top</strong> blends the camera over the finished visuals. <strong>Deep (no burn)</strong> lets the preset warp the image while keeping camera frames out of its trail history. <strong>Deep (with burn)</strong> feeds the image into later frames, so movement can leave trails. Start with low opacity in this mode.</p>
+          <p>Open <strong>Webcam mode opacities...</strong> to tune each mode live. Press <kbd>W</kbd> to cycle through modes or <kbd>Shift</kbd> + <kbd>W</kbd> to switch cameras. The camera starts off each time you open BeatDrop. Choose <strong>Disabled</strong> to turn it off again.</p>
+          <figure class="feature-picture webcam-settings">
+            <img src="assets/screenshots/webcam-opacity-settings.png" width="564" height="435" loading="lazy" decoding="async" alt="Three live webcam opacity sliders, each with a numerical value and Reset button">
+            <figcaption>Adjust the camera strength separately for each mode.</figcaption>
+          </figure>
+        </div>
+      </article>
+      <article class="feature-row feature-row-reverse" id="custom-hlsl-transitions" aria-labelledby="custom-hlsl-transitions-title">
+        <figure class="feature-picture">
+          <img src="assets/screenshots/custom-hlsl-transition.gif" width="640" height="360" loading="lazy" decoding="async" alt="Animated demo of a custom HLSL transition between colorful BeatDrop presets">
+          <figcaption>A custom HLSL transition between two BeatDrop/MilkDrop presets.</figcaption>
+        </figure>
+        <div class="feature-copy">
+          <p class="eyebrow">Custom HLSL transitions</p>
+          <h3 id="custom-hlsl-transitions-title">Design how one preset becomes the next.</h3>
+          <p>A transition shader uses the outgoing and incoming images to draw each frame of a soft cut. You can reveal the next preset with a wipe, pull it into view with a zoom, or warp both images as they blend.</p>
+          <p>Put a <code>.bdtrans</code> file in <code>BeatDrop Resources/transitions</code>. Right-click the visualizer, then choose <strong>Custom</strong> under <strong>Transition type</strong> to use your shaders. Choose <strong>Hybrid</strong> to mix custom and built-in patterns, or <strong>Normal</strong> for built-in patterns. Pick your shader under <strong>Transition pattern</strong> and press <kbd>Space</kbd> to try a soft cut.</p>
+          <p>Open the included <strong>BeatDrop Custom Transition Editor</strong> (<code>BeatDropTransitionEditor.exe</code>) to start a shader or load an existing one. Compile it, then play, loop, or scrub between two preview images. Use <strong>Auto-Recompile</strong> to see edits after a pause in typing. Save your <code>.bdtrans</code> to the transitions folder and reopen the context menu to select it.</p>
+          <a class="text-link" href="https://github.com/OfficialIncubo/BeatDrop-Music-Visualizer#user-defined-hlsl-transitions">Read the transition guide <svg class="icon" aria-hidden="true"><use href="#icon-arrow"/></svg></a>
+        </div>
+      </article>
       <article class="feature-row feature-row-reverse">
         <div class="feature-picture feature-image-stack">
           <figure><img src="assets/screenshots/preset-13.png" width="2880" height="1800" loading="lazy" decoding="async" alt="BeatDrop's animated visualizer running behind Windows desktop icons"><figcaption>Desktop mode, running behind your icons.</figcaption></figure>
@@ -198,6 +241,60 @@
           <div class="info-shortcuts" aria-label="Keyboard shortcuts for on-screen information">
             <span><kbd>F4</kbd> Show / hide preset info</span><span><kbd>F5</kbd> Show / hide FPS</span><span><kbd>F6</kbd> Show / hide rating</span><span><kbd>F8</kbd> Show / hide song info</span><span><kbd>F10</kbd> Show / hide song seek, duration and time</span>
           </div>
+        </div>
+      </article>
+      <article class="feature-row hdr-feature" id="hdr" aria-labelledby="hdr-title">
+        <div class="feature-copy">
+          <p class="eyebrow">HDR output · Ultra HDR screenshots</p>
+          <h3 id="hdr-title">See bright highlights in HDR.</h3>
+          <p>Enable HDR for your display in Windows, then press <kbd>Ctrl</kbd> + <kbd>H</kbd> in BeatDrop or choose <strong>HDR output</strong> in the right-click menu. <strong>HDR calibration...</strong> lets you adjust the reference white and highlight brightness for your display.</p>
+          <p>With HDR active, <strong>Save screenshot</strong> writes an Ultra HDR JPEG. It contains a standard SDR image and a gain map that tells compatible viewers which areas to brighten.</p>
+          <p>Tap or click a screenshot to open the original. For HDR, use a browser or photo app that supports Ultra HDR gain maps on an HDR-capable phone or monitor. Enable HDR in device settings if needed. Other viewers show the SDR image.</p>
+          <a class="text-link" href="https://github.com/OfficialIncubo/BeatDrop-Music-Visualizer#hdr-output">Read the HDR setup guide <svg class="icon" aria-hidden="true"><use href="#icon-arrow"/></svg></a>
+        </div>
+        <div class="feature-picture hdr-gallery">
+          <figure>
+            <a href="assets/screenshots/hdr-liquid-arrows.jpg"><img src="assets/screenshots/hdr-liquid-arrows.jpg" width="2880" height="1800" loading="lazy" decoding="async" alt="Gold and red swirls on a dark background. Open the original HDR screenshot."></a>
+            <figcaption>Martin - liquid arrows</figcaption>
+          </figure>
+          <figure>
+            <a href="assets/screenshots/hdr-displacement-beacon.jpg"><img src="assets/screenshots/hdr-displacement-beacon.jpg" width="2880" height="1800" loading="lazy" decoding="async" alt="Green and violet spirals. Open the original HDR screenshot."></a>
+            <figcaption>bdrv + al - temporary displacement beacon...1a (Stahl’s music response mix spiralingling)</figcaption>
+          </figure>
+          <figure>
+            <a href="assets/screenshots/hdr-fractal-pumpkin.jpg"><img src="assets/screenshots/hdr-fractal-pumpkin.jpg" width="2880" height="1800" loading="lazy" decoding="async" alt="Glowing orange and purple fractal patterns. Open the original HDR screenshot."></a>
+            <figcaption>YoheiNishitsuji - Martin - MilkDrop2077 - Fractal Pumpkin2</figcaption>
+          </figure>
+          <figure>
+            <a href="assets/screenshots/hdr-lights-in-the-sky.jpg"><img src="assets/screenshots/hdr-lights-in-the-sky.jpg" width="2880" height="1800" loading="lazy" decoding="async" alt="Blue, pink and green light streaks. Open the original HDR screenshot."></a>
+            <figcaption>Goody - Lights in the Sky</figcaption>
+          </figure>
+          <figure>
+            <a href="assets/screenshots/hdr-trichromatic-mind-games.jpg"><img src="assets/screenshots/hdr-trichromatic-mind-games.jpg" width="2880" height="1800" loading="lazy" decoding="async" alt="Orange, violet and mint trails against black. Open the original HDR screenshot."></a>
+            <figcaption>Goody&#x27;s Trichromatic Mind Games</figcaption>
+          </figure>
+        </div>
+      </article>
+      <article class="feature-row capture-feature" id="capture" aria-labelledby="capture-title">
+        <div class="feature-copy">
+          <p class="eyebrow">Screenshots · Visual recording</p>
+          <h3 id="capture-title">Save a frame or record the whole session.</h3>
+          <h4>Take a screenshot</h4>
+          <p>Press <kbd>Ctrl</kbd> + <kbd>X</kbd> or right-click the visualizer and choose <strong>Save screenshot</strong>. Look in <code>BeatDrop Resources/screenshots</code> beside the executable. BeatDrop saves a PNG in SDR mode and an Ultra HDR JPEG while HDR output is active. The JPEG contains an SDR image and a gain map for compatible HDR viewers. <a href="#hdr">See examples and learn how to view them in HDR.</a></p>
+          <h4>Start and stop a recording</h4>
+          <p>Press <kbd>Shift</kbd> + <kbd>X</kbd> or choose <strong>Start visual recording</strong> directly below <strong>Save screenshot</strong>. Use the same shortcut or choose <strong>Stop visual recording</strong> to finish. Your MP4 goes to <code>BeatDrop Resources/recordings</code>. Closing BeatDrop also finishes the recording.</p>
+          <p>The video follows the visualizer’s frame timing and leaves out its menus and help screen. The recording keeps its starting resolution. You can resize the window or switch screen modes during a take, and BeatDrop adds black bars where needed to keep the image proportional.</p>
+          <p>Audio comes from the current <strong>Audio source</strong>, whether that’s a speaker output or microphone input. Choose the source before recording or press <kbd>Ctrl</kbd> + <kbd>D</kbd> to switch during the take. Stereo AAC targets 320 kbps at either 44.1 or 48 kHz, depending on the starting device.</p>
+        </div>
+        <div class="feature-copy">
+          <h4>Record in SDR or HDR</h4>
+          <p>Record with HDR off for an SDR MP4. When BeatDrop successfully captures HDR during a take, it saves the finished video as 10-bit HEVC and preserves the SDR brightness of any earlier scenes. HDR recording requires supported Direct3D 12 hardware and an available HDR encoder. If setup fails, BeatDrop warns you and continues in SDR.</p>
+          <p>If you turn on HDR partway through an SDR recording, give BeatDrop extra time and disk space when you stop. It converts the opening segment and joins it with the HDR footage and audio.</p>
+          <h4>How Hybrid MP4 helps with recovery</h4>
+          <p>BeatDrop writes short fragments during recording and SDR conversion. A normal stop or completed conversion finalizes a standard, seekable MP4. If the app crashes, completed fragments may still be playable or recoverable. The last fragment or a very short take can be lost.</p>
+          <h4>Make an SDR copy of an HDR recording</h4>
+          <p>After recording, right-click and choose <strong>Convert a video to SDR MP4...</strong>. Select the HDR recording. BeatDrop creates a tone-mapped Rec.709 H.264 copy ending in <code>-SDR-Share.mp4</code>, keeps the original AAC audio, and leaves the HDR original beside it. Use this copy for viewers or services that need SDR.</p>
+          <a class="text-link" href="https://github.com/OfficialIncubo/BeatDrop-Music-Visualizer#built-in-visual-recording">Read the full recording guide <svg class="icon" aria-hidden="true"><use href="#icon-arrow"/></svg></a>
         </div>
       </article>
       <article class="feature-row feature-row-reverse system-time-feature">
@@ -323,7 +420,10 @@
     </section>
     <section class="support-section" id="support" aria-labelledby="support-title">
       <div class="container support-inner">
-        <div class="support-copy"><p class="eyebrow">Support independent development</p><h2 id="support-title">Help keep BeatDrop growing.</h2><p>BeatDrop is free to download and developed independently. If it has been useful for your DJ or VJ sets, streams, events or everyday listening, you can support the project with a Ko-fi donation. Contributions help cover hosting and development tools and leave more time for fixes and new features.</p><p class="support-note">Support is optional. BeatDrop remains free to download, and a donation does not change the permissions for presets or other media.</p></div>
+        <div class="support-copy"><p class="eyebrow">Support independent development</p><h2 id="support-title">Help keep BeatDrop growing.</h2><p>BeatDrop is free to download and developed independently. If it has been useful for your DJ or VJ sets, streams, events or everyday listening, you can support the project with a Ko-fi donation. Contributions help cover hosting and development tools and leave more time for fixes and new features.</p><p class="support-note">Support is optional. BeatDrop remains free to download, and a donation does not change the permissions for presets or other media.</p>
+          <h3>Ko-fi supporters</h3>
+          <ul><li><strong>hatecubed</strong> - first supporter. Thank you!</li></ul>
+        </div>
         <a class="button button-light support-button" href="https://ko-fi.com/officialincubo_" target="_blank" rel="noopener noreferrer"><span aria-hidden="true">☕</span> Support me on Ko-fi <svg class="icon" aria-hidden="true"><use href="#icon-arrow"/></svg></a>
       </div>
     </section>
