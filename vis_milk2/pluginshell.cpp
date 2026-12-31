@@ -836,6 +836,8 @@ static void ShowTrayContextMenu(const ContextMenuRequest& request)
             DestroyMenu(audioMenu);
     }
 	AppendMenuW(menu, MF_STRING, TRAY_MENU_SCREENSHOT, L"Save screenshot");
+	AppendMenuW(menu, MF_STRING, TRAY_MENU_RECORD,
+		request.recording ? L"Stop visual recording" : L"Start visual recording");
 	AppendMenuW(menu, MF_SEPARATOR, 0, NULL);
 	AppendMenuW(menu, MF_STRING, TRAY_MENU_PLAY, L"Play");
 	AppendMenuW(menu, MF_STRING, TRAY_MENU_PAUSE, L"Pause");

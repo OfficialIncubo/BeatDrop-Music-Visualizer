@@ -266,7 +266,7 @@ See it in action: https://www.youtube.com/watch?v=AbkkOiuZay8
 
 ### How to use it
 
-Press `Shift + X` or right-click and choose **Start recording**. Use the same shortcut or **Stop recording** to finish. BeatDrop saves the MP4 in `BeatDrop Resources\recordings` beside the executable. Closing BeatDrop also finishes the recording.
+Press `Shift + X` or right-click and choose **Start visual recording**, directly below **Save screenshot**. Use the same shortcut or **Stop visual recording** to finish. BeatDrop saves the MP4 in `BeatDrop Resources\recordings` beside the executable. Closing BeatDrop also finishes the recording.
 
 ### How the recording process work
 
