@@ -2832,7 +2832,10 @@ void CPluginShell::DrawAndDisplay(int redraw)
 		sceneFinished = SUCCEEDED(m_lpDX->m_lpDevice->EndScene());
 	}
 
-    // The HDR export is already a separate SDR surface captured before the UI.
+    // Read back the requested HDR still after closing the scene.
+    g_plugin.FinishHdrScreenshot(hdrFrame && sceneFinished);
+
+    // Use the pre-UI exports for HDR recording and Spout.
     if (hdrFrame && sceneFinished)
     {
         if (recordFrame && g_plugin.m_spoutFrameReady) {

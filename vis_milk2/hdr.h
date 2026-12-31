@@ -28,7 +28,9 @@ public:
     bool BeginLegacyComposite(IDirect3DDevice9* source);
     bool EndLegacyComposite(IDirect3DDevice9* source, bool expandHighlights = true);
     bool ExpandPresetHighlights(IDirect3DDevice9* source); // inside scene, before overlays
-    bool CaptureSdrExport(IDirect3DDevice9* source); // inside the scene, after overlays
+    bool CaptureExports(IDirect3DDevice9* source, bool hdrScreenshot); // inside the scene, after overlays
+    float PaperWhiteNits() const;
+    bool GetHdrExport(IDirect3DSurface9** surface) const; // caller releases
     bool GetRecordingExport(IDirect3DSurface9** surface) const;
     bool GetSdrExport(IDirect3DSurface9** surface) const; // caller releases
     bool BeginSpoutExport(IDirect3DDevice9* source);

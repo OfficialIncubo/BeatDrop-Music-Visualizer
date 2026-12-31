@@ -29,6 +29,7 @@ if(ENABLE_PROJECTM_NSEEL)
             recording.cpp
             recording.h
             hdr.cpp
+            hdr_screenshot.cpp
             portable_dll_loader.cpp
             webcam.cpp
             plugin.cpp
@@ -41,6 +42,7 @@ if(ENABLE_PROJECTM_NSEEL)
             plugin.h
             MediaTexture.h
             hdr.h
+            hdr_screenshot.h
             portable_dll_loader.h
             webcam.h
             state.h
