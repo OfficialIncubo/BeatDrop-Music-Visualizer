@@ -185,6 +185,12 @@ HRESULT DX11Reflect(const void* code, SIZE_T bytes, DX11ShaderInfo& info)
     };
     readSignature(true);
     readSignature(false);
+
+    // The Direct3D 9 constant table lists its entries by name, capitals first. MilkDrop
+    // walks that list to load a preset's pictures and stops at the first one it cannot
+    // load, so the order decides which of the others are left unset.
+    std::stable_sort(info.params.begin(), info.params.end(),
+        [](const DX11ShaderParam& left, const DX11ShaderParam& right) { return strcmp(left.name.c_str(), right.name.c_str()) < 0; });
     return S_OK;
 }
 
