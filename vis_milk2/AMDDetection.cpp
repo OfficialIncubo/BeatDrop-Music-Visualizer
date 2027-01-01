@@ -40,8 +40,12 @@ bool is_amd_cpu() {
 #endif
 }
 
+bool DX11GraphicsRuntimePresent();
+
 bool is_amd_gpu() {
 #if defined(_MSC_VER) && defined(_WIN32)
+    // dxgi.dll is delay-loaded; without it there is nothing to ask.
+    if (!DX11GraphicsRuntimePresent()) return false;
     // Initialize COM
     HRESULT hr = CoInitialize(nullptr);
     if (FAILED(hr)) {

@@ -13,7 +13,7 @@
     <Filter Include="library\resources">
       <UniqueIdentifier>{d2f87be5-5f0e-4c55-b98f-23f5810cce55}</UniqueIdentifier>
     </Filter>
-    <Filter Include="spoutDX9">
+    <Filter Include="spoutDX11">
       <UniqueIdentifier>{f96a24de-a941-4632-b3b9-924e81a488d3}</UniqueIdentifier>
     </Filter>
     <Filter Include="library\CMake">
@@ -91,23 +91,23 @@
     <ClCompile Include="..\audio\audiobuf.cpp">
       <Filter>library\audio</Filter>
     </ClCompile>
-    <ClCompile Include="..\spoutDX9\SpoutCopy.cpp">
-      <Filter>spoutDX9</Filter>
+    <ClCompile Include="..\spoutDX11\SpoutCopy.cpp">
+      <Filter>spoutDX11</Filter>
     </ClCompile>
-    <ClCompile Include="..\spoutDX9\SpoutDX9.cpp">
-      <Filter>spoutDX9</Filter>
+    <ClCompile Include="..\spoutDX11\SpoutDX11.cpp">
+      <Filter>spoutDX11</Filter>
     </ClCompile>
-    <ClCompile Include="..\spoutDX9\SpoutFrameCount.cpp">
-      <Filter>spoutDX9</Filter>
+    <ClCompile Include="..\spoutDX11\SpoutFrameCount.cpp">
+      <Filter>spoutDX11</Filter>
     </ClCompile>
-    <ClCompile Include="..\spoutDX9\SpoutSenderNames.cpp">
-      <Filter>spoutDX9</Filter>
+    <ClCompile Include="..\spoutDX11\SpoutSenderNames.cpp">
+      <Filter>spoutDX11</Filter>
     </ClCompile>
-    <ClCompile Include="..\spoutDX9\SpoutSharedMemory.cpp">
-      <Filter>spoutDX9</Filter>
+    <ClCompile Include="..\spoutDX11\SpoutSharedMemory.cpp">
+      <Filter>spoutDX11</Filter>
     </ClCompile>
-    <ClCompile Include="..\spoutDX9\SpoutUtils.cpp">
-      <Filter>spoutDX9</Filter>
+    <ClCompile Include="..\spoutDX11\SpoutUtils.cpp">
+      <Filter>spoutDX11</Filter>
     </ClCompile>
     <ClCompile Include="discord_presence.cpp">
       <Filter>library\sources</Filter>
@@ -227,26 +227,26 @@
     <ClInclude Include="AutoWide.h">
       <Filter>library\headers</Filter>
     </ClInclude>
-    <ClInclude Include="..\spoutDX9\SpoutCommon.h">
-      <Filter>spoutDX9</Filter>
+    <ClInclude Include="..\spoutDX11\SpoutCommon.h">
+      <Filter>spoutDX11</Filter>
     </ClInclude>
-    <ClInclude Include="..\spoutDX9\SpoutCopy.h">
-      <Filter>spoutDX9</Filter>
+    <ClInclude Include="..\spoutDX11\SpoutCopy.h">
+      <Filter>spoutDX11</Filter>
     </ClInclude>
-    <ClInclude Include="..\spoutDX9\SpoutDX9.h">
-      <Filter>spoutDX9</Filter>
+    <ClInclude Include="..\spoutDX11\SpoutDX11.h">
+      <Filter>spoutDX11</Filter>
     </ClInclude>
-    <ClInclude Include="..\spoutDX9\SpoutFrameCount.h">
-      <Filter>spoutDX9</Filter>
+    <ClInclude Include="..\spoutDX11\SpoutFrameCount.h">
+      <Filter>spoutDX11</Filter>
     </ClInclude>
-    <ClInclude Include="..\spoutDX9\SpoutSenderNames.h">
-      <Filter>spoutDX9</Filter>
+    <ClInclude Include="..\spoutDX11\SpoutSenderNames.h">
+      <Filter>spoutDX11</Filter>
     </ClInclude>
-    <ClInclude Include="..\spoutDX9\SpoutSharedMemory.h">
-      <Filter>spoutDX9</Filter>
+    <ClInclude Include="..\spoutDX11\SpoutSharedMemory.h">
+      <Filter>spoutDX11</Filter>
     </ClInclude>
-    <ClInclude Include="..\spoutDX9\SpoutUtils.h">
-      <Filter>spoutDX9</Filter>
+    <ClInclude Include="..\spoutDX11\SpoutUtils.h">
+      <Filter>spoutDX11</Filter>
     </ClInclude>
     <ClInclude Include="discord_presence.h">
       <Filter>library\headers</Filter>

@@ -1,6 +1,5 @@
 #include "hdr.h"
 #include "recording.h"
-#include "portable_dll_loader.h"
 #include <d3d11.h>
 #include <dxgi1_6.h>
 #include <d3dcompiler.h>
@@ -12,14 +11,6 @@
 #include <vector>
 using Microsoft::WRL::ComPtr;
 namespace {
-struct Module {
-    HMODULE handle = nullptr;
-    ~Module() { if (handle) FreeLibrary(handle); }
-    bool Load(const wchar_t* name) {
-        handle = BeatDropPortableDll::LoadGraphicsLibrary(name);
-        return handle != nullptr;
-    }
-};
 const char* shader = R"(
 Texture2D frameTex:register(t0);
 cbuffer Levels:register(b0) { float whiteScale; float peakScale; float highlightStrength; float compression; };
@@ -87,7 +78,7 @@ float4 main(float2 uv:TEXCOORD0,float4 color:COLOR0):COLOR0 {
 )";
 const char* titleVertexShader=R"(
 row_major float4x4 transform:register(c0);
-struct V {float4 p:POSITION0;float4 color:COLOR0;float2 uv:TEXCOORD0;};
+struct V {float2 uv:TEXCOORD0;float4 color:COLOR0;float4 p:POSITION0;};
 V main(float3 p:POSITION0,float4 color:COLOR0,float2 uv:TEXCOORD0) {
     V o;o.p=mul(float4(p,1),transform);o.color=color;o.uv=uv;return o;
 }
@@ -124,7 +115,14 @@ float4 main(float2 uv:TEXCOORD0):COLOR0 {
     float3 v = pow(saturate(wide * (controls.x / 10000.0)), 2610.0/16384.0);
     float3 pq = pow((3424.0/4096.0 + (2413.0/128.0)*v) /
                     (1.0 + (2392.0/128.0)*v), 2523.0/32.0);
+#ifdef RECORD_PQ_RED_LOW
+    // Direct3D 11 has one 10-bit layout, with red in the low bits; the recorder
+    // reads the layout of Direct3D 9, with blue there. Swapping the two here
+    // gives it the same bits on both renderers.
+    return float4(pq.bgr,1);
+#else
     return float4(pq,1);
+#endif
 #else
     // Preserve shadows/midtones; roll highlights smoothly into SDR white.
     if(level>.75) {
@@ -164,17 +162,6 @@ float SdrWhite(HMONITOR monitor) {
     }
     return 203.0f;
 }
-HRESULT Wait9(IDirect3DQuery9* query) {
-    if (!query) return E_POINTER;
-    const HRESULT issued = query->Issue(D3DISSUE_END);
-    if (FAILED(issued)) return issued;
-    const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(250);
-    for (;;) {
-        const HRESULT hr = query->GetData(nullptr, 0, D3DGETDATA_FLUSH);
-        if (hr != S_FALSE || std::chrono::steady_clock::now() >= deadline) return hr;
-        SwitchToThread();
-    }
-}
 UINT HdrSyncInterval(UINT interval) {
     switch(interval) {
     case D3DPRESENT_INTERVAL_IMMEDIATE: return 0;
@@ -184,26 +171,19 @@ UINT HdrSyncInterval(UINT interval) {
     default: return 1; // D3D9 DEFAULT/ONE synchronize to vertical blank.
     }
 }
-bool CreateCopyShader9(IDirect3DDevice9* device, IDirect3DPixelShader9** shaderOut) {
-    static const std::vector<DWORD> copyCode = []() {
-        std::vector<DWORD> result;
-        Module compiler; if(!compiler.Load(L"d3dcompiler_47.dll"))return result;
-        auto compile=reinterpret_cast<decltype(&D3DCompile)>(GetProcAddress(compiler.handle,"D3DCompile"));
-        const char* code="sampler2D s:register(s0);float4 main(float2 uv:TEXCOORD0):COLOR0{return tex2D(s,uv);}";
-        ComPtr<ID3DBlob> blob,error;
-        if(compile&&SUCCEEDED(compile(code,strlen(code),nullptr,nullptr,nullptr,"main","ps_3_0",D3DCOMPILE_OPTIMIZATION_LEVEL3,0,&blob,&error))) {
-            auto* words=static_cast<DWORD*>(blob->GetBufferPointer());
-            result.assign(words,words+blob->GetBufferSize()/sizeof(DWORD));
-        }
-        return result;
-    }();
-    return device && !copyCode.empty() && SUCCEEDED(device->CreatePixelShader(copyCode.data(),shaderOut));
+bool CompilePixel(DX11Device* device,const char* code,DX11PixelShader** shaderOut,const D3DXMACRO* macros=nullptr) {
+    ComPtr<DX11Blob> blob,error;
+    return device && SUCCEEDED(DX11CompileShader(code,static_cast<UINT>(strlen(code)),macros,nullptr,"main","ps_3_0",0,&blob,&error,nullptr)) &&
+        SUCCEEDED(device->CreatePixelShader(static_cast<const DWORD*>(blob->GetBufferPointer()),shaderOut));
+}
+bool CreateCopyShader9(DX11Device* device, DX11PixelShader** shaderOut) {
+    return CompilePixel(device,"sampler2D s:register(s0);float4 main(float2 uv:TEXCOORD0):COLOR0{return tex2D(s,uv);}",shaderOut);
 }
 }
-bool CopyHdrTexture9(IDirect3DDevice9* source,IDirect3DTexture9* texture,IDirect3DSurface9* destination,IDirect3DPixelShader9* copyShader,bool sceneOpen){
-    ComPtr<IDirect3DSurface9> original;
-    ComPtr<IDirect3DStateBlock9> state;
-    ComPtr<IDirect3DPixelShader9> temporaryShader;
+bool CopyHdrTexture9(DX11Device* source,DX11Texture* texture,DX11Surface* destination,DX11PixelShader* copyShader,bool sceneOpen){
+    ComPtr<DX11Surface> original;
+    ComPtr<DX11StateBlock> state;
+    ComPtr<DX11PixelShader> temporaryShader;
     D3DSURFACE_DESC desc={};
     if(!source||!texture||!destination||FAILED(destination->GetDesc(&desc))||FAILED(source->GetRenderTarget(0,&original))||FAILED(source->CreateStateBlock(D3DSBT_ALL,&state))||FAILED(state->Capture()))return false;
     if (!copyShader) {
@@ -230,27 +210,27 @@ bool CopyHdrTexture9(IDirect3DDevice9* source,IDirect3DTexture9* texture,IDirect
 }
 // Separate display intermediate: never used as preset history or a blur input.
 struct LegacyComposite9 {
-    ComPtr<IDirect3DTexture9> texture;
-    ComPtr<IDirect3DSurface9> display;
-    bool Begin(IDirect3DDevice9* source,IDirect3DSurface9* destination,D3DFORMAT format,IDirect3DPixelShader9* copy) {
+    ComPtr<DX11Texture> texture;
+    ComPtr<DX11Surface> display;
+    bool Begin(DX11Device* source,DX11Surface* destination,D3DFORMAT format,DX11PixelShader* copy) {
         if(display)return false;
-        ComPtr<IDirect3DSurface9> current,target;
+        ComPtr<DX11Surface> current,target;
         if(FAILED(source->GetRenderTarget(0,&current))||current.Get()!=destination)return false;
         if(!texture) {
             D3DSURFACE_DESC desc={};
             if(FAILED(destination->GetDesc(&desc))||FAILED(source->CreateTexture(desc.Width,desc.Height,1,D3DUSAGE_RENDERTARGET,format,D3DPOOL_DEFAULT,&texture,nullptr)))return false;
         }
-        ComPtr<IDirect3DTexture9> input;
-        if(FAILED(destination->GetContainer(__uuidof(IDirect3DTexture9),reinterpret_cast<void**>(input.GetAddressOf())))||FAILED(texture->GetSurfaceLevel(0,&target)))return false;
-        if(!CopyHdrTexture9(source,input.Get(),target.Get(),copy,true)||FAILED(source->SetRenderTarget(0,target.Get())))return false;
+        DX11Texture* input=destination->Texture();
+        if(!input||FAILED(texture->GetSurfaceLevel(0,&target)))return false;
+        if(!CopyHdrTexture9(source,input,target.Get(),copy,true)||FAILED(source->SetRenderTarget(0,target.Get())))return false;
         display=current;return true;
     }
-    bool End(IDirect3DDevice9* source,IDirect3DPixelShader9* copy) {
+    bool End(DX11Device* source,DX11PixelShader* copy) {
         if(!display)return false;
         bool ok=CopyHdrTexture9(source,texture.Get(),display.Get(),copy,true);
         return Restore(source) && ok;
     }
-    bool Restore(IDirect3DDevice9* source) {
+    bool Restore(DX11Device* source) {
         if(!display)return false;
         const bool ok=SUCCEEDED(source->SetRenderTarget(0,display.Get()));
         display.Reset();
@@ -258,8 +238,7 @@ struct LegacyComposite9 {
     }
 };
 struct HdrPresenter::Impl {
-    // Modules outlive all COM objects (members are destroyed in reverse order).
-    Module d3d, dxgi, compiler;
+    // The presenter draws with the visualizer's own device.
     ComPtr<ID3D11Device> device;
     ComPtr<ID3D11DeviceContext> context;
     ComPtr<IDXGIFactory2> factory;
@@ -269,24 +248,21 @@ struct HdrPresenter::Impl {
     ComPtr<ID3D11VertexShader> vs;
     ComPtr<ID3D11PixelShader> ps;
     ComPtr<ID3D11Buffer> levels;
-    ComPtr<IDirect3DTexture9> shared9;
-    ComPtr<IDirect3DTexture9> cleanSdr, cleanPq;
-    ComPtr<IDirect3DPixelShader9> pqShader;
+    ComPtr<DX11Texture> shared9;
+    ComPtr<DX11Texture> cleanSdr, cleanPq;
+    ComPtr<DX11PixelShader> pqShader;
     bool pqReady=false;
-    ComPtr<IDirect3DTexture9> presetDisplay;
+    ComPtr<DX11Texture> presetDisplay;
     LegacyComposite9 legacy;
     LegacyComposite9 spout;
     bool spoutReady=false;
     bool exportReady=false;
-    ComPtr<ID3D11ShaderResourceView> shared11;
-    ComPtr<IDirect3DDevice9> sourceDevice;
-    ComPtr<IDirect3DPixelShader9> copyShader;
-    ComPtr<IDirect3DPixelShader9> sdrExport;
-    ComPtr<IDirect3DPixelShader9> presetHighlights;
-    ComPtr<IDirect3DPixelShader9> textPixelShader;
-    ComPtr<IDirect3DVertexShader9> titleVertex;
-    ComPtr<IDirect3DQuery9> ready9;
-    ComPtr<ID3D11Query> done11;
+    ComPtr<DX11Device> sourceDevice;
+    ComPtr<DX11PixelShader> copyShader;
+    ComPtr<DX11PixelShader> sdrExport;
+    ComPtr<DX11PixelShader> presetHighlights;
+    ComPtr<DX11PixelShader> textPixelShader;
+    ComPtr<DX11VertexShader> titleVertex;
     DXGI_OUTPUT_DESC1 displayInfo={};
     float whiteNits=80;
     std::chrono::steady_clock::time_point nextWhiteRead;
@@ -297,36 +273,20 @@ struct HdrPresenter::Impl {
     UINT syncInterval=1;
     bool frameReady=false;
     bool switchingToSdr=false;
-    ComPtr<IDirect3DSurface9> originalTarget;
-    ~Impl() { if(originalTarget&&sourceDevice) sourceDevice->SetRenderTarget(0,originalTarget.Get()); if(context) {context->ClearState();context->Flush();} if(child && IsWindow(child)) DestroyWindow(child); }
-    bool Initialize(IDirect3DDevice9* source,HWND window) {
+    ComPtr<DX11Surface> originalTarget;
+    ~Impl() { if(originalTarget&&sourceDevice) sourceDevice->SetRenderTarget(0,originalTarget.Get()); if(child && IsWindow(child)) DestroyWindow(child); }
+    bool Initialize(DX11Device* source,HWND window) {
         sourceDevice=source; parent=window;
-        ComPtr<IDirect3DSurface9> back;
+        ComPtr<DX11Surface> back;
         D3DSURFACE_DESC desc={};
         if(FAILED(source->GetBackBuffer(0,0,D3DBACKBUFFER_TYPE_MONO,&back))||FAILED(back->GetDesc(&desc)))return false;
         width=desc.Width;height=desc.Height;
-        ComPtr<IDirect3DSwapChain9> swap9;D3DPRESENT_PARAMETERS present9={};
-        if(FAILED(source->GetSwapChain(0,&swap9))||FAILED(swap9->GetPresentParameters(&present9))||!present9.Windowed)return false;
-        if(!d3d.Load(L"d3d11.dll")||!dxgi.Load(L"dxgi.dll")||!compiler.Load(L"d3dcompiler_47.dll"))return false;
-        auto createFactory=reinterpret_cast<HRESULT(WINAPI*)(REFIID,void**)>(GetProcAddress(dxgi.handle,"CreateDXGIFactory1"));
-        auto createDevice=reinterpret_cast<decltype(&D3D11CreateDevice)>(GetProcAddress(d3d.handle,"D3D11CreateDevice"));
-        auto compile=reinterpret_cast<decltype(&D3DCompile)>(GetProcAddress(compiler.handle,"D3DCompile"));
-        if(!createFactory||!createDevice||!compile)return false;
-        if(FAILED(createFactory(__uuidof(IDXGIFactory2),reinterpret_cast<void**>(factory.GetAddressOf()))))return false;
-        ComPtr<IDirect3D9> d9;ComPtr<IDirect3D9Ex> d9ex;D3DDEVICE_CREATION_PARAMETERS params={}; LUID luid={};
-        if(FAILED(source->GetDirect3D(&d9))||FAILED(d9.As(&d9ex))||FAILED(source->GetCreationParameters(&params))||FAILED(d9ex->GetAdapterLUID(params.AdapterOrdinal,&luid)))return false;
-        D3DDISPLAYMODE mode={};
-        if (FAILED(d9->GetAdapterDisplayMode(params.AdapterOrdinal,&mode)) ||
-            FAILED(d9->CheckDeviceFormat(params.AdapterOrdinal,params.DeviceType,mode.Format,
-                D3DUSAGE_RENDERTARGET|D3DUSAGE_QUERY_POSTPIXELSHADER_BLENDING,
-                D3DRTYPE_TEXTURE,D3DFMT_A16B16G16R16F))) return false;
-        ComPtr<IDXGIAdapter1> adapter;
-        for(UINT i=0;;++i){
-            ComPtr<IDXGIAdapter1> candidate; if(factory->EnumAdapters1(i,&candidate)!=S_OK)break;
-            DXGI_ADAPTER_DESC1 a={};candidate->GetDesc1(&a);
-            if(a.AdapterLuid.HighPart==luid.HighPart&&a.AdapterLuid.LowPart==luid.LowPart){adapter=candidate;break;}
-        }
-        if(!adapter)return false;
+        D3DPRESENT_PARAMETERS present9={};
+        if(FAILED(source->GetPresentParameters(&present9))||!present9.Windowed)return false;
+        device=source->D3D();context=source->Context();
+        if(!device||!context||device->GetFeatureLevel()<D3D_FEATURE_LEVEL_11_0)return false;
+        ComPtr<IDXGIDevice> dxgiDevice;ComPtr<IDXGIAdapter> adapter;
+        if(FAILED(device.As(&dxgiDevice))||FAILED(dxgiDevice->GetAdapter(&adapter))||FAILED(adapter->GetParent(__uuidof(IDXGIFactory2),reinterpret_cast<void**>(factory.GetAddressOf()))))return false;
         for(UINT i=0;;++i){
             ComPtr<IDXGIOutput> candidate;if(adapter->EnumOutputs(i,&candidate)!=S_OK)break;
             DXGI_OUTPUT_DESC descOut={};candidate->GetDesc(&descOut);
@@ -334,31 +294,16 @@ struct HdrPresenter::Impl {
         }
         auto& info=displayInfo;
         if(!output||FAILED(output->GetDesc1(&info))||info.ColorSpace!=DXGI_COLOR_SPACE_RGB_FULL_G2084_NONE_P2020)return false;
-        D3D_FEATURE_LEVEL feature=D3D_FEATURE_LEVEL_11_0;
-        if(FAILED(createDevice(adapter.Get(),D3D_DRIVER_TYPE_UNKNOWN,nullptr,D3D11_CREATE_DEVICE_BGRA_SUPPORT,&feature,1,D3D11_SDK_VERSION,&device,nullptr,&context)))return false;
-        D3D11_QUERY_DESC queryDesc={D3D11_QUERY_EVENT,0};
-        if (FAILED(source->CreateQuery(D3DQUERYTYPE_EVENT,&ready9)) ||
-            FAILED(device->CreateQuery(&queryDesc,&done11)) ||
-            !CreateCopyShader9(source,&copyShader)) return false;
-        ComPtr<ID3DBlob> textCode,textError;
-        if (FAILED(compile(textShader,strlen(textShader),nullptr,nullptr,nullptr,"main","ps_3_0",D3DCOMPILE_OPTIMIZATION_LEVEL3,0,&textCode,&textError)) ||
-            FAILED(source->CreatePixelShader(static_cast<DWORD*>(textCode->GetBufferPointer()),&textPixelShader))) return false;
-        ComPtr<ID3DBlob> presetCode;
-        if (FAILED(compile(presetHighlightShader,strlen(presetHighlightShader),nullptr,nullptr,nullptr,"main","ps_3_0",D3DCOMPILE_OPTIMIZATION_LEVEL3,0,&presetCode,&textError)) ||
-            FAILED(source->CreatePixelShader(static_cast<DWORD*>(presetCode->GetBufferPointer()),&presetHighlights))) return false;
-        ComPtr<ID3DBlob> titleCode;
-        if (FAILED(compile(titleVertexShader,strlen(titleVertexShader),nullptr,nullptr,nullptr,"main","vs_3_0",D3DCOMPILE_OPTIMIZATION_LEVEL3,0,&titleCode,&textError)) ||
-            FAILED(source->CreateVertexShader(static_cast<DWORD*>(titleCode->GetBufferPointer()),&titleVertex))) return false;
-        ComPtr<ID3DBlob> exportCode;
-        if (FAILED(compile(exportShader,strlen(exportShader),nullptr,nullptr,nullptr,"main","ps_3_0",D3DCOMPILE_OPTIMIZATION_LEVEL3,0,&exportCode,&textError)) ||
-            FAILED(source->CreatePixelShader(static_cast<DWORD*>(exportCode->GetBufferPointer()),&sdrExport))) return false;
-        HANDLE shared=nullptr;
-        if(FAILED(source->CreateTexture(width,height,1,D3DUSAGE_RENDERTARGET,D3DFMT_A16B16G16R16F,D3DPOOL_DEFAULT,&shared9,&shared)))return false;
+        if(!CreateCopyShader9(source,&copyShader)||!CompilePixel(source,textShader,&textPixelShader)||
+            !CompilePixel(source,presetHighlightShader,&presetHighlights)||!CompilePixel(source,exportShader,&sdrExport))return false;
+        ComPtr<DX11Blob> titleCode,titleError;
+        if (FAILED(DX11CompileShader(titleVertexShader,static_cast<UINT>(strlen(titleVertexShader)),nullptr,nullptr,"main","vs_3_0",0,&titleCode,&titleError,nullptr)) ||
+            FAILED(source->CreateVertexShader(static_cast<const DWORD*>(titleCode->GetBufferPointer()),&titleVertex))) return false;
+        if(FAILED(source->CreateTexture(width,height,1,D3DUSAGE_RENDERTARGET,D3DFMT_A16B16G16R16F,D3DPOOL_DEFAULT,&shared9,nullptr)))return false;
         if(FAILED(source->CreateTexture(width,height,1,D3DUSAGE_RENDERTARGET,D3DFMT_A8R8G8B8,D3DPOOL_DEFAULT,&cleanSdr,nullptr)))return false;
-        ComPtr<ID3D11Texture2D> texture;
-        if(FAILED(device->OpenSharedResource(shared,__uuidof(ID3D11Texture2D),reinterpret_cast<void**>(texture.GetAddressOf())))||FAILED(device->CreateShaderResourceView(texture.Get(),nullptr,&shared11)))return false;
         ComPtr<ID3DBlob> v,pixel,error;
-        if(FAILED(compile(shader,strlen(shader),nullptr,nullptr,nullptr,"vs","vs_5_0",D3DCOMPILE_OPTIMIZATION_LEVEL3,0,&v,&error))||FAILED(compile(shader,strlen(shader),nullptr,nullptr,nullptr,"ps","ps_5_0",D3DCOMPILE_OPTIMIZATION_LEVEL3,0,&pixel,&error)))return false;
+        if(!DX11CompilerPresent())return false;
+        if(FAILED(D3DCompile(shader,strlen(shader),nullptr,nullptr,nullptr,"vs","vs_5_0",D3DCOMPILE_OPTIMIZATION_LEVEL3,0,&v,&error))||FAILED(D3DCompile(shader,strlen(shader),nullptr,nullptr,nullptr,"ps","ps_5_0",D3DCOMPILE_OPTIMIZATION_LEVEL3,0,&pixel,&error)))return false;
         if(FAILED(device->CreateVertexShader(v->GetBufferPointer(),v->GetBufferSize(),nullptr,&vs))||FAILED(device->CreatePixelShader(pixel->GetBufferPointer(),pixel->GetBufferSize(),nullptr,&ps)))return false;
         D3D11_BUFFER_DESC cb={};cb.ByteWidth=16;cb.Usage=D3D11_USAGE_DEFAULT;cb.BindFlags=D3D11_BIND_CONSTANT_BUFFER;
         if(FAILED(device->CreateBuffer(&cb,nullptr,&levels)))return false;
@@ -388,9 +333,9 @@ void HdrPresenter::FinishSdrTransition() {
     Reset();
 }
 bool HdrPresenter::Active()const{return p&&p->chain&&!p->switchingToSdr;}
-bool HdrPresenter::Prepare(IDirect3DDevice9* source,HWND window,std::wstring& reason){
+bool HdrPresenter::Prepare(DX11Device* source,HWND window,std::wstring& reason){
     reason.clear();
-    ComPtr<IDirect3DSurface9> back;D3DSURFACE_DESC desc={};
+    ComPtr<DX11Surface> back;D3DSURFACE_DESC desc={};
     if(!source||!IsWindow(window)||FAILED(source->GetBackBuffer(0,0,D3DBACKBUFFER_TYPE_MONO,&back))||FAILED(back->GetDesc(&desc))){reason=L"HDR source is unavailable. SDR output restored.";Reset();return false;}
     if(p&&(p->sourceDevice.Get()!=source||p->parent!=window||p->width!=desc.Width||p->height!=desc.Height))Reset();
     if(!p){auto next=std::make_unique<Impl>();if(!next->Initialize(source,window)){reason=L"HDR unavailable. Enable Windows HDR on a compatible display; SDR output retained.";return false;}p=std::move(next);}
@@ -399,14 +344,13 @@ bool HdrPresenter::Prepare(IDirect3DDevice9* source,HWND window,std::wstring& re
     if(!p->factory->IsCurrent()||p->displayInfo.Monitor!=MonitorFromWindow(window,MONITOR_DEFAULTTONEAREST)){reason=L"HDR display changed or HDR is disabled. SDR output restored.";Reset();return false;}
     // Follow the actual player's presentation policy, including changes made
     // by a D3D9 reset that keeps the same device pointer and buffer dimensions.
-    ComPtr<IDirect3DSwapChain9> sourceSwap;
     D3DPRESENT_PARAMETERS sourceParameters={};
-    if(FAILED(source->GetSwapChain(0,&sourceSwap))||FAILED(sourceSwap->GetPresentParameters(&sourceParameters))){reason=L"HDR frame timing unavailable; SDR output restored.";Reset();return false;}
+    if(FAILED(source->GetPresentParameters(&sourceParameters))){reason=L"HDR frame timing unavailable; SDR output restored.";Reset();return false;}
     p->syncInterval=HdrSyncInterval(sourceParameters.PresentationInterval);
     p->switchingToSdr=false;
     p->frameReady=false;return true;
 }
-bool HdrPresenter::BeginFrame(IDirect3DDevice9* source){
+bool HdrPresenter::BeginFrame(DX11Device* source){
     if(!p||source!=p->sourceDevice.Get()||p->originalTarget)return false;
     p->spoutReady=false;
     p->exportReady=false;
@@ -416,15 +360,15 @@ bool HdrPresenter::BeginFrame(IDirect3DDevice9* source){
         p->whiteNits=SdrWhite(p->displayInfo.Monitor);
         p->nextWhiteRead=now+std::chrono::seconds(1);
     }
-    ComPtr<IDirect3DSurface9> target;
+    ComPtr<DX11Surface> target;
     if(FAILED(source->GetRenderTarget(0,&p->originalTarget))||FAILED(p->shared9->GetSurfaceLevel(0,&target)))return false;
     if(FAILED(source->SetRenderTarget(0,target.Get())))return false;
     p->frameReady=SUCCEEDED(source->Clear(0,nullptr,D3DCLEAR_TARGET,0,1,0));
     return p->frameReady;
 }
-bool HdrPresenter::BindTextShader(IDirect3DDevice9* source,bool brighten,bool screenSpaceVertices) {
+bool HdrPresenter::BindTextShader(DX11Device* source,bool brighten,bool screenSpaceVertices) {
     if (!p || !p->originalTarget || source!=p->sourceDevice.Get()) return false;
-    ComPtr<IDirect3DSurface9> current,display;
+    ComPtr<DX11Surface> current,display;
     if (FAILED(source->GetRenderTarget(0,&current)) || FAILED(p->shared9->GetSurfaceLevel(0,&display)) || current.Get()!=display.Get()) return false;
     float requested=screenSpaceVertices?settings.lyricsBrightness:settings.titleBrightness;
     float gain=brighten?requested:1.0f;
@@ -433,26 +377,26 @@ bool HdrPresenter::BindTextShader(IDirect3DDevice9* source,bool brighten,bool sc
         // Titles use XYZ geometry, whereas lyrics bypass vertex processing with
         // XYZRHW. Supply color/UV semantics explicitly instead of depending on
         // the fixed-function vertex converter and inherited texture routing.
-        D3DMATRIX world,view,projection;
+        DX11Matrix world,view,projection;
         if (FAILED(source->GetTransform(D3DTS_WORLD,&world)) || FAILED(source->GetTransform(D3DTS_VIEW,&view)) || FAILED(source->GetTransform(D3DTS_PROJECTION,&projection))) return false;
-        auto multiply=[](const D3DMATRIX& a,const D3DMATRIX& b) {
-            D3DMATRIX out={};
+        auto multiply=[](const DX11Matrix& a,const DX11Matrix& b) {
+            DX11Matrix out={};
             for(int row=0;row<4;++row)for(int col=0;col<4;++col)for(int k=0;k<4;++k)out.m[row][col]+=a.m[row][k]*b.m[k][col];
             return out;
         };
-        D3DMATRIX transform=multiply(multiply(world,view),projection);
+        DX11Matrix transform=multiply(multiply(world,view),projection);
         if (FAILED(source->SetVertexShader(p->titleVertex.Get())) || FAILED(source->SetVertexShaderConstantF(0,&transform._11,4))) return false;
     }
     return SUCCEEDED(source->SetPixelShader(p->textPixelShader.Get())) &&
         SUCCEEDED(source->SetPixelShaderConstantF(0,values,1));
 }
-bool HdrPresenter::BeginLegacyComposite(IDirect3DDevice9* source) {
+bool HdrPresenter::BeginLegacyComposite(DX11Device* source) {
     if(!p||source!=p->sourceDevice.Get()||!p->originalTarget)return false;
-    ComPtr<IDirect3DSurface9> display;D3DSURFACE_DESC desc={};
+    ComPtr<DX11Surface> display;D3DSURFACE_DESC desc={};
     if(FAILED(p->shared9->GetSurfaceLevel(0,&display))||FAILED(p->originalTarget->GetDesc(&desc)))return false;
     return p->legacy.Begin(source,display.Get(),desc.Format,p->copyShader.Get());
 }
-bool HdrPresenter::EndLegacyComposite(IDirect3DDevice9* source,bool expandHighlights) {
+bool HdrPresenter::EndLegacyComposite(DX11Device* source,bool expandHighlights) {
     if(!p||source!=p->sourceDevice.Get()||!p->originalTarget)return false;
     const float white=settings.paperWhite>0?settings.paperWhite:p->whiteNits;
     const float peak=settings.peak>0?settings.peak:p->displayInfo.MaxLuminance;
@@ -463,15 +407,15 @@ bool HdrPresenter::EndLegacyComposite(IDirect3DDevice9* source,bool expandHighli
     bool ok=p->legacy.End(source,values[0]>0?p->presetHighlights.Get():p->copyShader.Get());
     source->SetPixelShaderConstantF(0,saved,1);return ok;
 }
-bool HdrPresenter::ExpandPresetHighlights(IDirect3DDevice9* source) {
+bool HdrPresenter::ExpandPresetHighlights(DX11Device* source) {
     if(!p||source!=p->sourceDevice.Get()||!p->originalTarget)return false;
-    ComPtr<IDirect3DSurface9> display,current;
+    ComPtr<DX11Surface> display,current;
     if(FAILED(p->shared9->GetSurfaceLevel(0,&display))||FAILED(source->GetRenderTarget(0,&current))||current.Get()!=display.Get())return false;
     const float white=settings.paperWhite>0?settings.paperWhite:p->whiteNits;
     const float peak=settings.peak>0?settings.peak:p->displayInfo.MaxLuminance;
     if(settings.highlights<=0||!(peak>white))return true;
     if(!p->presetDisplay && FAILED(source->CreateTexture(p->width,p->height,1,D3DUSAGE_RENDERTARGET,D3DFMT_A16B16G16R16F,D3DPOOL_DEFAULT,&p->presetDisplay,nullptr)))return false;
-    ComPtr<IDirect3DSurface9> temporary;
+    ComPtr<DX11Surface> temporary;
     if(FAILED(p->presetDisplay->GetSurfaceLevel(0,&temporary))||!CopyHdrTexture9(source,p->shared9.Get(),temporary.Get(),p->copyShader.Get(),true))return false;
     const float values[]={settings.highlights,0,0,0};
     float saved[4];source->GetPixelShaderConstantF(0,saved,1);
@@ -479,9 +423,9 @@ bool HdrPresenter::ExpandPresetHighlights(IDirect3DDevice9* source) {
     bool ok=CopyHdrTexture9(source,p->presetDisplay.Get(),display.Get(),p->presetHighlights.Get(),true);
     source->SetPixelShaderConstantF(0,saved,1);return ok;
 }
-bool HdrPresenter::CaptureExports(IDirect3DDevice9* source, bool hdrScreenshot) {
+bool HdrPresenter::CaptureExports(DX11Device* source, bool hdrScreenshot) {
     if(!p||!p->originalTarget||source!=p->sourceDevice.Get())return false;
-    ComPtr<IDirect3DSurface9> current,display,destination;
+    ComPtr<DX11Surface> current,display,destination;
     if(FAILED(source->GetRenderTarget(0,&current))||FAILED(p->shared9->GetSurfaceLevel(0,&display))||current.Get()!=display.Get()||FAILED(p->cleanSdr->GetSurfaceLevel(0,&destination)))return false;
     const float white=settings.paperWhite>0?settings.paperWhite:p->whiteNits;
     float report=std::isfinite(p->displayInfo.MaxLuminance)?p->displayInfo.MaxLuminance:white;
@@ -491,17 +435,14 @@ bool HdrPresenter::CaptureExports(IDirect3DDevice9* source, bool hdrScreenshot) 
     const bool recordHdr = Recording::WantsHdr() && Recording::FrameDue();
     if (hdrScreenshot || recordHdr) {
         if (!p->pqShader) {
-            const D3D_SHADER_MACRO macros[]={{"RECORD_PQ","1"},{nullptr,nullptr}};
-            auto compile=reinterpret_cast<decltype(&D3DCompile)>(GetProcAddress(p->compiler.handle,"D3DCompile"));
-            ComPtr<ID3DBlob> code;
-            if (compile && SUCCEEDED(compile(exportShader,strlen(exportShader),nullptr,macros,nullptr,
-                "main","ps_3_0",D3DCOMPILE_OPTIMIZATION_LEVEL3,0,&code,nullptr)))
-                source->CreatePixelShader(static_cast<DWORD*>(code->GetBufferPointer()),&p->pqShader);
+            const bool redLow=!DX11UsingDirect3D9();
+            const D3DXMACRO macros[]={{"RECORD_PQ","1"},{redLow?"RECORD_PQ_RED_LOW":nullptr,redLow?"1":nullptr},{nullptr,nullptr}};
+            CompilePixel(source,exportShader,&p->pqShader,macros);
         }
         if (p->pqShader && !p->cleanPq)
             source->CreateTexture(p->width,p->height,1,D3DUSAGE_RENDERTARGET,D3DFMT_A2R10G10B10,
                                   D3DPOOL_DEFAULT,&p->cleanPq,nullptr);
-        ComPtr<IDirect3DSurface9> pq;
+        ComPtr<DX11Surface> pq;
         p->pqReady=p->cleanPq && SUCCEEDED(p->cleanPq->GetSurfaceLevel(0,&pq)) &&
             CopyHdrTexture9(source,p->shared9.Get(),pq.Get(),p->pqShader.Get(),true);
         if (!p->pqReady && recordHdr) Recording::FallbackToSdr();
@@ -513,44 +454,44 @@ bool HdrPresenter::CaptureExports(IDirect3DDevice9* source, bool hdrScreenshot) 
 float HdrPresenter::PaperWhiteNits() const {
     return settings.paperWhite > 0 ? settings.paperWhite : (p ? p->whiteNits : 80.0f);
 }
-bool HdrPresenter::GetHdrExport(IDirect3DSurface9** surface) const {
+bool HdrPresenter::GetHdrExport(DX11Surface** surface) const {
     return surface && p && p->pqReady && SUCCEEDED(p->cleanPq->GetSurfaceLevel(0,surface));
 }
-bool HdrPresenter::GetRecordingExport(IDirect3DSurface9** surface) const {
+bool HdrPresenter::GetRecordingExport(DX11Surface** surface) const {
     return Recording::WantsHdr() ? GetHdrExport(surface) : GetSdrExport(surface);
 }
-bool HdrPresenter::GetSdrExport(IDirect3DSurface9** surface) const {
+bool HdrPresenter::GetSdrExport(DX11Surface** surface) const {
     return surface && p && p->exportReady && SUCCEEDED(p->cleanSdr->GetSurfaceLevel(0,surface));
 }
-bool HdrPresenter::BeginSpoutExport(IDirect3DDevice9* source) {
+bool HdrPresenter::BeginSpoutExport(DX11Device* source) {
     if (!p || !p->originalTarget || source != p->sourceDevice.Get()) return false;
-    ComPtr<IDirect3DSurface9> display;
+    ComPtr<DX11Surface> display;
     D3DSURFACE_DESC desc{};
     if (FAILED(p->shared9->GetSurfaceLevel(0, &display)) || FAILED(p->originalTarget->GetDesc(&desc)))
         return false;
     return p->spout.Begin(source, display.Get(), desc.Format, p->copyShader.Get());
 }
-bool HdrPresenter::EndSpoutExport(IDirect3DDevice9* source) {
+bool HdrPresenter::EndSpoutExport(DX11Device* source) {
     if (!p || source != p->sourceDevice.Get()) return false;
     p->spoutReady = p->spout.Restore(source);
     return p->spoutReady;
 }
-bool HdrPresenter::GetSpoutExport(IDirect3DSurface9** surface) const {
+bool HdrPresenter::GetSpoutExport(DX11Surface** surface) const {
     return surface && p && p->spoutReady && SUCCEEDED(p->spout.texture->GetSurfaceLevel(0, surface));
 }
-bool HdrPresenter::EndFrame(IDirect3DDevice9* source){
+bool HdrPresenter::EndFrame(DX11Device* source){
     if(!p||source!=p->sourceDevice.Get()||!p->originalTarget)return false;
     p->frameReady=SUCCEEDED(source->SetRenderTarget(0,p->originalTarget.Get()));
     if(p->frameReady)p->originalTarget.Reset();
     return p->frameReady;
 }
 
-bool HdrPresenter::Present(IDirect3DDevice9* source,std::wstring& reason){
+bool HdrPresenter::Present(DX11Device* source,std::wstring& reason){
     auto fallBackToSdr = [&](const wchar_t* message) {
         // Use the tone-mapped copy for the fallback frame without
         // touching the shared D3D11 input again.
         if (p && source == p->sourceDevice.Get() && p->frameReady && p->exportReady) {
-            ComPtr<IDirect3DSurface9> back;
+            ComPtr<DX11Surface> back;
             if (SUCCEEDED(source->GetRenderTarget(0,&back)))
                 CopyHdrTexture9(source,p->cleanSdr.Get(),back.Get(),p->copyShader.Get());
         }
@@ -558,16 +499,9 @@ bool HdrPresenter::Present(IDirect3DDevice9* source,std::wstring& reason){
         Reset();
         return false;
     };
-    const HRESULT transfer = p && source == p->sourceDevice.Get() && p->frameReady
-        ? Wait9(p->ready9.Get()) : E_UNEXPECTED;
-    if (transfer == S_FALSE) {
-        // The GPU is still writing the shared texture. Keep the last presented
-        // image and skip this frame before D3D11 binds the texture. The next
-        // frame fences all preceding D3D9 writes before attempting another read.
-        return true;
-    }
-    if (transfer != S_OK)
+    if (!p || source != p->sourceDevice.Get() || !p->frameReady)
         return fallBackToSdr(L"HDR frame transfer failed; SDR output restored.");
+    // One device draws the frame and presents it, so the work is already in order.
     const float white=settings.paperWhite>0?settings.paperWhite:p->whiteNits;
     const float reportedPeak=p->displayInfo.MaxLuminance;
     const float peak=(std::max)(white,settings.peak>0?settings.peak:(std::isfinite(reportedPeak)?reportedPeak:white));
@@ -576,24 +510,15 @@ bool HdrPresenter::Present(IDirect3DDevice9* source,std::wstring& reason){
     auto* rt=p->target.Get();p->context->OMSetRenderTargets(1,&rt,nullptr);
     D3D11_VIEWPORT view={0,0,static_cast<float>(p->width),static_cast<float>(p->height),0,1};p->context->RSSetViewports(1,&view);
     auto* cb=p->levels.Get();p->context->PSSetConstantBuffers(0,1,&cb);
-    ID3D11ShaderResourceView* srvs[]={p->shared11.Get()};p->context->PSSetShaderResources(0,1,srvs);
+    p->context->OMSetBlendState(nullptr,nullptr,0xFFFFFFFF);p->context->OMSetDepthStencilState(nullptr,0);p->context->RSSetState(nullptr);p->context->IASetInputLayout(nullptr);p->context->GSSetShader(nullptr,nullptr,0);
+    ID3D11ShaderResourceView* srvs[]={p->shared9->View()};p->context->PSSetShaderResources(0,1,srvs);
     p->context->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);p->context->VSSetShader(p->vs.Get(),nullptr,0);p->context->PSSetShader(p->ps.Get(),nullptr,0);p->context->Draw(3,0);
     ID3D11ShaderResourceView* empty=nullptr;p->context->PSSetShaderResources(0,1,&empty);
-    // The fence covers the shared texture read. Queue it ahead of Present so
-    // its completion can overlap the swap chain's presentation wait.
-    p->context->End(p->done11.Get());
+    auto* noTarget=static_cast<ID3D11RenderTargetView*>(nullptr);
+    p->context->OMSetRenderTargets(1,&noTarget,nullptr);
     const HRESULT hr=p->chain->Present(p->syncInterval,0);
     if(FAILED(hr))
         return fallBackToSdr(L"HDR presentation failed; SDR output restored.");
-    p->context->Flush();
-    const auto start=std::chrono::steady_clock::now();
-    for(;;){
-        const HRESULT done=p->context->GetData(p->done11.Get(),nullptr,0,0);
-        if(done==S_OK)break;
-        if(FAILED(done)||std::chrono::steady_clock::now()-start>std::chrono::milliseconds(250))
-            return fallBackToSdr(L"HDR GPU synchronization failed; SDR output restored.");
-        SwitchToThread();
-    }
     RECT client={};
     if (GetClientRect(p->parent,&client) &&
         (!p->childShown || p->childSize.cx!=client.right || p->childSize.cy!=client.bottom)) {

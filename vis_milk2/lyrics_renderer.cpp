@@ -84,7 +84,7 @@ void BeatDropLyricsRenderer::SetLine(const std::wstring& line, float now)
     m_transitionStart = now;
 }
 
-void BeatDropLyricsRenderer::Render(LPDIRECT3DDEVICE9 device, int width,
+void BeatDropLyricsRenderer::Render(DX11Device* device, int width,
     int height, float now, HdrPresenter* hdr)
 {
     if (!device || width <= 0 || height <= 0 ||
@@ -94,7 +94,7 @@ void BeatDropLyricsRenderer::Render(LPDIRECT3DDEVICE9 device, int width,
         return;
 
     // Isolate the overlay from preset shaders, clipping and blend state.
-    IDirect3DStateBlock9* state = nullptr;
+    DX11StateBlock* state = nullptr;
     if (FAILED(device->CreateStateBlock(D3DSBT_ALL, &state)) || !state)
         return;
     if (FAILED(state->Capture()))
@@ -155,14 +155,11 @@ void BeatDropLyricsRenderer::Render(LPDIRECT3DDEVICE9 device, int width,
 
 void BeatDropLyricsRenderer::OnDeviceLost()
 {
-    IUnknown* object = m_currentTexture;
-    Release(object);
+    if (m_currentTexture) m_currentTexture->Release();
     m_currentTexture = nullptr;
-    object = m_outgoingTexture;
-    Release(object);
+    if (m_outgoingTexture) m_outgoingTexture->Release();
     m_outgoingTexture = nullptr;
-    object = m_font;
-    Release(object);
+    if (m_font) m_font->Release();
     m_font = nullptr;
     m_textureWidth = 0;
     m_textureHeight = 0;
@@ -180,7 +177,7 @@ void BeatDropLyricsRenderer::Reset()
     m_transitionStart = -1.0f;
 }
 
-bool BeatDropLyricsRenderer::EnsureResources(LPDIRECT3DDEVICE9 device)
+bool BeatDropLyricsRenderer::EnsureResources(DX11Device* device)
 {
     if (m_currentTexture && m_outgoingTexture && m_font)
         return true;
@@ -195,11 +192,11 @@ bool BeatDropLyricsRenderer::EnsureResources(LPDIRECT3DDEVICE9 device)
     HRESULT result = E_FAIL;
     while (textureWidth >= 256 && textureHeight >= 48)
     {
-        result = D3DXCreateTexture(device, textureWidth, textureHeight, 1,
+        result = DX11CreateTexture(device, textureWidth, textureHeight, 1,
             0, format, D3DPOOL_DEFAULT, &m_currentTexture);
         if (SUCCEEDED(result))
         {
-            result = D3DXCreateTexture(device, textureWidth, textureHeight, 1,
+            result = DX11CreateTexture(device, textureWidth, textureHeight, 1,
                 0, format, D3DPOOL_DEFAULT, &m_outgoingTexture);
         }
         if (SUCCEEDED(result))
@@ -227,7 +224,7 @@ bool BeatDropLyricsRenderer::EnsureResources(LPDIRECT3DDEVICE9 device)
     // and the values can be changed through the sixth-font INI settings.
     const int scaledFontSize = m_fontSize * textureHeight / 192;
     const int height = (std::max)(12, (std::min)(textureHeight - 8, scaledFontSize));
-    if (FAILED(D3DXCreateFontW(device, height, 0, m_fontBold ? FW_BOLD : FW_NORMAL,
+    if (FAILED(DX11CreateFontW(device, height, 0, m_fontBold ? FW_BOLD : FW_NORMAL,
         1, m_fontItalic, DEFAULT_CHARSET, OUT_DEFAULT_PRECIS,
         m_fontAntiAliased ? CLEARTYPE_NATURAL_QUALITY : NONANTIALIASED_QUALITY,
         DEFAULT_PITCH | FF_DONTCARE, m_fontFace.c_str(), &m_font)) || !m_font)
@@ -243,8 +240,8 @@ bool BeatDropLyricsRenderer::EnsureResources(LPDIRECT3DDEVICE9 device)
     return true;
 }
 
-bool BeatDropLyricsRenderer::RenderTextToTexture(LPDIRECT3DDEVICE9 device,
-    IDirect3DTexture9* texture, const std::wstring& text)
+bool BeatDropLyricsRenderer::RenderTextToTexture(DX11Device* device,
+    DX11Texture* texture, const std::wstring& text)
 {
     if (!device || !texture || !m_font || text.empty())
         return false;
@@ -261,8 +258,8 @@ bool BeatDropLyricsRenderer::RenderTextToTexture(LPDIRECT3DDEVICE9 device,
         D3DCOLOR_ARGB(255, m_fontColorR, m_fontColorG, m_fontColorB)) != 0;
 }
 
-void BeatDropLyricsRenderer::DrawTexture(LPDIRECT3DDEVICE9 device,
-    IDirect3DTexture9* texture, int width, int height, float alpha, float scale, HdrPresenter* hdr) const
+void BeatDropLyricsRenderer::DrawTexture(DX11Device* device,
+    DX11Texture* texture, int width, int height, float alpha, float scale, HdrPresenter* hdr) const
 {
     if (!texture || alpha <= 0.0f || scale <= 0.0f)
         return;

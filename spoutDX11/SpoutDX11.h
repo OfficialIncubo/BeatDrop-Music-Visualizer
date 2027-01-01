@@ -1,6 +1,6 @@
 /*
 
-	spoutDX9.h
+	spoutDX11.h
 
 	Functions to manage DirectX 9 texture sharing
 
@@ -28,8 +28,8 @@
 
 */
 #pragma once
-#ifndef __spoutDX9__ 
-#define __spoutDX9__
+#ifndef __spoutDX11__ 
+#define __spoutDX11__
 
 #pragma warning( disable : 4005 ) // Disable macro re-definition warnings
 
@@ -61,38 +61,34 @@
 #include <direct.h> // for _getcwd
 #include <tlhelp32.h> // for PROCESSENTRY32
 #include <tchar.h> // for _tcsicmp
-#include <d3d9.h>
-#pragma comment (lib, "d3d9.lib")
+#include "../vis_milk2/dx11/dx11gfx.h"
 
 using namespace spoututils;
 
-class SPOUT_DLLEXP spoutDX9 {
+class SPOUT_DLLEXP spoutDX11 {
 
 	public:
 
-		spoutDX9();
-		~spoutDX9();
+		spoutDX11();
+		~spoutDX11();
 
 		//
 		// DIRECTX9
 		//
 
 		// Initialize and prepare DirectX 9
-		bool OpenDirectX9(HWND hWnd = nullptr);
+		bool OpenDirectX(HWND hWnd = nullptr);
 		// Release DirectX9 class object and device
-		void CloseDirectX9();
+		void CloseDirectX();
 
 		// Create a DirectX9 object
-		IDirect3D9Ex* CreateDX9object();
 		// Create a DirectX9 device
-		IDirect3DDevice9Ex* CreateDX9device(IDirect3D9Ex* pD3D, HWND hWnd, unsigned int AdapterIndex = 0);
 
 		// Get DirectX9 object
-		IDirect3D9Ex* GetDX9object();
 		// Get DirectX9 device
-		IDirect3DDevice9Ex* GetDX9device();
+		DX11Device* GetDevice();
 		// Set a DirectX9 device
-		void SetDX9device(IDirect3DDevice9Ex* pDevice);
+		void SetDevice(DX11Device* pDevice);
 
 		//
 		// SENDER
@@ -101,9 +97,9 @@ class SPOUT_DLLEXP spoutDX9 {
 		// Set the sender name
 		bool SetSenderName(const char* sendername = nullptr);
 		// Send a DirectX9 surface
-		bool SendDX9surface(IDirect3DSurface9* pSurface, bool bUpdate = true);
+		bool SendSurface(DX11Surface* pSurface, bool bUpdate = true);
 		// Close sender and free resources
-		void ReleaseDX9sender();
+		void ReleaseSender();
 		// Sender status
 		bool IsInitialized();
 		// Sender name
@@ -124,7 +120,7 @@ class SPOUT_DLLEXP spoutDX9 {
 		// Set the sender to connect to
 		void SetReceiverName(const char * sendername);
 		// Receive a DirectX 9 texture from a sender
-		bool ReceiveDX9Texture(LPDIRECT3DTEXTURE9 &pTexture);
+		bool ReceiveTexture(DX11Texture* &pTexture);
 		// Close receiver and free resources
 		void ReleaseReceiver(bool waitForReconnect = true);
 		// Open sender selection dialog
@@ -181,7 +177,7 @@ class SPOUT_DLLEXP spoutDX9 {
 		// Hold frame rate
 		void HoldFps(int fps);
 		// Create a DirectX9 shared texture
-		bool CreateSharedDX9Texture(IDirect3DDevice9Ex* pDevice, unsigned int width, unsigned int height, D3DFORMAT format, LPDIRECT3DTEXTURE9 &dxTexture, HANDLE &dxShareHandle);
+		bool CreateSharedTexture(DX11Device* pDevice, unsigned int width, unsigned int height, D3DFORMAT format, DX11Texture* &dxTexture, HANDLE &dxShareHandle);
 
 
 	protected:
@@ -189,12 +185,11 @@ class SPOUT_DLLEXP spoutDX9 {
 		spoutFrameCount frame;
 		spoutSenderNames sendernames;
 
-		IDirect3D9Ex* m_pD3D; // DX9 object
-		IDirect3DDevice9Ex* m_pDevice; // DX9 device
+		DX11Device* m_pDevice; // the application's device
 		bool m_bDeviceIsExternal;
 		bool m_bSpoutInitialized;
 		HANDLE m_dxShareHandle;
-		LPDIRECT3DTEXTURE9 m_pSharedTexture; // Texture to be shared
+		DX11Texture* m_pSharedTexture; // Texture to be shared
 		DWORD m_dwFormat;
 		SharedTextureInfo m_SenderInfo;
 		char m_SenderNameSetup[256];
@@ -210,16 +205,15 @@ class SPOUT_DLLEXP spoutDX9 {
 		SHELLEXECUTEINFOA m_ShExecInfo;
 
 		// Check that a sender is up to date
-		bool CheckDX9sender(unsigned int width, unsigned int height, DWORD dwFormat);
+		bool CheckSender(unsigned int width, unsigned int height, DWORD dwFormat);
 		// Write to a DirectX9 system memory surface
-		bool WriteDX9memory(IDirect3DDevice9Ex* pDevice, LPDIRECT3DSURFACE9 surface, LPDIRECT3DTEXTURE9 dxTexture);
 		// Copy from a GPU DX9 surface to the DX9 shared texture
-		bool WriteDX9surface(IDirect3DDevice9Ex* pDevice, LPDIRECT3DSURFACE9 surface, LPDIRECT3DTEXTURE9 dxTexture);
+		bool WriteSurface(DX11Device* pDevice, DX11Surface* surface, DX11Texture* dxTexture);
 
 		// Connect to a sender
 		bool ReceiveSenderData();
 		// Copy from a sender shared texture to a DX9 texture
-		bool ReadDX9texture(IDirect3DDevice9Ex* pDevice, LPDIRECT3DTEXTURE9 &dxTexture);
+		bool ReadTexture(DX11Device* pDevice, DX11Texture* &dxTexture);
 		// Create receiver resources
 		void CreateReceiver(const char * SenderName, unsigned int width, unsigned int height, DWORD dwFormat);
 		// Pop up SpoutPanel to allow the user to select a sender

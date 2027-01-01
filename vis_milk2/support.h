@@ -30,29 +30,29 @@ OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #ifndef __NULLSOFT_DX9_EXAMPLE_PLUGIN_SUPPORT_H__
 #define __NULLSOFT_DX9_EXAMPLE_PLUGIN_SUPPORT_H__ 1
 
-#include <d3dx9.h>
+#include "dx11/dx11gfx.h"
 
-void MakeWorldMatrix( D3DXMATRIX* pOut,
+void MakeWorldMatrix( DX11Matrix* pOut,
                       float xpos, float ypos, float zpos,
                       float sx,   float sy,   float sz,
                       float pitch, float yaw, float roll);
-void MakeProjectionMatrix( D3DXMATRIX* pOut,
+void MakeProjectionMatrix( DX11Matrix* pOut,
                            const float near_plane, // Distance to near clipping plane
                            const float far_plane,  // Distance to far clipping plane
                            const float fov_horiz,  // Horizontal field of view angle, in radians
                            const float fov_vert);   // Vertical field of view angle, in radians
 void PrepareFor3DDrawing(
-        IDirect3DDevice9 *pDevice,
+        DX11Device *pDevice,
         int viewport_width,
         int viewport_height,
         float fov_in_degrees,
         float near_clip,
         float far_clip,
-        D3DXVECTOR3* pvEye,
-        D3DXVECTOR3* pvLookat,
-        D3DXVECTOR3* pvUp
+        DX11Vector3* pvEye,
+        DX11Vector3* pvLookat,
+        DX11Vector3* pvUp
     );
-void PrepareFor2DDrawing(IDirect3DDevice9 *pDevice);
+void PrepareFor2DDrawing(DX11Device *pDevice);
 
 // Define vertex formats you'll be using here:
 // note: layout must match the vertex declaration in plugin.cpp!

@@ -35,15 +35,15 @@ bool g_bDumpFileCleared = false;
 
 //---------------------------------------------------
 void PrepareFor3DDrawing(
-        IDirect3DDevice9 *pDevice,
+        DX11Device *pDevice,
         int viewport_width,
         int viewport_height,
         float fov_in_degrees,
         float near_clip,
         float far_clip,
-        D3DXVECTOR3* pvEye,
-        D3DXVECTOR3* pvLookat,
-        D3DXVECTOR3* pvUp
+        DX11Vector3* pvEye,
+        DX11Vector3* pvLookat,
+        DX11Vector3* pvUp
     )
 {
     // This function sets up DirectX up for 3D rendering.
@@ -111,24 +111,24 @@ void PrepareFor3DDrawing(
         if (far_clip < near_clip + 1.0f)
             far_clip = near_clip + 1.0f;
 
-        D3DXMATRIX proj;
+        DX11Matrix proj;
         MakeProjectionMatrix(&proj, near_clip, far_clip, fov_x, fov_y);
         pDevice->SetTransform(D3DTS_PROJECTION, &proj);
 
-        D3DXMATRIX view;
-        D3DXMatrixLookAtLH(&view, pvEye, pvLookat, pvUp);
+        DX11Matrix view;
+        DX11MatrixLookAtLH(&view, pvEye, pvLookat, pvUp);
         pDevice->SetTransform(D3DTS_VIEW, &view);
 
         // Optimization note: "You can minimize the number of required calculations
         // by concatenating your world and view matrices into a world-view matrix
         // that you set as the world matrix, and then setting the view matrix
         // to the identity."
-        //D3DXMatrixMultiply(&world, &world, &view);
-        //D3DXMatrixIdentity(&view);
+        //DX11MatrixMultiply(&world, &world, &view);
+        //DX11MatrixIdentity(&view);
     }
 }
 
-void PrepareFor2DDrawing(IDirect3DDevice9 *pDevice)
+void PrepareFor2DDrawing(DX11Device *pDevice)
 {
     // New 2D drawing area will have x,y coords in the range <-1,-1> .. <1,1>
     //         +--------+ Y=-1
@@ -173,11 +173,11 @@ void PrepareFor2DDrawing(IDirect3DDevice9 *pDevice)
 
     // set up for 2D drawing:
     {
-        D3DXMATRIX Ortho2D;
-        D3DXMATRIX Identity;
+        DX11Matrix Ortho2D;
+        DX11Matrix Identity;
 
-        D3DXMatrixOrthoLH(&Ortho2D, 2.0f, -2.0f, 0.0f, 1.0f);
-        D3DXMatrixIdentity(&Identity);
+        DX11MatrixOrthoLH(&Ortho2D, 2.0f, -2.0f, 0.0f, 1.0f);
+        DX11MatrixIdentity(&Identity);
 
         pDevice->SetTransform(D3DTS_PROJECTION, &Ortho2D);
         pDevice->SetTransform(D3DTS_WORLD, &Identity);
@@ -187,7 +187,7 @@ void PrepareFor2DDrawing(IDirect3DDevice9 *pDevice)
 
 //---------------------------------------------------
 
-void MakeWorldMatrix( D3DXMATRIX* pOut,
+void MakeWorldMatrix( DX11Matrix* pOut,
                       float xpos, float ypos, float zpos,
                       float sx,   float sy,   float sz,
                       float pitch, float yaw, float roll)
@@ -200,35 +200,35 @@ void MakeWorldMatrix( D3DXMATRIX* pOut,
      * angles, in radians.
      */
 
-    D3DXMATRIX MatTemp;
-    D3DXMatrixIdentity(pOut);
+    DX11Matrix MatTemp;
+    DX11MatrixIdentity(pOut);
 
     // 1. first, rotation
     if (pitch || yaw || roll)
     {
-        D3DXMATRIX MatRot;
-        D3DXMatrixIdentity(&MatRot);
+        DX11Matrix MatRot;
+        DX11MatrixIdentity(&MatRot);
 
-        D3DXMatrixRotationX(&MatTemp, pitch);         // Pitch
-        D3DXMatrixMultiply(&MatRot, &MatRot, &MatTemp);
-        D3DXMatrixRotationY(&MatTemp, yaw);           // Yaw
-        D3DXMatrixMultiply(&MatRot, &MatRot, &MatTemp);
-        D3DXMatrixRotationZ(&MatTemp, roll);          // Roll
-        D3DXMatrixMultiply(&MatRot, &MatRot, &MatTemp);
+        DX11MatrixRotationX(&MatTemp, pitch);         // Pitch
+        DX11MatrixMultiply(&MatRot, &MatRot, &MatTemp);
+        DX11MatrixRotationY(&MatTemp, yaw);           // Yaw
+        DX11MatrixMultiply(&MatRot, &MatRot, &MatTemp);
+        DX11MatrixRotationZ(&MatTemp, roll);          // Roll
+        DX11MatrixMultiply(&MatRot, &MatRot, &MatTemp);
 
-        D3DXMatrixMultiply(pOut, pOut, &MatRot);
+        DX11MatrixMultiply(pOut, pOut, &MatRot);
     }
 
     // 2. then, scaling
-    D3DXMatrixScaling(&MatTemp, sx, sy, sz);
-    D3DXMatrixMultiply(pOut, pOut, &MatTemp);
+    DX11MatrixScaling(&MatTemp, sx, sy, sz);
+    DX11MatrixMultiply(pOut, pOut, &MatTemp);
 
     // 3. last, translation to final world pos.
-    D3DXMatrixTranslation(&MatTemp, xpos, ypos, zpos);
-    D3DXMatrixMultiply(pOut, pOut, &MatTemp);
+    DX11MatrixTranslation(&MatTemp, xpos, ypos, zpos);
+    DX11MatrixMultiply(pOut, pOut, &MatTemp);
 }
 
-void MakeProjectionMatrix( D3DXMATRIX* pOut,
+void MakeProjectionMatrix( DX11Matrix* pOut,
                            const float near_plane, // Distance to near clipping plane
                            const float far_plane,  // Distance to far clipping plane
                            const float fov_horiz,  // Horizontal field of view angle, in radians
@@ -238,7 +238,7 @@ void MakeProjectionMatrix( D3DXMATRIX* pOut,
     float h = (float)1/tanf(fov_vert*0.5f);   // 1/tan(x) == cot(x)
     float Q = far_plane/(far_plane - near_plane);
 
-    ZeroMemory(pOut, sizeof(D3DXMATRIX));
+    ZeroMemory(pOut, sizeof(DX11Matrix));
     pOut->_11 = w;
     pOut->_22 = h;
     pOut->_33 = Q;

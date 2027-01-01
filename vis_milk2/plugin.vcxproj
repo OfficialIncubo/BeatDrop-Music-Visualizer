@@ -96,8 +96,8 @@
     <IntDir>.\Release_x86\</IntDir>
     <LinkIncremental>false</LinkIncremental>
     <GenerateManifest>false</GenerateManifest>
-    <IncludePath>$(DXSDK_DIR)\Include;$(IncludePath)</IncludePath>
-    <LibraryPath>$(DXSDK_DIR)\Lib\x86;$(LibraryPath)</LibraryPath>
+    <IncludePath>$(IncludePath);$(DXSDK_DIR)\Include</IncludePath>
+    <LibraryPath>$(LibraryPath);$(DXSDK_DIR)\Lib\x86</LibraryPath>
     <TargetName>BeatDrop_x86</TargetName>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release_OldOS_x86|Win32'">
@@ -105,8 +105,8 @@
     <IntDir>.\Release_OldOS_x86\</IntDir>
     <LinkIncremental>false</LinkIncremental>
     <GenerateManifest>false</GenerateManifest>
-    <IncludePath>$(DXSDK_DIR)\Include;$(IncludePath)</IncludePath>
-    <LibraryPath>$(DXSDK_DIR)\Lib\x86;$(LibraryPath)</LibraryPath>
+    <IncludePath>$(IncludePath);$(DXSDK_DIR)\Include</IncludePath>
+    <LibraryPath>$(LibraryPath);$(DXSDK_DIR)\Lib\x86</LibraryPath>
     <TargetName>BeatDrop_OldOS_x86</TargetName>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release_x64|x64'">
@@ -114,8 +114,8 @@
     <IntDir>.\Release_x64\</IntDir>
     <LinkIncremental>false</LinkIncremental>
     <GenerateManifest>false</GenerateManifest>
-    <IncludePath>$(DXSDK_DIR)\Include;$(IncludePath)</IncludePath>
-    <LibraryPath>$(DXSDK_DIR)\Lib\x64;$(LibraryPath)</LibraryPath>
+    <IncludePath>$(IncludePath);$(DXSDK_DIR)\Include</IncludePath>
+    <LibraryPath>$(LibraryPath);$(DXSDK_DIR)\Lib\x64</LibraryPath>
     <TargetName>BeatDrop_x64</TargetName>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release_OldOS_x64|x64'">
@@ -123,16 +123,16 @@
     <IntDir>.\Release_OldOS_x64\</IntDir>
     <LinkIncremental>false</LinkIncremental>
     <GenerateManifest>false</GenerateManifest>
-    <IncludePath>$(DXSDK_DIR)\Include;$(IncludePath)</IncludePath>
-    <LibraryPath>$(DXSDK_DIR)\Lib\x64;$(LibraryPath)</LibraryPath>
+    <IncludePath>$(IncludePath);$(DXSDK_DIR)\Include</IncludePath>
+    <LibraryPath>$(LibraryPath);$(DXSDK_DIR)\Lib\x64</LibraryPath>
     <TargetName>BeatDrop_OldOS_x64</TargetName>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">
     <OutDir>.\Debug\</OutDir>
     <IntDir>.\Debug\</IntDir>
     <LinkIncremental>false</LinkIncremental>
-    <IncludePath>$(DXSDK_DIR)\Include;$(IncludePath)</IncludePath>
-    <LibraryPath>$(DXSDK_DIR)\Lib\x86;$(LibraryPath)</LibraryPath>
+    <IncludePath>$(IncludePath);$(DXSDK_DIR)\Include</IncludePath>
+    <LibraryPath>$(LibraryPath);$(DXSDK_DIR)\Lib\x86</LibraryPath>
   </PropertyGroup>
   <PropertyGroup Label="Vcpkg">
     <VcpkgEnableManifest>true</VcpkgEnableManifest>
@@ -183,12 +183,12 @@
       <Culture>0x0409</Culture>
     </ResourceCompile>
     <Link>
-      <AdditionalDependencies>windowsapp.lib;winhttp.lib;bcrypt.lib;DbgHelp.lib;Winmm.lib;d3d9.lib;d3dx9.lib;Shlwapi.lib;windowscodecs.lib;ole32.lib;oleaut32.lib;strmiids.lib;avformat.lib;avcodec.lib;avutil.lib;swscale.lib;swresample.lib;projectM_ns-eel2.lib;projectM_eval.lib;delayimp.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies>windowsapp.lib;winhttp.lib;bcrypt.lib;DbgHelp.lib;Winmm.lib;d3d9.lib;d3dx9.lib;d3d11.lib;dxgi.lib;d3dcompiler.lib;dxguid.lib;Shlwapi.lib;windowscodecs.lib;ole32.lib;oleaut32.lib;strmiids.lib;avformat.lib;avcodec.lib;avutil.lib;swscale.lib;swresample.lib;projectM_ns-eel2.lib;projectM_eval.lib;delayimp.lib;%(AdditionalDependencies)</AdditionalDependencies>
       <SuppressStartupBanner>true</SuppressStartupBanner>
       <AdditionalLibraryDirectories>..\ffmpeg\lib;..\lib;..\spoutlibrary;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
       <IgnoreSpecificDefaultLibraries>
       </IgnoreSpecificDefaultLibraries>
-      <DelayLoadDLLs>d3dx9_43.dll;avformat-63.dll;avcodec-63.dll;avutil-61.dll;swscale-10.dll;swresample-7.dll;%(DelayLoadDLLs)</DelayLoadDLLs>
+      <DelayLoadDLLs>d3dx9_43.dll;d3d11.dll;dxgi.dll;d3dcompiler_47.dll;avformat-63.dll;avcodec-63.dll;avutil-61.dll;swscale-10.dll;swresample-7.dll;%(DelayLoadDLLs)</DelayLoadDLLs>
       <GenerateDebugInformation>false</GenerateDebugInformation>
       <ProgramDatabaseFile>$(OutDir)$(ProjectName).pdb</ProgramDatabaseFile>
       <OptimizeReferences>true</OptimizeReferences>
@@ -214,7 +214,7 @@ copy /y /v "..\BeatDrop\BeatDrop Resources\dlls\$(BeatDropDllArchitecture)\d3dx9
 if not exist "$(DXSDK_DIR)\Redist\*_d3dx9_43_$(BeatDropDllArchitecture).cab" (echo Required DirectX SDK redistributable for d3dx9_43.dll is missing. &amp; exit /b 1)
 for %%F in ("$(DXSDK_DIR)\Redist\*_d3dx9_43_$(BeatDropDllArchitecture).cab") do ("$(SystemRoot)\System32\expand.exe" -F:d3dx9_43.dll "%%~fF" "..\BeatDrop\BeatDrop Resources\dlls\$(BeatDropDllArchitecture)" || exit /b 1)
 if not exist "..\BeatDrop\BeatDrop Resources\dlls\$(BeatDropDllArchitecture)\d3dx9_43.dll" (echo Required portable d3dx9_43.dll was not extracted. &amp; exit /b 1)
-if exist "$(WindowsSdkDir)Redist\D3D\$(BeatDropDllArchitecture)\d3dcompiler_47.dll" (copy /y /v "$(WindowsSdkDir)Redist\D3D\$(BeatDropDllArchitecture)\d3dcompiler_47.dll" "..\BeatDrop\BeatDrop Resources\dlls\$(BeatDropDllArchitecture)\d3dcompiler_47.dll" || exit /b 1) else (echo Optional SDK shader compiler redistributable not found; HDR will use the Windows system compiler.)</Command>
+if exist "$(WindowsSdkDir)Redist\D3D\$(BeatDropDllArchitecture)\d3dcompiler_47.dll" (copy /y /v "$(WindowsSdkDir)Redist\D3D\$(BeatDropDllArchitecture)\d3dcompiler_47.dll" "..\BeatDrop\BeatDrop Resources\dlls\$(BeatDropDllArchitecture)\d3dcompiler_47.dll" || exit /b 1) else (echo Optional SDK shader compiler redistributable not found; shader compilation will use the Windows system compiler.)</Command>
     </PostBuildEvent>
     <Manifest />
     <Manifest>
@@ -265,12 +265,12 @@ if exist "$(WindowsSdkDir)Redist\D3D\$(BeatDropDllArchitecture)\d3dcompiler_47.d
       <Culture>0x0409</Culture>
     </ResourceCompile>
     <Link>
-      <AdditionalDependencies>winhttp.lib;bcrypt.lib;DbgHelp.lib;Winmm.lib;d3d9.lib;d3dx9.lib;Shlwapi.lib;windowscodecs.lib;ole32.lib;oleaut32.lib;strmiids.lib;avformat.lib;avcodec.lib;avutil.lib;swscale.lib;swresample.lib;projectM_ns-eel2.lib;projectM_eval.lib;delayimp.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies>winhttp.lib;bcrypt.lib;DbgHelp.lib;Winmm.lib;d3d9.lib;d3dx9.lib;d3d11.lib;dxgi.lib;d3dcompiler.lib;dxguid.lib;Shlwapi.lib;windowscodecs.lib;ole32.lib;oleaut32.lib;strmiids.lib;avformat.lib;avcodec.lib;avutil.lib;swscale.lib;swresample.lib;projectM_ns-eel2.lib;projectM_eval.lib;delayimp.lib;%(AdditionalDependencies)</AdditionalDependencies>
       <SuppressStartupBanner>true</SuppressStartupBanner>
       <AdditionalLibraryDirectories>..\ffmpeg\lib;..\lib;..\spoutlibrary;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
       <IgnoreSpecificDefaultLibraries>
       </IgnoreSpecificDefaultLibraries>
-      <DelayLoadDLLs>d3dx9_43.dll;avformat-63.dll;avcodec-63.dll;avutil-61.dll;swscale-10.dll;swresample-7.dll;%(DelayLoadDLLs)</DelayLoadDLLs>
+      <DelayLoadDLLs>d3dx9_43.dll;d3d11.dll;dxgi.dll;d3dcompiler_47.dll;avformat-63.dll;avcodec-63.dll;avutil-61.dll;swscale-10.dll;swresample-7.dll;%(DelayLoadDLLs)</DelayLoadDLLs>
       <GenerateDebugInformation>false</GenerateDebugInformation>
       <ProgramDatabaseFile>$(OutDir)$(ProjectName).pdb</ProgramDatabaseFile>
       <OptimizeReferences>true</OptimizeReferences>
@@ -297,7 +297,7 @@ copy /y /v "..\BeatDrop\BeatDrop Resources\dlls\$(BeatDropDllArchitecture)\d3dx9
 if not exist "$(DXSDK_DIR)\Redist\*_d3dx9_43_$(BeatDropDllArchitecture).cab" (echo Required DirectX SDK redistributable for d3dx9_43.dll is missing. &amp; exit /b 1)
 for %%F in ("$(DXSDK_DIR)\Redist\*_d3dx9_43_$(BeatDropDllArchitecture).cab") do ("$(SystemRoot)\System32\expand.exe" -F:d3dx9_43.dll "%%~fF" "..\BeatDrop\BeatDrop Resources\dlls\$(BeatDropDllArchitecture)" || exit /b 1)
 if not exist "..\BeatDrop\BeatDrop Resources\dlls\$(BeatDropDllArchitecture)\d3dx9_43.dll" (echo Required portable d3dx9_43.dll was not extracted. &amp; exit /b 1)
-if exist "$(WindowsSdkDir)Redist\D3D\$(BeatDropDllArchitecture)\d3dcompiler_47.dll" (copy /y /v "$(WindowsSdkDir)Redist\D3D\$(BeatDropDllArchitecture)\d3dcompiler_47.dll" "..\BeatDrop\BeatDrop Resources\dlls\$(BeatDropDllArchitecture)\d3dcompiler_47.dll" || exit /b 1) else (echo Optional SDK shader compiler redistributable not found; HDR will use the Windows system compiler.)</Command>
+if exist "$(WindowsSdkDir)Redist\D3D\$(BeatDropDllArchitecture)\d3dcompiler_47.dll" (copy /y /v "$(WindowsSdkDir)Redist\D3D\$(BeatDropDllArchitecture)\d3dcompiler_47.dll" "..\BeatDrop\BeatDrop Resources\dlls\$(BeatDropDllArchitecture)\d3dcompiler_47.dll" || exit /b 1) else (echo Optional SDK shader compiler redistributable not found; shader compilation will use the Windows system compiler.)</Command>
     </PostBuildEvent>
     <Manifest />
     <Manifest>
@@ -342,7 +342,7 @@ if exist "$(WindowsSdkDir)Redist\D3D\$(BeatDropDllArchitecture)\d3dcompiler_47.d
       <Culture>0x0409</Culture>
     </ResourceCompile>
     <Link>
-      <AdditionalDependencies>windowsapp.lib;winhttp.lib;bcrypt.lib;DbgHelp.lib;Winmm.lib;d3d9.lib;d3dx9.lib;Shlwapi.lib;windowscodecs.lib;ole32.lib;oleaut32.lib;strmiids.lib;avformat.lib;avcodec.lib;avutil.lib;swscale.lib;swresample.lib;projectM_ns-eel2.lib;projectM_eval.lib;user32.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies>windowsapp.lib;winhttp.lib;bcrypt.lib;DbgHelp.lib;Winmm.lib;d3d9.lib;d3dx9.lib;d3d11.lib;dxgi.lib;d3dcompiler.lib;dxguid.lib;Shlwapi.lib;windowscodecs.lib;ole32.lib;oleaut32.lib;strmiids.lib;avformat.lib;avcodec.lib;avutil.lib;swscale.lib;swresample.lib;projectM_ns-eel2.lib;projectM_eval.lib;user32.lib;%(AdditionalDependencies)</AdditionalDependencies>
       <OutputFile>$(OutDir)$(TargetName)$(TargetExt)</OutputFile>
       <SuppressStartupBanner>true</SuppressStartupBanner>
       <AdditionalLibraryDirectories>..\ffmpeg\lib;..\lib;..\spoutlibrary;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
@@ -370,13 +370,20 @@ xcopy $(SolutionDir)resources\Milkdrop2\* $(SolutionDir)..\musikcube\bin\debug\p
     <ClCompile Include="..\audio\log.cpp" />
     <ClCompile Include="..\audio\loopback-capture.cpp" />
     <ClCompile Include="..\audio\prefs.cpp" />
-    <ClCompile Include="..\spoutDX9\SpoutCopy.cpp" />
-    <ClCompile Include="..\spoutDX9\SpoutDX9.cpp" />
-    <ClCompile Include="..\spoutDX9\SpoutFrameCount.cpp" />
-    <ClCompile Include="..\spoutDX9\SpoutSenderNames.cpp" />
-    <ClCompile Include="..\spoutDX9\SpoutSharedMemory.cpp" />
-    <ClCompile Include="..\spoutDX9\SpoutUtils.cpp" />
+    <ClCompile Include="..\spoutDX11\SpoutCopy.cpp" />
+    <ClCompile Include="..\spoutDX11\SpoutDX11.cpp" />
+    <ClCompile Include="..\spoutDX11\SpoutFrameCount.cpp" />
+    <ClCompile Include="..\spoutDX11\SpoutSenderNames.cpp" />
+    <ClCompile Include="..\spoutDX11\SpoutSharedMemory.cpp" />
+    <ClCompile Include="..\spoutDX11\SpoutUtils.cpp" />
     <ClCompile Include="AMDDetection.cpp" />
+    <ClCompile Include="dx11\dx11device.cpp" />
+    <ClCompile Include="dx11\dx9backend.cpp" />
+    <ClCompile Include="dx11\dx9legacy.cpp" />
+    <ClCompile Include="dx11\dx11font.cpp" />
+    <ClCompile Include="dx11\dx11shader.cpp" />
+    <ClCompile Include="dx11\dx11texture.cpp" />
+    <ClCompile Include="dx11\dx11jpeg.cpp" />
     <ClCompile Include="dxcontext.cpp" />
     <ClCompile Include="fft.cpp" />
     <ClCompile Include="menu.cpp" />
@@ -419,17 +426,22 @@ xcopy $(SolutionDir)resources\Milkdrop2\* $(SolutionDir)..\musikcube\bin\debug\p
     <ClInclude Include="..\audio\loopback-capture.h" />
     <ClInclude Include="..\audio\prefs.h" />
     <ClInclude Include="..\ns-eel2-shim\ns-eel.h" />
-    <ClInclude Include="..\spoutDX9\SpoutCommon.h" />
-    <ClInclude Include="..\spoutDX9\SpoutCopy.h" />
-    <ClInclude Include="..\spoutDX9\SpoutDX9.h" />
-    <ClInclude Include="..\spoutDX9\SpoutFrameCount.h" />
-    <ClInclude Include="..\spoutDX9\SpoutSenderNames.h" />
-    <ClInclude Include="..\spoutDX9\SpoutSharedMemory.h" />
-    <ClInclude Include="..\spoutDX9\SpoutUtils.h" />
+    <ClInclude Include="..\spoutDX11\SpoutCommon.h" />
+    <ClInclude Include="..\spoutDX11\SpoutCopy.h" />
+    <ClInclude Include="..\spoutDX11\SpoutDX11.h" />
+    <ClInclude Include="..\spoutDX11\SpoutFrameCount.h" />
+    <ClInclude Include="..\spoutDX11\SpoutSenderNames.h" />
+    <ClInclude Include="..\spoutDX11\SpoutSharedMemory.h" />
+    <ClInclude Include="..\spoutDX11\SpoutUtils.h" />
     <ClInclude Include="AMDDetection.h" />
     <ClInclude Include="AutoCharFn.h" />
     <ClInclude Include="AutoWide.h" />
     <ClInclude Include="defines.h" />
+    <ClInclude Include="dx11\dx11gfx.h" />
+    <ClInclude Include="dx11\dx9legacy.h" />
+    <ClInclude Include="dx11\dx11jpeg.h" />
+    <ClInclude Include="dx11\dx11impl.h" />
+    <ClInclude Include="dx11\dx11math.h" />
     <ClInclude Include="dxcontext.h" />
     <ClInclude Include="fft.h" />
     <ClInclude Include="md_defines.h" />

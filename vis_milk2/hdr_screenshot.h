@@ -1,5 +1,5 @@
 #pragma once
-#include <d3d9.h>
+#include "dx11/dx11gfx.h"
 
 // Write the recording export's packed Rec.2020 PQ pixels as an Ultra HDR JPEG.
-HRESULT SaveHdrScreenshotJpeg(IDirect3DDevice9* device, IDirect3DSurface9* source, float paperWhite, const wchar_t* path);
+HRESULT SaveHdrScreenshotJpeg(DX11Device* device, DX11Surface* source, float paperWhite, const wchar_t* path);

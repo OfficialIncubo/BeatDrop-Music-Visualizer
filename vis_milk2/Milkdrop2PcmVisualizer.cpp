@@ -263,7 +263,7 @@ int wmain(int argc, wchar_t** argv)
 
 #include <windows.h>
 #include <process.h>
-#include <d3d9.h>
+#include "dx11/dx11gfx.h"
 #include <math.h>
 #include <dwmapi.h>
 #include <filesystem>
@@ -996,8 +996,7 @@ BOOL CALLBACK GetWindowNames(HWND h, LPARAM l); // Window enumerator callback
 // ===============================================
 
 // SPOUT - DX9EX
-static IDirect3D9Ex* pD3D9 = nullptr;
-static IDirect3DDevice9Ex* pD3DDevice = nullptr;
+static DX11Device* pD3DDevice = nullptr;
 
 static D3DPRESENT_PARAMETERS d3dPp;
 
@@ -1057,6 +1056,39 @@ std::wstring PresetArgumentPath(const wchar_t* argument)
         return {};
     path.resize(length);
     return IsAbsolutePresetPath(path) ? path : std::wstring{};
+}
+
+// The renderer menu: BeatDrop closes and starts again, so that the Direct3D device
+// is made anew on the renderer chosen. The preset on screen is opened again.
+std::wstring BeatDropExecutablePath();
+bool g_restartAfterExit = false;
+std::wstring g_restartPreset;
+void RequestRestartAfterExit()
+{
+    g_restartPreset = g_plugin.m_szCurrentPresetFile;
+    g_restartAfterExit = true;
+}
+void RestartBeatDropNow()
+{
+    const std::wstring executable = BeatDropExecutablePath();
+    if (executable.empty())
+        return;
+    // No -dx9 or -dx11 here: the choice just saved in beatdrop.ini decides.
+    std::wstring command = L"\"" + executable + L"\"";
+    // A preset argument is handed to a BeatDrop that is already running, so it is
+    // only passed when this was the only one.
+    if (!g_restartPreset.empty() && g_restartPreset.find(L'"') == std::wstring::npos &&
+        GetFileAttributesW(g_restartPreset.c_str()) != INVALID_FILE_ATTRIBUTES &&
+        !FindWindowExW(nullptr, nullptr, L"Direct3DWindowClass", nullptr))
+        command += L" \"" + g_restartPreset + L"\"";
+    STARTUPINFOW startup{};
+    startup.cb = sizeof(startup);
+    PROCESS_INFORMATION process{};
+    if (CreateProcessW(executable.c_str(), &command[0], nullptr, nullptr, FALSE, 0, nullptr, nullptr, &startup, &process))
+    {
+        CloseHandle(process.hThread);
+        CloseHandle(process.hProcess);
+    }
 }
 
 std::wstring BeatDropExecutablePath()
@@ -1162,6 +1194,9 @@ LSTATUS WriteAssociationValue(const wchar_t* subkey, const wchar_t* name, const 
     return written;
 }
 }
+
+// Called from the renderer menu (pluginshell.cpp).
+void BeatDropRestartAfterExit() { RequestRestartAfterExit(); }
 
 LSTATUS SetMilkFileRegistration(bool enable, MilkRegistrationChange& change)
 {
@@ -1297,79 +1332,78 @@ BOOL CALLBACK GetWindowNames(HWND h, LPARAM l)
 // ===============================================
 
 // SPOUT - DX9EX
-static HRESULT InitD3d(HWND hwnd, UINT width, UINT height)
-{
-    HRESULT hr = Direct3DCreate9Ex(D3D_SDK_VERSION, &pD3D9);
-    if (FAILED(hr))
-        return hr;
+static HRESULT InitD3d(HWND hwnd, UINT width, UINT height) {
 
-    UINT adapterId = g_plugin.m_adapterId;
-    if (adapterId >= pD3D9->GetAdapterCount())
-        adapterId = D3DADAPTER_DEFAULT;
+	UINT adapterId = g_plugin.m_adapterId;
+	if (adapterId >= DX11GetAdapterCount()) {
+		adapterId = D3DADAPTER_DEFAULT;
+	}
 
-    memset(&d3dPp, 0, sizeof(d3dPp));
+	// The renderer comes from beatdrop.ini (nRenderer=11 or 9); -dx9 or -dx11
+	// on the command line overrides it for this run.
+	int renderer = g_plugin.m_nRenderer == 9 ? DX11_RENDERER_D3D9 : DX11_RENDERER_D3D11;
+	// Whole arguments only: a folder or program name that happens to contain
+	// "-dx9" must not choose the renderer.
+	int argumentCount = 0;
+	if (LPWSTR* arguments = CommandLineToArgvW(GetCommandLineW(), &argumentCount)) {
+		for (int i = 1; i < argumentCount; i++) {
+			if (!_wcsicmp(arguments[i], L"-dx9")) { renderer = DX11_RENDERER_D3D9; break; }
+			if (!_wcsicmp(arguments[i], L"-dx11")) { renderer = DX11_RENDERER_D3D11; break; }
+		}
+		LocalFree(arguments);
+	}
+	DX11SetRenderer(renderer);
 
-	d3dPp.BackBufferCount = 1;
-	d3dPp.BackBufferFormat = D3DFMT_UNKNOWN;// mode.Format;
-	d3dPp.BackBufferWidth = width;
-	d3dPp.BackBufferHeight = height;
-	d3dPp.SwapEffect = D3DSWAPEFFECT_COPY;
-	d3dPp.Flags = 0;
-	d3dPp.EnableAutoDepthStencil = FALSE;// TRUE;
-	d3dPp.AutoDepthStencilFormat = D3DFMT_D24S8;// D3DFMT_D24X8;
-	d3dPp.Windowed = TRUE;
-	d3dPp.PresentationInterval = D3DPRESENT_INTERVAL_ONE;
-	d3dPp.MultiSampleType = D3DMULTISAMPLE_NONE;
-	d3dPp.hDeviceWindow = (HWND)hwnd;
+	const int other = renderer == DX11_RENDERER_D3D9 ? DX11_RENDERER_D3D11 : DX11_RENDERER_D3D9;
+	HRESULT Hr = DX11Device::Create(hwnd, width, height, adapterId, &pD3DDevice);
+	if (FAILED(Hr) || !pD3DDevice) {
+		// Fall back to the other renderer rather than not starting at all.
+		printf("Milkdrop2PcmVisualizer::InitD3d - Direct3D %d device creation failed (0x%08X), trying Direct3D %d\n", renderer, (unsigned)Hr, other);
+		DX11SetRenderer(other);
+		pD3DDevice = nullptr;
+		Hr = DX11Device::Create(hwnd, width, height, adapterId, &pD3DDevice);
+	}
+	if ((FAILED(Hr) || !pD3DDevice) && adapterId != D3DADAPTER_DEFAULT) {
+		// The chosen monitor's adapter did not work: try the default one, on the renderer asked for first.
+		adapterId = D3DADAPTER_DEFAULT;
+		DX11SetRenderer(renderer);
+		pD3DDevice = nullptr;
+		Hr = DX11Device::Create(hwnd, width, height, adapterId, &pD3DDevice);
+		if (FAILED(Hr) || !pD3DDevice) {
+			DX11SetRenderer(other);
+			pD3DDevice = nullptr;
+			Hr = DX11Device::Create(hwnd, width, height, adapterId, &pD3DDevice);
+		}
+	}
+	if (FAILED(Hr) || !pD3DDevice) {
+		printf("Milkdrop2PcmVisualizer::InitD3d - Direct3D device creation failed (0x%08X)\n", (unsigned)Hr);
+		pD3DDevice = nullptr;
+		return FAILED(Hr) ? Hr : E_FAIL;
+	}
+	if (renderer == DX11_RENDERER_D3D9 && DX11UsingDirect3D9() && !DX9LegacyActive()) {
+		// Direct3D 9 was asked for, which means the legacy path; say so when it is not what runs.
+		static bool told = false;
+		if (!told) {
+			told = true;
+			MessageBoxW(hwnd,
+				L"The legacy Direct3D 9 path needs d3dx9_43.dll and d3dx9_31.dll, and they could not be loaded.\n\n"
+				L"Restore them in BeatDrop Resources\\dlls, or install the DirectX End-User Runtime.\n\n"
+				L"BeatDrop continues on Direct3D 9 with the newer shader compiler, so some presets may look different.",
+				L"BeatDrop Music Visualizer", MB_OK | MB_ICONWARNING | MB_SETFOREGROUND);
+		}
+	}
 
-	// Each attempt gets a fresh copy since Direct3D may modify the parameters.
-    auto create = [&](DWORD processing) {
-        auto params = d3dPp;
-        HRESULT result = pD3D9->CreateDeviceEx(adapterId, D3DDEVTYPE_HAL, hwnd,
-            D3DCREATE_MULTITHREADED | processing, &params, nullptr, &pD3DDevice);
-        if (SUCCEEDED(result))
-            d3dPp = params;
-        return result;
-    };
-
-    auto tryAdapter = [&]() {
-        D3DCAPS9 caps{};
-        HRESULT result = pD3D9->GetDeviceCaps(adapterId, D3DDEVTYPE_HAL, &caps);
-        if (FAILED(result))
-            return result;
-        if (caps.DevCaps & D3DDEVCAPS_HWTRANSFORMANDLIGHT)
-        {
-            if (caps.DevCaps & D3DDEVCAPS_PUREDEVICE)
-            {
-                result = create(D3DCREATE_HARDWARE_VERTEXPROCESSING | D3DCREATE_PUREDEVICE);
-                if (SUCCEEDED(result))
-                    return result;
-            }
-            result = create(D3DCREATE_HARDWARE_VERTEXPROCESSING);
-            if (SUCCEEDED(result))
-                return result;
-        }
-        return create(D3DCREATE_SOFTWARE_VERTEXPROCESSING);
-    };
-
-    hr = tryAdapter();
-    if (FAILED(hr) && adapterId != D3DADAPTER_DEFAULT)
-    {
-        adapterId = D3DADAPTER_DEFAULT;
-        hr = tryAdapter();
-    }
-    return hr;
+	// The render target is as large as the window's client area; the device
+	// copies it to the window on Present.
+	memset(&d3dPp, 0, sizeof(d3dPp));
+	pD3DDevice->GetPresentParameters(&d3dPp);
+	return S_OK;
 }
 
 void DeinitD3d() {
     if (pD3DDevice) {
         pD3DDevice->Release();
         pD3DDevice = nullptr;
-    }
-
-    if (pD3D9) {
-        pD3D9->Release();
-        pD3D9 = nullptr;
     }
 }
 
@@ -1551,6 +1585,8 @@ void ToggleBorderlessWindow(HWND hwnd)
         RestoreRenderWindowIcon(hwnd);
     }
 }
+
+void RenderFrame();
 
 static thread_local PresetTaskbar presetTaskbar;
 
@@ -1860,8 +1896,33 @@ LRESULT CALLBACK StaticWndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lPara
             return 0;
         }
 
+        // While the user drags or sizes the window, Windows runs its own
+        // message loop on this thread and the render loop below does not get
+        // a turn. A timer keeps the picture moving until the drag ends.
+        case WM_ENTERSIZEMOVE:
+            SetTimer(hWnd, BEATDROP_TIMER_MOVE_RENDER, USER_TIMER_MINIMUM, NULL);
+            return g_plugin.PluginShellWindowProc(hWnd, uMsg, wParam, lParam);
+
+        case WM_EXITSIZEMOVE:
+            KillTimer(hWnd, BEATDROP_TIMER_MOVE_RENDER);
+            return g_plugin.PluginShellWindowProc(hWnd, uMsg, wParam, lParam);
+
         case WM_TIMER:
         {
+            if (wParam == BEATDROP_TIMER_MOVE_RENDER)
+            {
+                // A message box opened inside a frame runs its own message loop,
+                // which would bring this timer back in while the frame is still open.
+                static bool inMoveRender = false;
+                if (pD3DDevice && !inMoveRender)
+                {
+                    inMoveRender = true;
+                    GetAudioBuf(pcmLeftIn, pcmRightIn, SAMPLE_SIZE);
+                    RenderFrame();
+                    inMoveRender = false;
+                }
+                return 0;
+            }
             if (wParam == BEATDROP_TIMER_RIGHT_CLICK_MENU)
             {
                 KillTimer(hWnd, BEATDROP_TIMER_RIGHT_CLICK_MENU);
@@ -2083,7 +2144,7 @@ unsigned __stdcall CreateWindowAndRun(void* data) {
     if (FAILED(deviceResult))
     {
         wchar_t message[256];
-        swprintf_s(message, L"Unable to create the Direct3D 9Ex device (%u x %u).\nHRESULT 0x%08X",
+        swprintf_s(message, L"Unable to create the Direct3D device (%u x %u).\nHRESULT 0x%08X",
                    width, height, static_cast<unsigned>(deviceResult));
         MessageBoxW(hwnd, message, L"BeatDrop graphics error", MB_OK | MB_ICONERROR);
     }
@@ -2652,8 +2713,15 @@ int StartThreads(HINSTANCE instance) {
             return uploadResult;
         int argumentCount = 0;
         if (auto* arguments = CommandLineToArgvW(GetCommandLineW(), &argumentCount)) {
-            const bool presetRequested = argumentCount > 1 && IsMilkFile(arguments[1]);
-            auto path = presetRequested ? PresetArgumentPath(arguments[1]) : std::wstring{};
+            LPCWSTR presetArg = nullptr;
+            for (int i = 1; i < argumentCount; ++i) {
+                if (IsMilkFile(arguments[i])) {
+                    presetArg = arguments[i];
+                    break;
+                }
+            }
+            const bool presetRequested = presetArg != nullptr;
+            auto path = presetRequested ? PresetArgumentPath(presetArg) : std::wstring{};
             LocalFree(arguments);
             if (presetRequested) {
                 if (path.empty()) {
@@ -2683,6 +2751,8 @@ int StartThreads(HINSTANCE instance) {
         StartCrashReporter();
         const int result = g_plugin.CheckForDirectX9c() ? StartThreads(hInstance) : 0;
         StopCrashReporter();
+        if (g_restartAfterExit)
+            RestartBeatDropNow();
         return result;
     }
 #endif

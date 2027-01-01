@@ -1,5 +1,5 @@
 //
-//			SpoutDX9.cpp
+//			SpoutDX11.cpp
 //
 //		Functions to manage DirectX9 texture sharing
 //
@@ -14,18 +14,18 @@
 //		07.03.21	- Change HoldFps to allow numerator and denominator
 //		11.06.21	- Add documentation
 //		27.10.21	- ReceiveSenderData - use LongToHandle before cast
-//		26.09.23	- CheckDX9sender - CreateSharedDX9Texture to new width and height for size change
-//					- SendDX9surface - add update flag to allow a fixed sender size if false
-//		06.12.23	- OpenDirectX9 uses string find instead of shlwapi PathStripPath
+//		26.09.23	- CheckSender - CreateSharedTexture to new width and height for size change
+//					- SendSurface - add update flag to allow a fixed sender size if false
+//		06.12.23	- OpenDirectX uses string find instead of shlwapi PathStripPath
 //					- SelectSenderPanel use _access instead of PathFileExists
-//					- OpenDirectX9 - revise old plugin workaround.
+//					- OpenDirectX - revise old plugin workaround.
 //		11.07.24	- SelectSenderPanel - allow for UNICODE build : _wcsicmp / _tcsicmp
 //		14.07.24	- Add sendernames functions from SpoutDX.cpp
 //					- Update SelectSender for list box and dialog centre position
 //		15.07.24	- SelectSender - after cast of window handle to long 
 //					  convert to a string of 8 characters without new line
-//		29.08.24	- ReadDX9texture - remove !frame.IsFrameCountEnabled() condition
-//		11.10.25	- CreateSharedDX9Texture - change switch (LOWORD(res)) to switch (res)
+//		29.08.24	- ReadTexture - remove !frame.IsFrameCountEnabled() condition
+//		11.10.25	- CreateSharedTexture - change switch (LOWORD(res)) to switch (res)
 //
 // ====================================================================================
 /*
@@ -54,20 +54,19 @@
 
 */
 
-#include "SpoutDX9.h"
+#include "SpoutDX11.h"
 
 //
-// Class: spoutDX9
+// Class: spoutDX11
 //
 // Functions to manage DirectX9 texture sharing.
 //
 // Refer to source code for further details.
 //
 
-spoutDX9::spoutDX9() {
+spoutDX11::spoutDX11() {
 
-	m_pD3D = nullptr;
-	m_pDevice = nullptr;
+		m_pDevice = nullptr;
 	m_bDeviceIsExternal = false;
 	m_bSpoutInitialized = false;
 	m_dxShareHandle = NULL;
@@ -80,10 +79,10 @@ spoutDX9::spoutDX9() {
 
 }
 
-spoutDX9::~spoutDX9() {
+spoutDX11::~spoutDX11() {
 
-	ReleaseDX9sender();
-	CloseDirectX9();
+	ReleaseSender();
+	CloseDirectX();
 
 }
 
@@ -92,228 +91,52 @@ spoutDX9::~spoutDX9() {
 // Group: DirectX9
 //
 
-// Function: OpenDirectX9
+// Function: OpenDirectX
 // Initialize and prepare DirectX 9.
 // Retain a class object and device.
-bool spoutDX9::OpenDirectX9(HWND hWnd)
+bool spoutDX11::OpenDirectX(HWND hWnd)
 {
-	HWND fgWnd = NULL;
-	char fgwndName[MAX_PATH];
-
-	if (m_pDevice != nullptr) {
-		return true;
-	}
-
-	// Already initialized ?
-	if (m_pD3D != nullptr) {
-		return true;
-	}
-
-	SpoutLogNotice("spoutDX9::OpenDirectX9 - hWnd = 0x%.7X", PtrToUint(hWnd));
-
-	// Create a IDirect3D9Ex object if not already created
-	m_pD3D = CreateDX9object();
-
-	if (!m_pD3D) {
-		SpoutLogWarning("    Could not create DX9 object");
-		return false;
-	}
-
-	// Create DX9 device
-	if (!m_pDevice) {
-		m_pDevice = CreateDX9device(m_pD3D, hWnd);
-	}
-
-	if (!m_pDevice) {
-		SpoutLogWarning("    Could not create DX9 device");
-		return false;
-	}
-
-	// This section is historical due to a GUI interface problem
-	// for FFGL plugins and could be removed in future.
-
-	// DirectX 9 device initialization creates black areas and the host window has to be redrawn.
-	// But this causes a crash for a sender in Magic when the render window size is changed.
-	//   o Not a problem for DirectX 11.
-	//   o Not needed in Isadora.
-	//   o Needed for Resolume.
-	// For now, limit this to Resolume only.
-	// TODO : re-test this old issue
-	fgWnd = GetForegroundWindow();
-	if (fgWnd) {
-		// SMTO_ABORTIFHUNG : The function returns without waiting for the time-out
-		// period to elapse if the receiving thread appears to not respond or "hangs."
-		if (SendMessageTimeoutA(fgWnd, WM_GETTEXT, MAX_PATH, (LPARAM)fgwndName, SMTO_ABORTIFHUNG, 128, NULL) != 0) {
-			if (fgwndName[0]) {
-				// If it's a full path - get just the window name
-				std::string name = fgwndName;
-				size_t pos = name.rfind("\\");
-				if (pos == std::string::npos)
-					pos = name.rfind("/");
-				if (pos != std::string::npos) {
-					name = name.substr(pos, name.length() - pos);
-					pos = name.rfind(".");
-					name = name.substr(0, pos);
-					strcpy_s(fgwndName, 256, name.c_str());
-				}
-
-				if (strstr(fgwndName, "Resolume") != NULL // Is resolume in the window title ?
-					&& strstr(fgwndName, "magic") == NULL) { // Make sure it is not a user named magic project.
-					// DirectX device initialization needs the window to be redrawn (creates black areas)
-					// 03.05.15 - user observation that UpDateWindow does not work and Resolume GUI is still corrupted
-					// 28.08.15 - user observation of a crash with Windows 10 
-					// try RedrawWindow again (with InvalidateRect as well) - confirmed working with Win 7 32bit
-					// https://msdn.microsoft.com/en-us/library/windows/desktop/dd145213%28v=vs.85%29.aspx
-					// The WM_PAINT message is generated by the system and should not be sent by an application.					
-					// SendMessage(fgWnd, WM_PAINT, NULL, NULL ); // causes problems
-					InvalidateRect(fgWnd, NULL, false); // make sure
-					RedrawWindow(hWnd, NULL, NULL, RDW_INVALIDATE | RDW_UPDATENOW | RDW_ERASENOW | RDW_INTERNALPAINT);
-				}
-			}
-		}
-	}
-
-	return true;
+	// The application supplies its Direct3D 11 device (SetDevice).
+	(void)hWnd;
+	return m_pDevice != nullptr;
 }
 
-// Function: CloseDirectX9
+// Function: CloseDirectX
 // Close DirectX9 and free resources.
-void spoutDX9::CloseDirectX9()
+void spoutDX11::CloseDirectX()
 {
-	SpoutLogNotice("spoutDX9::CloseDirectX9");
-
-	if (m_pD3D && !m_bDeviceIsExternal) {
-		// Release device before the object
-		if (m_pDevice)
-			m_pDevice->Release();
-		m_pD3D->Release();
-	}
-	else if (m_pD3D) {
-		// External device: only release the (now-confirmed-unused) DX9
-		// object, never the device itself.
-		m_pD3D->Release();
-	}
+	SpoutLogNotice("spoutDX11::CloseDirectX");
 	m_pDevice = nullptr;
-	m_pD3D = nullptr;
-
 }
 
 // Function: CreateDX9object
 // Create a DX9 object.
-IDirect3D9Ex* spoutDX9::CreateDX9object()
-{
-	IDirect3D9Ex* pD3D;
 
-	HRESULT res = Direct3DCreate9Ex(D3D_SDK_VERSION, &pD3D);
-	if (FAILED(res)) return NULL;
-
-	return pD3D;
-}
 
 // Function: CreateDX9device
 // Create a DX9 device.
-IDirect3DDevice9Ex* spoutDX9::CreateDX9device(IDirect3D9Ex* pD3D, HWND hWnd, unsigned int AdapterIndex)
-{
-	IDirect3DDevice9Ex* pDevice;
-	D3DPRESENT_PARAMETERS d3dpp;
-	D3DCAPS9 d3dCaps;
 
-	SpoutLogNotice("spoutDirectX::CreateDX9device - adapter = %u, hWnd = 0x%.7X", AdapterIndex, PtrToUint(hWnd));
-
-	ZeroMemory(&d3dpp, sizeof(d3dpp));
-	d3dpp.Windowed = true;						// windowed and not full screen
-	d3dpp.SwapEffect = D3DSWAPEFFECT_DISCARD;	// discard old frames
-	d3dpp.hDeviceWindow = hWnd;						// set the window to be used by D3D
-
-	// D3DFMT_UNKNOWN can be specified for the BackBufferFormat while in windowed mode. 
-	// This tells the runtime to use the current display-mode format and eliminates
-	// the need to call GetDisplayMode. 
-	d3dpp.BackBufferFormat = D3DFMT_UNKNOWN;
-	// Don't specify a backbuffer size here
-	d3dpp.EnableAutoDepthStencil = TRUE;
-	d3dpp.AutoDepthStencilFormat = D3DFMT_D24S8;
-	d3dpp.BackBufferCount = 1;
-
-	// Test for hardware vertex processing capability and set up as needed
-	// D3DCREATE_MULTITHREADED required by interop spec
-	if (FAILED(pD3D->GetDeviceCaps(AdapterIndex, D3DDEVTYPE_HAL, &d3dCaps))) {
-		SpoutLogFatal("spoutDX9::CreateDX9device - GetDeviceCaps error");
-		return NULL;
-	}
-
-	// | D3DCREATE_NOWINDOWCHANGES
-	DWORD dwBehaviorFlags = D3DCREATE_PUREDEVICE | D3DCREATE_MULTITHREADED;
-	if (d3dCaps.VertexProcessingCaps != 0)
-		dwBehaviorFlags |= D3DCREATE_HARDWARE_VERTEXPROCESSING;
-	else
-		dwBehaviorFlags |= D3DCREATE_SOFTWARE_VERTEXPROCESSING;
-
-	// Create a DirectX9 device - we use directx only for accessing the handle
-	// Note : hwnd seems to have no effect - maybe because we do not render anything.
-	// Note here that we are setting up for Windowed mode but it seems not to be affected
-	// by fullscreen, probably because we are not rendering to it.
-	HRESULT res = pD3D->CreateDeviceEx(AdapterIndex,   // D3DADAPTER_DEFAULT
-		D3DDEVTYPE_HAL, // Hardware rasterization. 
-		hWnd,			// hFocusWindow (can be NULL)
-		dwBehaviorFlags,
-		&d3dpp,			// d3dpp.hDeviceWindow should be valid if hFocusWindow is NULL
-		NULL,			// pFullscreenDisplayMode must be NULL for windowed mode
-		&pDevice);
-
-	if (FAILED(res)) {
-		SpoutLogFatal("spoutDX9::CreateDX9device - CreateDeviceEx returned error %u (0x%.X)", LOWORD(res), LOWORD(res));
-		return NULL;
-	}
-
-	SpoutLogNotice("    device (0x%.7X)", PtrToUint(pDevice));
-
-	return pDevice;
-
-} // end CreateDX9device
 
 // Function: GetDX9object
 // Return the class DirectX9 object.
-IDirect3D9Ex* spoutDX9::GetDX9object()
-{
-	return m_pD3D;
-}
 
-// Function: GetDX9device
+
+// Function: GetDevice
 // Return the class DirectX9 device.
-IDirect3DDevice9Ex* spoutDX9::GetDX9device()
+DX11Device* spoutDX11::GetDevice()
 {
 	return m_pDevice;
 }
 
-// Function: SetDX9device
+// Function: SetDevice
 // Set the DirectX9 device to be used subsequently.
 // The class DX9 object and device are not created or used
 // if the device is set externally.
-void spoutDX9::SetDX9device(IDirect3DDevice9Ex* pDevice)
+void spoutDX11::SetDevice(DX11Device* pDevice)
 {
-	// The class DX9 object is not used if the device is set externally
-	if (m_pD3D) {
-		m_pD3D->Release();
-		// The Spout DX9 device can be released here because
-		// it will not be released again if m_pD3D is NULL.
-		// If set externally, the device must also released externally
-		if (m_pDevice && !m_bDeviceIsExternal)
-			m_pDevice->Release();
-		m_pD3D = nullptr;
-		m_pDevice = nullptr;
-	}
-
-	SpoutLogNotice("spoutDX9::SetDX9device (0x%.7X)", PtrToUint(pDevice));
-
-	// Already initialized ?
-	if (pDevice && m_pDevice == pDevice) {
-		SpoutLogWarning("spoutDX9::SetDX9device -(0x%.7X) already initialized", PtrToUint(pDevice));
-	}
-
-	// Set the Spout DX9 device to the application device
+	SpoutLogNotice("spoutDX11::SetDevice (0x%.7X)", PtrToUint(pDevice));
 	m_pDevice = pDevice;
 	m_bDeviceIsExternal = (pDevice != nullptr);
-
 }
 
 //
@@ -325,7 +148,7 @@ void spoutDX9::SetDX9device(IDirect3DDevice9Ex* pDevice)
 // Function: SetSenderName
 // Set name for sender creation.
 //   If no name is specified, the executable name is used. 
-bool spoutDX9::SetSenderName(const char* sendername)
+bool spoutDX11::SetSenderName(const char* sendername)
 {
 	if (!sendername) {
 		// Executable name default
@@ -353,16 +176,16 @@ bool spoutDX9::SetSenderName(const char* sendername)
 }
 
 //---------------------------------------------------------
-// Function: SendDX9surface
+// Function: SendSurface
 // Send DirectX9 surface using the surface format.
 //
 //   bUpdate - update the sender size
-//     - If true (default), size changes are handled by SendDX9surface.
+//     - If true (default), size changes are handled by SendSurface.
 //     - If false, the sender is created but not updated.
 //       This allows a fixed sender size because DirectX 9 uses "StretchRect"
 //       to copy the surface to the sender shared texture.
 //
-bool spoutDX9::SendDX9surface(IDirect3DSurface9* pSurface, bool bUpdate)
+bool spoutDX11::SendSurface(DX11Surface* pSurface, bool bUpdate)
 {
 	// Quit if no data
 	if (!pSurface)
@@ -379,8 +202,8 @@ bool spoutDX9::SendDX9surface(IDirect3DSurface9* pSurface, bool bUpdate)
 
 	// Create or update the sender
 	if (bUpdate || !m_bSpoutInitialized) {
-		if (!CheckDX9sender(desc.Width, desc.Height, (DWORD)desc.Format)) {
-			printf("CheckDX9sender failed\n");
+		if (!CheckSender(desc.Width, desc.Height, (DWORD)desc.Format)) {
+			printf("CheckSender failed\n");
 			return false;
 		}
 	}
@@ -389,7 +212,7 @@ bool spoutDX9::SendDX9surface(IDirect3DSurface9* pSurface, bool bUpdate)
 	if (frame.CheckTextureAccess()) {
 		// Copy the surface to the sender's shared texture
 		// Both must have the same size and format
-		WriteDX9surface(m_pDevice, pSurface, m_pSharedTexture);
+		WriteSurface(m_pDevice, pSurface, m_pSharedTexture);
 		// Signal a new frame while the mutex is locked
 		frame.SetNewFrame();
 		// Allow access to the shared texture
@@ -404,7 +227,7 @@ bool spoutDX9::SendDX9surface(IDirect3DSurface9* pSurface, bool bUpdate)
 // Function: ReleaseSender
 // Close receiver and release resources.
 // A new sender is created or updated by all sending functions.
-void spoutDX9::ReleaseDX9sender()
+void spoutDX11::ReleaseSender()
 {
 	if (m_pSharedTexture)
 		m_pSharedTexture->Release();
@@ -426,7 +249,7 @@ void spoutDX9::ReleaseDX9sender()
 //---------------------------------------------------------
 // Function: IsInitialized
 // Initialization status.
-bool spoutDX9::IsInitialized()
+bool spoutDX11::IsInitialized()
 {
 	return m_bSpoutInitialized;
 }
@@ -434,7 +257,7 @@ bool spoutDX9::IsInitialized()
 //---------------------------------------------------------
 // Function: GetName
 // Sender name.
-const char * spoutDX9::GetName()
+const char * spoutDX11::GetName()
 {
 	return m_SenderName;
 }
@@ -442,7 +265,7 @@ const char * spoutDX9::GetName()
 //---------------------------------------------------------
 // Function: GetWidth
 // Sender width.
-unsigned int spoutDX9::GetWidth()
+unsigned int spoutDX11::GetWidth()
 {
 	return m_Width;
 }
@@ -450,7 +273,7 @@ unsigned int spoutDX9::GetWidth()
 //---------------------------------------------------------
 // Function: GetHeight
 // Sender height.
-unsigned int spoutDX9::GetHeight()
+unsigned int spoutDX11::GetHeight()
 {
 	return m_Height;
 }
@@ -458,7 +281,7 @@ unsigned int spoutDX9::GetHeight()
 //---------------------------------------------------------
 // Function: GetFps
 // Sender frame rate.
-double spoutDX9::GetFps()
+double spoutDX11::GetFps()
 {
 	return (frame.GetSenderFps());
 }
@@ -466,7 +289,7 @@ double spoutDX9::GetFps()
 //---------------------------------------------------------
 // Function: GetFrame
 // Sender frame number.
-long spoutDX9::GetFrame()
+long spoutDX11::GetFrame()
 {
 	return (frame.GetSenderFrame());
 }
@@ -489,7 +312,7 @@ long spoutDX9::GetFrame()
 //   The application will not connect to any other unless the user selects one
 //   If that sender closes, the application will wait for the nominated sender to open 
 //   If no name is specified, the receiver will connect to the active sender
-void spoutDX9::SetReceiverName(const char * SenderName)
+void spoutDX11::SetReceiverName(const char * SenderName)
 {
 	if (SenderName && SenderName[0]) {
 		strcpy_s(m_SenderNameSetup, 256, SenderName);
@@ -498,7 +321,7 @@ void spoutDX9::SetReceiverName(const char * SenderName)
 }
 
 //---------------------------------------------------------
-// Function: ReceiveDX9Texture
+// Function: ReceiveTexture
 //  Copy from the sender shared texture
 //
 //	- Connect to a sender
@@ -508,7 +331,7 @@ void spoutDX9::SetReceiverName(const char * SenderName)
 //	  The receiving texture must be the same format.
 //  - Copy the sender shared texture to the user texture or image.
 //
-bool spoutDX9::ReceiveDX9Texture(LPDIRECT3DTEXTURE9 &pTexture)
+bool spoutDX11::ReceiveTexture(DX11Texture* &pTexture)
 {
 	// Try to receive texture details from a sender
 	if (ReceiveSenderData()) {
@@ -519,7 +342,7 @@ bool spoutDX9::ReceiveDX9Texture(LPDIRECT3DTEXTURE9 &pTexture)
 
 		// The sender name, width, height, format, shared texture handle and pointer have been retrieved.
 		// update the receiving texture
-		ReadDX9texture(m_pDevice, pTexture);
+		ReadTexture(m_pDevice, pTexture);
 
 		// Found a sender
 		m_bConnected = true;
@@ -541,7 +364,7 @@ bool spoutDX9::ReceiveDX9Texture(LPDIRECT3DTEXTURE9 &pTexture)
 //---------------------------------------------------------
 // Function: ReleaseReceiver
 // Close receiver and release resources ready to connect to another sender.
-void spoutDX9::ReleaseReceiver(bool waitForReconnect)
+void spoutDX11::ReleaseReceiver(bool waitForReconnect)
 {
 	if (!m_bSpoutInitialized)
 		return;
@@ -581,7 +404,7 @@ void spoutDX9::ReleaseReceiver(bool waitForReconnect)
 //---------------------------------------------------------
 // Function: SelectSender
 // Open sender selection dialog.
-bool spoutDX9::SelectSender(HWND hwnd)
+bool spoutDX11::SelectSender(HWND hwnd)
 {
 	//
 	// Use SpoutPanel if available
@@ -646,7 +469,7 @@ bool spoutDX9::SelectSender(HWND hwnd)
 //
 //   Must be checked at every cycle before receiving data. 
 //   If this is not done, the receiving functions fail.
-bool spoutDX9::IsUpdated()
+bool spoutDX11::IsUpdated()
 {
 	bool bRet = m_bUpdated;
 	m_bUpdated = false; // Reset the update flag
@@ -660,7 +483,7 @@ bool spoutDX9::IsUpdated()
 //
 //   If the sender closes, receiving functions return false,  
 //   but connection can be tested at any time.
-bool spoutDX9::IsConnected()
+bool spoutDX11::IsConnected()
 {
 	return m_bConnected;
 }
@@ -671,7 +494,7 @@ bool spoutDX9::IsConnected()
 //
 //   The receiving texture or pixel buffer is refreshed if the sender has produced a new frame  
 //   This can be queried to process texture data only for new frames.
-bool spoutDX9::IsFrameNew()
+bool spoutDX11::IsFrameNew()
 {
 	return m_bNewFrame;
 }
@@ -680,7 +503,7 @@ bool spoutDX9::IsFrameNew()
 //---------------------------------------------------------
 // Function: GetSenderHandle
 // Received sender share handle.
-HANDLE spoutDX9::GetSenderHandle()
+HANDLE spoutDX11::GetSenderHandle()
 {
 	return m_dxShareHandle;
 }
@@ -688,7 +511,7 @@ HANDLE spoutDX9::GetSenderHandle()
 //---------------------------------------------------------
 // Function: GetSenderFormat
 // Get sender DirectX texture format.
-DWORD spoutDX9::GetSenderFormat()
+DWORD spoutDX11::GetSenderFormat()
 {
 	return m_dwFormat;
 }
@@ -697,7 +520,7 @@ DWORD spoutDX9::GetSenderFormat()
 //---------------------------------------------------------
 // Function: GetSenderName
 // Get sender name.
-const char * spoutDX9::GetSenderName()
+const char * spoutDX11::GetSenderName()
 {
 	return m_SenderName;
 }
@@ -705,7 +528,7 @@ const char * spoutDX9::GetSenderName()
 //---------------------------------------------------------
 // Function: GetSenderWidth
 // Get sender width.
-unsigned int spoutDX9::GetSenderWidth()
+unsigned int spoutDX11::GetSenderWidth()
 {
 	return m_Width;
 }
@@ -713,7 +536,7 @@ unsigned int spoutDX9::GetSenderWidth()
 //---------------------------------------------------------
 // Function: GetSenderHeight
 // Get sender height.
-unsigned int spoutDX9::GetSenderHeight()
+unsigned int spoutDX11::GetSenderHeight()
 {
 	return m_Height;
 
@@ -722,7 +545,7 @@ unsigned int spoutDX9::GetSenderHeight()
 //---------------------------------------------------------
 // Function: GetSenderFps
 // Get sender frame rate.
-double spoutDX9::GetSenderFps()
+double spoutDX11::GetSenderFps()
 {
 	return frame.GetSenderFps();
 }
@@ -730,7 +553,7 @@ double spoutDX9::GetSenderFps()
 //---------------------------------------------------------
 // Function: GetSenderFrame
 // Get sender frame number.
-long spoutDX9::GetSenderFrame()
+long spoutDX11::GetSenderFrame()
 {
 	return frame.GetSenderFrame();
 }
@@ -742,7 +565,7 @@ long spoutDX9::GetSenderFrame()
 //---------------------------------------------------------
 // Function: GetSenderCount
 // Number of senders
-int spoutDX9::GetSenderCount()
+int spoutDX11::GetSenderCount()
 {
 	return sendernames.GetSenderCount();
 }
@@ -750,7 +573,7 @@ int spoutDX9::GetSenderCount()
 //---------------------------------------------------------
 // Function: GetSender
 // Sender item name in the sender names set
-bool spoutDX9::GetSender(int index, char* sendername, int sendernameMaxSize)
+bool spoutDX11::GetSender(int index, char* sendername, int sendernameMaxSize)
 {
 	return sendernames.GetSender(index, sendername, sendernameMaxSize);
 }
@@ -758,7 +581,7 @@ bool spoutDX9::GetSender(int index, char* sendername, int sendernameMaxSize)
 //---------------------------------------------------------
 // Function: GetSenderList
 // Return a list of current senders
-std::vector<std::string> spoutDX9::GetSenderList()
+std::vector<std::string> spoutDX11::GetSenderList()
 {
 	std::vector<std::string> list;
 	int nSenders = GetSenderCount();
@@ -775,7 +598,7 @@ std::vector<std::string> spoutDX9::GetSenderList()
 //---------------------------------------------------------
 // Function: GetSenderIndex
 // Sender index into the set of names
-int spoutDX9::GetSenderIndex(const char* sendername)
+int spoutDX11::GetSenderIndex(const char* sendername)
 {
 	return sendernames.GetSenderIndex(sendername);
 }
@@ -783,7 +606,7 @@ int spoutDX9::GetSenderIndex(const char* sendername)
 //---------------------------------------------------------
 // Function: GetSenderInfo
 // Sender information
-bool spoutDX9::GetSenderInfo(const char* sendername, unsigned int& width, unsigned int& height, HANDLE& dxShareHandle, DWORD& dwFormat)
+bool spoutDX11::GetSenderInfo(const char* sendername, unsigned int& width, unsigned int& height, HANDLE& dxShareHandle, DWORD& dwFormat)
 {
 	return sendernames.GetSenderInfo(sendername, width, height, dxShareHandle, dwFormat);
 }
@@ -791,7 +614,7 @@ bool spoutDX9::GetSenderInfo(const char* sendername, unsigned int& width, unsign
 //---------------------------------------------------------
 // Function: GetActiveSender
 // Current active sender name
-bool spoutDX9::GetActiveSender(char* Sendername)
+bool spoutDX11::GetActiveSender(char* Sendername)
 {
 	return sendernames.GetActiveSender(Sendername);
 }
@@ -799,7 +622,7 @@ bool spoutDX9::GetActiveSender(char* Sendername)
 //---------------------------------------------------------
 // Function: SetActiveSender
 // Set sender as active
-bool spoutDX9::SetActiveSender(const char* Sendername)
+bool spoutDX11::SetActiveSender(const char* Sendername)
 {
 	return sendernames.SetActiveSender(Sendername);
 }
@@ -807,7 +630,7 @@ bool spoutDX9::SetActiveSender(const char* Sendername)
 //---------------------------------------------------------
 // Function: GetMaxSenders
 // Get user Maximum senders allowed
-int spoutDX9::GetMaxSenders()
+int spoutDX11::GetMaxSenders()
 {
 	return(sendernames.GetMaxSenders());
 }
@@ -815,7 +638,7 @@ int spoutDX9::GetMaxSenders()
 //---------------------------------------------------------
 // Function: SetMaxSenders
 // Set user Maximum senders allowed
-void spoutDX9::SetMaxSenders(int maxSenders)
+void spoutDX11::SetMaxSenders(int maxSenders)
 {
 	sendernames.SetMaxSenders(maxSenders);
 }
@@ -824,7 +647,7 @@ void spoutDX9::SetMaxSenders(int maxSenders)
 //---------------------------------------------------------
 // Function: HoldFps
 // Frame rate control with desired frames per second.
-void spoutDX9::HoldFps(int fps)
+void spoutDX11::HoldFps(int fps)
 {
 	frame.HoldFps(fps);
 }
@@ -835,22 +658,23 @@ void spoutDX9::HoldFps(int fps)
 //
 
 //---------------------------------------------------------
-// Function: CreateSharedDX9Texture
+// Function: CreateSharedTexture
 // Create a shared DirectX9 texture
 // by giving it a sharehandle variable - dxShareHandle.
 // - for a SENDER   : the sharehandle is NULL and a new texture is created
 // - for a RECEIVER : the sharehandle is valid and a handle to the existing shared texture is created
-bool spoutDX9::CreateSharedDX9Texture(IDirect3DDevice9Ex* pDevice, unsigned int width, unsigned int height, D3DFORMAT format, LPDIRECT3DTEXTURE9 &dxTexture, HANDLE &dxShareHandle)
+bool spoutDX11::CreateSharedTexture(DX11Device* pDevice, unsigned int width, unsigned int height, D3DFORMAT format, DX11Texture* &dxTexture, HANDLE &dxShareHandle)
 {
 	if (!pDevice) {
-		SpoutLogError("spoutDX9::CreateSharedDX9Texture - NULL DX9 device");
+		SpoutLogError("spoutDX11::CreateSharedTexture - NULL device");
 		return false;
 	}
-	// printf("spoutDX9::CreateSharedDX9Texture(0x%7X, %d, %d, %d, 0x%.7X, 0x%.7X)\n", PtrToUint(pDevice), width, height, format, PtrToUint(dxTexture), LOWORD(dxShareHandle) );
+	// printf("spoutDX11::CreateSharedTexture(0x%7X, %d, %d, %d, 0x%.7X, 0x%.7X)\n", PtrToUint(pDevice), width, height, format, PtrToUint(dxTexture), LOWORD(dxShareHandle) );
 
 	if (dxTexture) dxTexture->Release();
+	dxTexture = nullptr; // nothing is left to release if the creation below fails
 
-	LPDIRECT3DTEXTURE9 pTexture = nullptr;
+	DX11Texture* pTexture = nullptr;
 	HANDLE dxHandle = dxShareHandle;
 
 	HRESULT res = pDevice->CreateTexture(width,
@@ -866,9 +690,9 @@ bool spoutDX9::CreateSharedDX9Texture(IDirect3DDevice9Ex* pDevice, unsigned int 
 	// USAGE, format and size for sender and receiver must all match
 	if (FAILED(res)) {
 		char tmp[256];
-		sprintf_s(tmp, 256, "spoutDX9::CreateSharedDX9Texture(0x%.7X, %d, %d, %d, 0x%.7X, 0x%.7X)\n", PtrToUint(pDevice), width, height, format, PtrToUint(pTexture), LOWORD(dxHandle));
+		sprintf_s(tmp, 256, "spoutDX11::CreateSharedTexture(0x%.7X, %d, %d, %d, 0x%.7X, 0x%.7X)\n", PtrToUint(pDevice), width, height, format, PtrToUint(pTexture), LOWORD(dxHandle));
 		strcat_s(tmp, 256, "Error");
-		// sprintf_s(tmp, 256, "spoutDX9::CreateSharedDX9Texture error %d (0x%.X) - ", LOWORD(res), LOWORD(res) );
+		// sprintf_s(tmp, 256, "spoutDX11::CreateSharedTexture error %d (0x%.X) - ", LOWORD(res), LOWORD(res) );
 		switch (res) {
 		case ERROR_INVALID_PARAMETER:
 			strcat_s(tmp, 256, "    ERROR_INVALID_PARAMETER");
@@ -894,11 +718,11 @@ bool spoutDX9::CreateSharedDX9Texture(IDirect3DDevice9Ex* pDevice, unsigned int 
 	dxTexture = pTexture;
 	dxShareHandle = dxHandle;
 
-	SpoutLogNotice("spoutDX9::CreateSharedDX9Texture %dx%d - format %d - handle 0x%.7X", width, height, (int)format, LOWORD(dxShareHandle));
+	SpoutLogNotice("spoutDX11::CreateSharedTexture %dx%d - format %d - handle 0x%.7X", width, height, (int)format, LOWORD(dxShareHandle));
 
 	return true;
 
-} // end CreateSharedDX9Texture
+} // end CreateSharedTexture
 
 
 
@@ -915,7 +739,7 @@ bool spoutDX9::CreateSharedDX9Texture(IDirect3DDevice9Ex* pDevice, unsigned int 
 // If the sender exists, test for size or format change
 //    o Re-create the class shared texture to the new size
 //    o Update the sender and class variables
-bool spoutDX9::CheckDX9sender(unsigned int width, unsigned int height, DWORD dwFormat)
+bool spoutDX11::CheckSender(unsigned int width, unsigned int height, DWORD dwFormat)
 {
 	if (width == 0 || height == 0)
 		return false;
@@ -929,7 +753,7 @@ bool spoutDX9::CheckDX9sender(unsigned int width, unsigned int height, DWORD dwF
 	if (!m_bSpoutInitialized) {
 
 		// Make sure DirectX is initialized
-		if (!OpenDirectX9())
+		if (!OpenDirectX())
 			return false;
 
 		// Save width and height to test for sender size changes
@@ -940,15 +764,16 @@ bool spoutDX9::CheckDX9sender(unsigned int width, unsigned int height, DWORD dwF
 		// Create a shared texture for the sender
 		// A sender creates a new texture with a new share handle
 		m_dxShareHandle = nullptr;
-		CreateSharedDX9Texture(m_pDevice, m_Width, m_Height, (D3DFORMAT)m_dwFormat, m_pSharedTexture, m_dxShareHandle);
+		if (!CreateSharedTexture(m_pDevice, m_Width, m_Height, (D3DFORMAT)m_dwFormat, m_pSharedTexture, m_dxShareHandle))
+			return false; // no texture to share, so no sender
 		// Create a sender using the DX11 shared texture handle (m_dxShareHandle)
 		// and specifying the same texture format
-		m_bSpoutInitialized = sendernames.CreateSender(m_SenderName, m_Width, m_Height, m_dxShareHandle, m_dwFormat);
+		m_bSpoutInitialized = sendernames.CreateSender(m_SenderName, m_Width, m_Height, m_dxShareHandle, (DX11UsingDirect3D9() ? m_dwFormat : (DWORD)DXGI_FORMAT_B8G8R8A8_UNORM));
 
 		// This could be a separate function SetHostPath
 		SharedTextureInfo info;
 		if (!sendernames.getSharedInfo(m_SenderName, &info)) {
-			SpoutLogWarning("spoutDX9::SetHostPath(%s) - could not get sender info", m_SenderName);
+			SpoutLogWarning("spoutDX11::SetHostPath(%s) - could not get sender info", m_SenderName);
 			// printf("spoutGL::SetHostPath(%s) - could not get sender info\n", m_SenderName);
 			return false;
 		}
@@ -957,7 +782,7 @@ bool spoutDX9::CheckDX9sender(unsigned int width, unsigned int height, DWORD dwF
 		// Description is defined as wide chars, but the path is stored as byte chars
 		strcpy_s((char*)info.description, 256, exepath);
 		if (!sendernames.setSharedInfo(m_SenderName, &info)) {
-			SpoutLogWarning("spoutDX9::SetHostPath(%s) - could not set sender info", m_SenderName);
+			SpoutLogWarning("spoutDX11::SetHostPath(%s) - could not set sender info", m_SenderName);
 		}
 
 		// Create a sender mutex for access to the shared texture
@@ -973,9 +798,9 @@ bool spoutDX9::CheckDX9sender(unsigned int width, unsigned int height, DWORD dwF
 		if (m_pSharedTexture) m_pSharedTexture->Release();
 		m_pSharedTexture = nullptr;
 		m_dxShareHandle = nullptr;
-		CreateSharedDX9Texture(m_pDevice, width, height, (D3DFORMAT)m_dwFormat, m_pSharedTexture, m_dxShareHandle);
+		CreateSharedTexture(m_pDevice, width, height, (D3DFORMAT)m_dwFormat, m_pSharedTexture, m_dxShareHandle);
 		// Update the sender and class variables
-		sendernames.UpdateSender(m_SenderName, width, height, m_dxShareHandle, dwFormat);
+		sendernames.UpdateSender(m_SenderName, width, height, m_dxShareHandle, (DX11UsingDirect3D9() ? m_dwFormat : (DWORD)DXGI_FORMAT_B8G8R8A8_UNORM));
 		m_Width = width;
 		m_Height = height;
 		m_dwFormat = dwFormat;
@@ -988,48 +813,15 @@ bool spoutDX9::CheckDX9sender(unsigned int width, unsigned int height, DWORD dwF
 
 //---------------------------------------------------------
 // Write to a DirectX9 system memory surface
-bool spoutDX9::WriteDX9memory(IDirect3DDevice9Ex* pDevice, LPDIRECT3DSURFACE9 source_surface, LPDIRECT3DTEXTURE9 dxTexture)
-{
-	IDirect3DSurface9* texture_surface = nullptr;
-	IDirect3DQuery9* pEventQuery = nullptr;
-	HRESULT hr = 0;
-	hr = dxTexture->GetSurfaceLevel(0, &texture_surface); // shared texture surface
-	if (SUCCEEDED(hr)) {
-		// UpdateSurface
-		// https://msdn.microsoft.com/en-us/library/windows/desktop/bb205857%28v=vs.85%29.aspx
-		//    The source surface must have been created with D3DPOOL_SYSTEMMEM.
-		//    The destination surface must have been created with D3DPOOL_DEFAULT.
-		//    Neither surface can be locked or holding an outstanding device context.
-		hr = pDevice->UpdateSurface(source_surface, NULL, texture_surface, NULL);
-		if (SUCCEEDED(hr)) {
-			// It is necessary to flush the command queue 
-			// or the data is not ready for the receiver to read.
-			// Adapted from : https://msdn.microsoft.com/en-us/library/windows/desktop/bb172234%28v=vs.85%29.aspx
-			// Also see : http://www.ogre3d.org/forums/viewtopic.php?f=5&t=50486
-			pDevice->CreateQuery(D3DQUERYTYPE_EVENT, &pEventQuery);
-			if (pEventQuery) {
-				pEventQuery->Issue(D3DISSUE_END);
-			for (int i = 0; i < 1000 && S_FALSE == pEventQuery->GetData(NULL, 0, D3DGETDATA_FLUSH); i++)
-				Sleep(0);
-			pEventQuery->Release(); // Must be released or causes a leak and reference count increment
-		}
-		return true;
-		}
-	}
 
-	SpoutLogError("spoutDX9::WriteDX9memory((0x%.7X), (0x%.7X), (0x%.7X) failed", PtrToUint(pDevice), PtrToUint(dxTexture), PtrToUint(source_surface) );
-
-	return false;
-
-} // end WriteDX9memory
 
 
 //---------------------------------------------------------
 // COPY FROM A GPU DX9 SURFACE TO THE SHARED DX9 TEXTURE
 // The source surface must have been created using the same device as the texture
-bool spoutDX9::WriteDX9surface(IDirect3DDevice9Ex* pDevice, LPDIRECT3DSURFACE9 surface, LPDIRECT3DTEXTURE9 dxTexture)
+bool spoutDX11::WriteSurface(DX11Device* pDevice, DX11Surface* surface, DX11Texture* dxTexture)
 {
-	IDirect3DSurface9* texture_surface = nullptr;
+	DX11Surface* texture_surface = nullptr;
 	HRESULT hr = dxTexture->GetSurfaceLevel(0, &texture_surface); // destination texture surface
 	if (SUCCEEDED(hr)) {
 		// StretchRect is a GPU copy
@@ -1039,7 +831,7 @@ bool spoutDX9::WriteDX9surface(IDirect3DDevice9Ex* pDevice, LPDIRECT3DSURFACE9 s
 			// or the data is not ready for the receiver to read.
 			// Adapted from : https://msdn.microsoft.com/en-us/library/windows/desktop/bb172234%28v=vs.85%29.aspx
 			// Also see : http://www.ogre3d.org/forums/viewtopic.php?f=5&t=50486
-			IDirect3DQuery9* pEventQuery = nullptr;
+			DX11Query* pEventQuery = nullptr;
 			pDevice->CreateQuery(D3DQUERYTYPE_EVENT, &pEventQuery) ;
 			if(pEventQuery) {
 				pEventQuery->Issue(D3DISSUE_END) ;
@@ -1047,8 +839,10 @@ bool spoutDX9::WriteDX9surface(IDirect3DDevice9Ex* pDevice, LPDIRECT3DSURFACE9 s
 					Sleep(0);
 				pEventQuery->Release(); // Must be released or causes a leak and reference count increment
 			}
+			texture_surface->Release(); // GetSurfaceLevel added a reference
 			return true;
 		}
+		texture_surface->Release();
 	}
 
 	return false;
@@ -1060,12 +854,12 @@ bool spoutDX9::WriteDX9surface(IDirect3DDevice9Ex* pDevice, LPDIRECT3DSURFACE9 s
 //	o Check for user sender selection
 //  o Receive texture details from the sender for write to the user texture
 //  o Retrieve width, height, format, share handle and texture pointer
-bool spoutDX9::ReceiveSenderData()
+bool spoutDX11::ReceiveSenderData()
 {
 	m_bUpdated = false;
 
 	// Make sure DirectX is initialized
-	if (!OpenDirectX9())
+	if (!OpenDirectX())
 		return false;
 
 	// Initialization is recorded in this class for sender or receiver
@@ -1159,7 +953,7 @@ bool spoutDX9::ReceiveSenderData()
 //
 // COPY FROM A SENDER'S SHARED TEXTURE TO A DX9 TEXTURE
 //
-bool spoutDX9::ReadDX9texture(IDirect3DDevice9Ex* pDevice, LPDIRECT3DTEXTURE9 &dxTexture)
+bool spoutDX11::ReadTexture(DX11Device* pDevice, DX11Texture* &dxTexture)
 {
 	if (!pDevice || m_Width == 0 || m_Height == 0 || !m_dxShareHandle)
 		return false;
@@ -1179,7 +973,7 @@ bool spoutDX9::ReadDX9texture(IDirect3DDevice9Ex* pDevice, LPDIRECT3DTEXTURE9 &d
 				dxTexture = nullptr;
 			}
 
-			bRet = CreateSharedDX9Texture(pDevice,
+			bRet = CreateSharedTexture(pDevice,
 				m_Width, m_Height,
 				(D3DFORMAT)m_dwFormat,
 				dxTexture,
@@ -1202,7 +996,7 @@ bool spoutDX9::ReadDX9texture(IDirect3DDevice9Ex* pDevice, LPDIRECT3DTEXTURE9 &d
 }
 
 // Create receiver resources for a new sender
-void spoutDX9::CreateReceiver(const char * SenderName, unsigned int width, unsigned int height, DWORD dwFormat)
+void spoutDX11::CreateReceiver(const char * SenderName, unsigned int width, unsigned int height, DWORD dwFormat)
 {
 	SpoutLogNotice("CreateReceiver(%s, %d x %d)", SenderName, width, height);
 
@@ -1235,7 +1029,7 @@ void spoutDX9::CreateReceiver(const char * SenderName, unsigned int width, unsig
 // Open dialog for the user to select a sender
 // Optional message argument
 //
-bool spoutDX9::SelectSenderPanel(const char* message)
+bool spoutDX11::SelectSenderPanel(const char* message)
 {
 	HANDLE hMutex1 = NULL;
 	HMODULE module = NULL;
@@ -1377,7 +1171,7 @@ bool spoutDX9::SelectSenderPanel(const char* message)
 //
 // Check whether SpoutPanel opened and return the new sender name
 //
-bool spoutDX9::CheckSpoutPanel(char *sendername, int maxchars)
+bool spoutDX11::CheckSpoutPanel(char *sendername, int maxchars)
 {
 	// If SpoutPanel has been activated, test if the user has clicked OK
 	if (m_bSpoutPanelOpened) { // User has activated spout panel

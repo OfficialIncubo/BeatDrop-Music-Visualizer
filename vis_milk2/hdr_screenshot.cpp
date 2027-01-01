@@ -198,7 +198,7 @@ HRESULT WriteUltraHdr(const wchar_t* path, Jpeg& base, Jpeg& gain)
 }
 }
 
-HRESULT SaveHdrScreenshotJpeg(IDirect3DDevice9* device, IDirect3DSurface9* source,
+HRESULT SaveHdrScreenshotJpeg(DX11Device* device, DX11Surface* source,
                               float paperWhite, const wchar_t* path)
 {
     if (!device || !source || !path || !(paperWhite > 0) || !std::isfinite(paperWhite)) return E_INVALIDARG;
@@ -224,7 +224,7 @@ HRESULT SaveHdrScreenshotJpeg(IDirect3DDevice9* device, IDirect3DSurface9* sourc
         std::array<float, 1024> pq;
         for (unsigned i = 0; i < pq.size(); ++i) pq[i] = DecodePq(i, paperWhite);
 
-        ComPtr<IDirect3DSurface9> readback;
+        ComPtr<DX11Surface> readback;
         if (FAILED(hr = device->CreateOffscreenPlainSurface(desc.Width, desc.Height, desc.Format,
                                                            D3DPOOL_SYSTEMMEM, &readback, nullptr)) ||
             FAILED(hr = device->GetRenderTargetData(source, readback.Get()))) return hr;

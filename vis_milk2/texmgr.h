@@ -35,7 +35,7 @@ OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #ifdef _DEBUG
     #define D3D_DEBUG_INFO  // declare this before including d3d9.h
 #endif
-#include <d3d9.h>
+#include "dx11/dx11gfx.h"
 #include "../ns-eel2-shim/ns-eel.h" //Use projectM-eval library. Thanks, Kai Blaschke (CodAv)!
 #include "md_defines.h"
 
@@ -63,7 +63,7 @@ class MediaTexture;
 
 typedef struct
 {
-	LPDIRECT3DTEXTURE9     pSurface;
+	DX11Texture*     pSurface;
 	MediaTexture*          pMedia;
 	int                    img_w, img_h;
     /*
@@ -101,7 +101,7 @@ public:
 	~texmgr();
 
 	// members
-	void Init(LPDIRECT3DDEVICE9EX lpDD);           // DirectDraw object
+	void Init(DX11Device* lpDD);           // DirectDraw object
 	int  LoadTex(wchar_t *szFilename, int iSlot, char *szInitCode, char *szCode, float time, int frame, unsigned int ck);
 	bool UpdateTex(int iSlot, float time, bool* shouldKill);
 	void KillTex(int iSlot);
@@ -121,7 +121,7 @@ protected:
 	void StripLinefeedCharsAndComments(char *src, char *dest);
 
 	// data
-	LPDIRECT3DDEVICE9EX m_lpDD;					
+	DX11Device* m_lpDD;					
 };
 
 #endif

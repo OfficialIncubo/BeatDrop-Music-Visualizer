@@ -53,9 +53,9 @@ namespace
     class ScopedTextureAddress
     {
     public:
-        explicit ScopedTextureAddress(IDirect3DDevice9* device) : m_device(device) {}
+        explicit ScopedTextureAddress(DX11Device* device) : m_device(device) {}
 
-        ScopedTextureAddress(IDirect3DDevice9* device, double x, double y, bool enabled = true)
+        ScopedTextureAddress(DX11Device* device, double x, double y, bool enabled = true)
             : ScopedTextureAddress(device)
         {
             if (enabled && (x != -1.0 || y != -1.0))
@@ -104,7 +104,7 @@ namespace
             return D3DTADDRESS_CLAMP;
         }
 
-        static void SetAxes(IDirect3DDevice9* device, double x, double y)
+        static void SetAxes(DX11Device* device, double x, double y)
         {
             if (x != -1.0)
                 device->SetSamplerState(0, D3DSAMP_ADDRESSU, Address(x));
@@ -112,8 +112,8 @@ namespace
                 device->SetSamplerState(0, D3DSAMP_ADDRESSV, Address(y));
         }
 
-        IDirect3DDevice9* m_device;
-        IDirect3DStateBlock9* m_previous = nullptr;
+        DX11Device* m_device;
+        DX11StateBlock* m_previous = nullptr;
     };
 }
 
@@ -323,7 +323,7 @@ bool CPlugin::RenderStringToTitleTexture()	// m_szSongMessage
 	if (m_supertext.szTextW[0]==0)
 		return false;
 
-    LPDIRECT3DDEVICE9 lpDevice = GetDevice();
+    DX11Device* lpDevice = GetDevice();
     if (!lpDevice)
         return false;
 
@@ -331,7 +331,7 @@ bool CPlugin::RenderStringToTitleTexture()	// m_szSongMessage
 	lstrcpynW(szTextToDraw, m_supertext.szTextW, _countof(szTextToDraw));
 
     // Remember the original backbuffer and zbuffer
-    LPDIRECT3DSURFACE9 pBackBuffer=NULL;//, pZBuffer=NULL;
+    DX11Surface* pBackBuffer=NULL;//, pZBuffer=NULL;
     lpDevice->GetRenderTarget( 0, &pBackBuffer );
     //lpDevice->GetDepthStencilSurface( &pZBuffer );
 
@@ -339,7 +339,7 @@ bool CPlugin::RenderStringToTitleTexture()	// m_szSongMessage
     {
 	    lpDevice->SetTexture(0, NULL);
 
-        IDirect3DSurface9* pNewTarget = NULL;
+        DX11Surface* pNewTarget = NULL;
         if (m_lpDDSTitle->GetSurfaceLevel(0, &pNewTarget) != D3D_OK)
         {
             SafeRelease(pBackBuffer);
@@ -405,7 +405,7 @@ bool CPlugin::RenderStringToTitleTexture()	// m_szSongMessage
         // custom msg -> pick font to use that will best fill the texture
 
         HFONT gdi_font = NULL;
-        LPD3DXFONT d3dx_font = NULL;
+        DX11Font* d3dx_font = NULL;
 
         int lo = 0;
 	    int hi = sizeof(g_title_font_sizes)/sizeof(int) - 1;
@@ -428,7 +428,7 @@ bool CPlugin::RenderStringToTitleTexture()	// m_szSongMessage
             if (gdi_font)
             {
                 // create new d3dx font at 'mid' size:
-                if (D3DXCreateFontW(
+                if (DX11CreateFontW(
 					    lpDevice,
 						g_title_font_sizes[mid],
 						0,
@@ -490,7 +490,7 @@ bool CPlugin::RenderStringToTitleTexture()	// m_szSongMessage
         std::wstring secondLine = m_supertext.szTextLine2W;
         const bool separateMetadata = m_supertext.bSongTitleTwoLines && !secondLine.empty();
         const UINT titleFlags = DT_SINGLELINE | DT_NOPREFIX;
-        auto measureLine = [&](LPD3DXFONT font, const std::wstring& line, int& width)
+        auto measureLine = [&](DX11Font* font, const std::wstring& line, int& width)
         {
             RECT measured = rect;
             const int height = BeatDropText::Draw(font, line.c_str(), -1, &measured,
@@ -499,18 +499,18 @@ bool CPlugin::RenderStringToTitleTexture()	// m_szSongMessage
             return height;
         };
 
-        LPD3DXFONT firstFont = m_d3dx_title_font_doublesize;
-        LPD3DXFONT secondFont = firstFont;
-        BeatDropText::ComPtr<ID3DXFont> smallerTitleFont;
-        BeatDropText::ComPtr<ID3DXFont> fittedFirstFont;
-        BeatDropText::ComPtr<ID3DXFont> fittedSecondFont;
+        DX11Font* firstFont = m_d3dx_title_font_doublesize;
+        DX11Font* secondFont = firstFont;
+        BeatDropText::ComPtr<DX11Font> smallerTitleFont;
+        BeatDropText::ComPtr<DX11Font> fittedFirstFont;
+        BeatDropText::ComPtr<DX11Font> fittedSecondFont;
         D3DXFONT_DESCW fontDesc = {};
         const bool hasFontDesc = SUCCEEDED(firstFont->GetDescW(&fontDesc));
         if (separateMetadata && hasFontDesc)
         {
             D3DXFONT_DESCW titleDesc = fontDesc;
             titleDesc.Height = (std::max)(1, (titleDesc.Height * 2 + 2) / 3);
-            if (SUCCEEDED(D3DXCreateFontIndirectW(lpDevice, &titleDesc, &smallerTitleFont.p)))
+            if (SUCCEEDED(DX11CreateFontIndirectW(lpDevice, &titleDesc, &smallerTitleFont.p)))
                 secondFont = smallerTitleFont.p;
         }
         else if (!separateMetadata)
@@ -565,9 +565,9 @@ bool CPlugin::RenderStringToTitleTexture()	// m_szSongMessage
             D3DXFONT_DESCW secondDesc = fontDesc;
             if (separateMetadata)
                 secondDesc.Height = (std::max)(1, (fontDesc.Height * 2 + 2) / 3);
-            if (SUCCEEDED(D3DXCreateFontIndirectW(lpDevice, &fontDesc, &fittedFirstFont.p)) &&
+            if (SUCCEEDED(DX11CreateFontIndirectW(lpDevice, &fontDesc, &fittedFirstFont.p)) &&
                 (secondLine.empty() ||
-                 SUCCEEDED(D3DXCreateFontIndirectW(lpDevice, &secondDesc, &fittedSecondFont.p))))
+                 SUCCEEDED(DX11CreateFontIndirectW(lpDevice, &secondDesc, &fittedSecondFont.p))))
             {
                 firstFont = fittedFirstFont.p;
                 secondFont = fittedSecondFont.p;
@@ -576,7 +576,7 @@ bool CPlugin::RenderStringToTitleTexture()	// m_szSongMessage
 
         // Fit display copies only. Rebuilding the texture must use the original
         // metadata, and an ellipsis must never leave half a surrogate pair.
-        auto fitLine = [&](LPD3DXFONT font, std::wstring& line)
+        auto fitLine = [&](DX11Font* font, std::wstring& line)
         {
             int measuredWidth = 0;
             int height = measureLine(font, line, measuredWidth);
@@ -1008,8 +1008,8 @@ void CPlugin::RunPerFrameEquations(int code)
 
 namespace
 {
-HRESULT GetTransitionTarget(IDirect3DDevice9* device, const D3DSURFACE_DESC& desc,
-                            IDirect3DTexture9*& texture, IDirect3DSurface9** surface)
+HRESULT GetTransitionTarget(DX11Device* device, const D3DSURFACE_DESC& desc,
+                            DX11Texture*& texture, DX11Surface** surface)
 {
     D3DSURFACE_DESC existing = {};
     if (texture && (FAILED(texture->GetLevelDesc(0, &existing)) ||
@@ -1027,20 +1027,20 @@ HRESULT GetTransitionTarget(IDirect3DDevice9* device, const D3DSURFACE_DESC& des
     return texture->GetSurfaceLevel(0, surface);
 }
 
-bool BindDirectTransitionTarget(IDirect3DDevice9* device, IDirect3DSurface9* display,
-                                IDirect3DTexture9*& texture)
+bool BindDirectTransitionTarget(DX11Device* device, DX11Surface* display,
+                                DX11Texture*& texture)
 {
     D3DSURFACE_DESC desc{};
-    BeatDropText::ComPtr<IDirect3DSurface9> surface;
+    BeatDropText::ComPtr<DX11Surface> surface;
     return SUCCEEDED(display->GetDesc(&desc)) && desc.MultiSampleType == D3DMULTISAMPLE_NONE &&
         SUCCEEDED(GetTransitionTarget(device, desc, texture, &surface.p)) &&
         SUCCEEDED(device->SetRenderTarget(0, surface.p));
 }
 
-HRESULT CopyTransitionTarget(IDirect3DDevice9* device, IDirect3DSurface9* source,
-                             const D3DSURFACE_DESC& desc, IDirect3DTexture9*& destination)
+HRESULT CopyTransitionTarget(DX11Device* device, DX11Surface* source,
+                             const D3DSURFACE_DESC& desc, DX11Texture*& destination)
 {
-    BeatDropText::ComPtr<IDirect3DSurface9> surface;
+    BeatDropText::ComPtr<DX11Surface> surface;
     const HRESULT result = GetTransitionTarget(device, desc, destination, &surface.p);
     return FAILED(result) ? result : device->StretchRect(source, nullptr, surface.p, nullptr, D3DTEXF_NONE);
 }
@@ -1049,9 +1049,9 @@ HRESULT CopyTransitionTarget(IDirect3DDevice9* device, IDirect3DSurface9* source
 
 namespace
 {
-bool CloneTransitionFeedback(IDirect3DDevice9* device, IDirect3DTexture9* source, IDirect3DTexture9*& destination)
+bool CloneTransitionFeedback(DX11Device* device, DX11Texture* source, DX11Texture*& destination)
 {
-    BeatDropText::ComPtr<IDirect3DSurface9> surface;
+    BeatDropText::ComPtr<DX11Surface> surface;
     D3DSURFACE_DESC desc = {};
     return source && SUCCEEDED(source->GetSurfaceLevel(0, &surface.p)) &&
         SUCCEEDED(surface.p->GetDesc(&desc)) &&
@@ -1059,7 +1059,7 @@ bool CloneTransitionFeedback(IDirect3DDevice9* device, IDirect3DTexture9* source
 }
 }
 
-void CPlugin::PrepareTransitionFeedback(IDirect3DDevice9* device)
+void CPlugin::PrepareTransitionFeedback(DX11Device* device)
 {
     m_transitionFeedbackReady = false;
     for (int i = 0; i < 2; ++i)
@@ -1125,9 +1125,9 @@ void CPlugin::EndCustomTransition()
     m_transitionCenteredShape.reset();
 }
 
-bool CPlugin::RenderOutgoingPreset(IDirect3DDevice9* device, int redraw, float delta)
+bool CPlugin::RenderOutgoingPreset(DX11Device* device, int redraw, float delta)
 {
-    BeatDropText::ComPtr<IDirect3DSurface9> target;
+    BeatDropText::ComPtr<DX11Surface> target;
     if (FAILED(device->GetRenderTarget(0, &target.p)))
         return false;
 
@@ -1187,7 +1187,7 @@ bool CPlugin::RenderOutgoingPreset(IDirect3DDevice9* device, int redraw, float d
         return rendered && SUCCEEDED(restored);
     }
 
-    BeatDropText::ComPtr<IDirect3DSurface9> composed;
+    BeatDropText::ComPtr<DX11Surface> composed;
     D3DSURFACE_DESC desc = {};
     const bool captured = rendered && SUCCEEDED(device->GetRenderTarget(0, &composed.p)) &&
         SUCCEEDED(composed.p->GetDesc(&desc)) &&
@@ -1219,15 +1219,15 @@ void CPlugin::UpdateCustomTransition()
         EndCustomTransition();
 }
 
-void CPlugin::RenderCustomTransition(IDirect3DDevice9* device, bool incomingDirect)
+void CPlugin::RenderCustomTransition(DX11Device* device, bool incomingDirect)
 {
-    BeatDropText::ComPtr<IDirect3DSurface9> current;
+    BeatDropText::ComPtr<DX11Surface> current;
     const auto fail = [&]() {
         // With direct rendering the display hasn't received the incoming
         // frame yet. Present it unblended if the transition pass fails.
         bool showingCurrent = !incomingDirect;
         if (incomingDirect && current.p) {
-            BeatDropText::ComPtr<IDirect3DSurface9> incoming;
+            BeatDropText::ComPtr<DX11Surface> incoming;
             showingCurrent = SUCCEEDED(m_transitionNew.p->GetSurfaceLevel(0, &incoming.p)) &&
                 SUCCEEDED(device->StretchRect(incoming.p, nullptr, current.p, nullptr, D3DTEXF_NONE));
         }
@@ -1262,7 +1262,7 @@ void CPlugin::RenderCustomTransition(IDirect3DDevice9* device, bool incomingDire
     const float logarithmicProgress = log10f(1.0f + 9.0f * boundedProgress);
     const float exponentialProgress = (powf(10.0f, boundedProgress) - 1.0f) / 9.0f;
     const float width = static_cast<float>(desc.Width), height = static_cast<float>(desc.Height);
-    const D3DXVECTOR4 uniforms[] = {
+    const DX11Vector4 uniforms[] = {
         {width, height, 1.0f / width, 1.0f / height},
         {progress, (1.0f - cosf(3.14159265359f * progress)) * 0.5f,
             bicubicProgress, m_transitionDuration},
@@ -1315,7 +1315,7 @@ void CPlugin::ScalePresetWaveform()
     }
 }
 
-bool CPlugin::RenderPresetScene(IDirect3DDevice9* lpDevice, int bRedraw, float fDeltaT,
+bool CPlugin::RenderPresetScene(DX11Device* lpDevice, int bRedraw, float fDeltaT,
                                 bool deferHighlights, bool& highlightsExpanded)
 {
     bool bOldPresetUsesWarpShader = (m_pOldState->m_nWarpPSVersion > 0);
@@ -1335,7 +1335,7 @@ bool CPlugin::RenderPresetScene(IDirect3DDevice9* lpDevice, int bRedraw, float f
 	//m_lpDD->RestoreAllSurfaces();
 
     // Remember the original backbuffer and zbuffer
-    BeatDropText::ComPtr<IDirect3DSurface9> pBackBuffer;
+    BeatDropText::ComPtr<DX11Surface> pBackBuffer;
     if (FAILED(lpDevice->GetRenderTarget(0, &pBackBuffer.p)))
         return false;
     //lpDevice->GetDepthStencilSurface( &pZBuffer );
@@ -1407,7 +1407,7 @@ bool CPlugin::RenderPresetScene(IDirect3DDevice9* lpDevice, int bRedraw, float f
     {
 	    lpDevice->SetTexture(0, NULL);
 
-        IDirect3DSurface9* pNewTarget = NULL;
+        DX11Surface* pNewTarget = NULL;
         if (m_lpVS[0]->GetSurfaceLevel(0, &pNewTarget) != D3D_OK)
             return false;
         lpDevice->SetRenderTarget(0, pNewTarget );
@@ -1426,7 +1426,7 @@ bool CPlugin::RenderPresetScene(IDirect3DDevice9* lpDevice, int bRedraw, float f
     // on first frame, clear OLD VS.
     if (m_nFramesSinceResize == 0)
     {
-        IDirect3DSurface9* pNewTarget = NULL;
+        DX11Surface* pNewTarget = NULL;
         if (m_lpVS[0]->GetSurfaceLevel(0, &pNewTarget) != D3D_OK)
             return false;
         lpDevice->SetRenderTarget(0, pNewTarget );
@@ -1458,7 +1458,7 @@ bool CPlugin::RenderPresetScene(IDirect3DDevice9* lpDevice, int bRedraw, float f
 
     // set up to render [from VS0] to VS1.
     {
-        IDirect3DSurface9* pNewTarget = NULL;
+        DX11Surface* pNewTarget = NULL;
         if (m_lpVS[1]->GetSurfaceLevel(0, &pNewTarget) != D3D_OK)
             return false;
         lpDevice->SetRenderTarget(0, pNewTarget );
@@ -1552,8 +1552,8 @@ bool CPlugin::RenderPresetScene(IDirect3DDevice9* lpDevice, int bRedraw, float f
     if (!bRedraw)
         UpdateShapeTextureCaptures(lpDevice);
 
-    IDirect3DTexture9* cleanFeedback = m_lpVS[1];
-    IDirect3DTexture9* cleanInput = m_lpVS[0];
+    DX11Texture* cleanFeedback = m_lpVS[1];
+    DX11Texture* cleanInput = m_lpVS[0];
     bool webcamDisplayPass = false;
     // Compiled sampler bindings tell us whether changing the warp input can
     // affect its output. Procedural warps need no camera or baseline replay:
@@ -1571,7 +1571,7 @@ bool CPlugin::RenderPresetScene(IDirect3DDevice9* lpDevice, int bRedraw, float f
     if (m_webcam.GetMode() == BeatDropWebcam::Deep && cameraAffectsWarp &&
         m_webcam.PrepareDeepInput(lpDevice, cleanFeedback, m_fWebcamDeepOpacity))
     {
-        IDirect3DSurface9* cameraTarget = nullptr;
+        DX11Surface* cameraTarget = nullptr;
         if (SUCCEEDED(m_webcam.GetDeepOutput()->GetSurfaceLevel(0, &cameraTarget)))
         {
             for (DWORD stage = 0; stage < 16; ++stage) lpDevice->SetTexture(stage, nullptr);
@@ -1584,8 +1584,8 @@ bool CPlugin::RenderPresetScene(IDirect3DDevice9* lpDevice, int bRedraw, float f
                 // Measure the warp shader's output with black input as well.
                 // Procedural shader color must not be added a second time with
                 // the camera pass (even shaders that never sample sampler_main).
-                IDirect3DSurface9* blackInput = nullptr;
-                IDirect3DSurface9* baselineTarget = nullptr;
+                DX11Surface* blackInput = nullptr;
+                DX11Surface* baselineTarget = nullptr;
                 bool baselineReady = false;
                 for (DWORD stage = 0; stage < 16; ++stage) lpDevice->SetTexture(stage, nullptr);
                 if (SUCCEEDED(m_webcam.GetDeepInput()->GetSurfaceLevel(0, &blackInput)) &&
@@ -1715,7 +1715,7 @@ bool CPlugin::RenderFrame(int bRedraw)
 	if (bRedraw)
     {
 	    // pre-un-flip buffers, so we are redoing the same work as we did last frame...
-	    IDirect3DTexture9* pTemp = m_lpVS[0];
+	    DX11Texture* pTemp = m_lpVS[0];
 	    m_lpVS[0] = m_lpVS[1];
 	    m_lpVS[1] = pTemp;
     }
@@ -1735,7 +1735,7 @@ bool CPlugin::RenderFrame(int bRedraw)
 
     if (!bRedraw)
     {
-        m_rand_frame = D3DXVECTOR4(FRAND, FRAND, FRAND, FRAND);
+        m_rand_frame = DX11Vector4(FRAND, FRAND, FRAND, FRAND);
 
 	    // randomly change the preset, if it's time
 	    if (m_fNextPresetTime < GetTime())
@@ -1810,7 +1810,7 @@ bool CPlugin::RenderFrame(int bRedraw)
 
     }
 
-    IDirect3DDevice9* lpDevice = GetDevice();
+    DX11Device* lpDevice = GetDevice();
     if (!lpDevice)
         return false;
 
@@ -1845,7 +1845,7 @@ bool CPlugin::RenderFrame(int bRedraw)
         ScalePresetWaveform();
     // The HDR legacy compositor owns the display target. Only redirect
     // HDR scenes that can finish with the shader compositor alone.
-    BeatDropText::ComPtr<IDirect3DSurface9> transitionDisplay;
+    BeatDropText::ComPtr<DX11Surface> transitionDisplay;
     const bool incomingDirect = m_activeTransition &&
         (!m_hdr.Active() || (!m_pState->m_bBlending && m_pState->m_nCompPSVersion > 0)) &&
         SUCCEEDED(lpDevice->GetRenderTarget(0, &transitionDisplay.p)) &&
@@ -1896,7 +1896,7 @@ bool CPlugin::RenderFrame(int bRedraw)
     if (m_hdr.Active()) m_hdr.CaptureExports(lpDevice, m_hdrScreenshotRequested);
 
 	// flip buffers
-	IDirect3DTexture9* pTemp = m_lpVS[0];
+	DX11Texture* pTemp = m_lpVS[0];
 	m_lpVS[0] = m_lpVS[1];
 	m_lpVS[1] = pTemp;
 
@@ -1913,7 +1913,7 @@ void CPlugin::SendSpoutFrame(bool hdrFrame)
 
     // Use the export captured before display highlight expansion for HDR.
     // An unavailable HDR export makes this frame ineligible for sharing.
-    BeatDropText::ComPtr<IDirect3DSurface9> frame;
+    BeatDropText::ComPtr<DX11Surface> frame;
     if (hdrFrame)
     {
         if (!m_hdr.GetSpoutExport(&frame.p))
@@ -1928,7 +1928,7 @@ void CPlugin::SendSpoutFrame(bool hdrFrame)
     if (!bInitialized && !OpenSender(desc.Width, desc.Height))
         return;
 
-    spoutsender.SendDX9surface(frame.p, true);
+    spoutsender.SendSurface(frame.p, true);
 }
 
 void CPlugin::DrawMotionVectors()
@@ -1937,7 +1937,7 @@ void CPlugin::DrawMotionVectors()
 	if ((float)*m_pState->var_pf_mv_a >= 0.001f)
 	{
         //-------------------------------------------------------
-        LPDIRECT3DDEVICE9 lpDevice = GetDevice();
+        DX11Device* lpDevice = GetDevice();
         if (!lpDevice)
             return;
 
@@ -2292,7 +2292,7 @@ void CPlugin::BlurPasses()
         // New: Match sampler_main in ApplyShaderParams. The warp target is still
         // missing the shapes and waves that will be drawn later in this frame.
 
-        LPDIRECT3DDEVICE9 lpDevice = GetDevice();
+        DX11Device* lpDevice = GetDevice();
         if (!lpDevice)
             return;
 
@@ -2300,7 +2300,7 @@ void CPlugin::BlurPasses()
         if (passes==0)
             return;
 
-        BeatDropText::ComPtr<IDirect3DSurface9> backBuffer;
+        BeatDropText::ComPtr<DX11Surface> backBuffer;
         if (FAILED(lpDevice->GetRenderTarget(0, &backBuffer.p)))
             return;
 
@@ -2360,7 +2360,7 @@ void CPlugin::BlurPasses()
         for (i=0; i<passes; i++)
         {
             // hook up correct render target
-            BeatDropText::ComPtr<IDirect3DSurface9> target;
+            BeatDropText::ComPtr<DX11Surface> target;
             if (FAILED(m_lpBlur[i]->GetSurfaceLevel(0, &target.p)) ||
                 FAILED(lpDevice->SetRenderTarget(0, target.p)))
                 break;
@@ -2372,12 +2372,12 @@ void CPlugin::BlurPasses()
             lpDevice->SetPixelShader (m_BlurShaders[i%2].ps.ptr);
 
             // set constants
-            LPD3DXCONSTANTTABLE pCT = m_BlurShaders[i%2].ps.CT;
+            DX11ConstantTable* pCT = m_BlurShaders[i%2].ps.CT;
             D3DXHANDLE* h = m_BlurShaders[i%2].ps.params.const_handles;
 
             int srcw = (i==0) ? m_nTexSizeX : m_nBlurTexW[i-1];
             int srch = (i==0) ? m_nTexSizeY : m_nBlurTexH[i-1];
-            D3DXVECTOR4 srctexsize = D3DXVECTOR4( (float)srcw, (float)srch, 1.0f/(float)srcw, 1.0f/(float)srch );
+            DX11Vector4 srctexsize = DX11Vector4( (float)srcw, (float)srch, 1.0f/(float)srcw, 1.0f/(float)srch );
 
             float fscale_now = fscale[i/2];
             float fbias_now  = fbias[i/2];
@@ -2402,9 +2402,9 @@ void CPlugin::BlurPasses()
                 //float4 _c3; // scale, bias, w_div, 0
                 //-------------------------------------
                 if (h[0]) pCT->SetVector( lpDevice, h[0], &srctexsize );
-                if (h[1]) pCT->SetVector( lpDevice, h[1], &D3DXVECTOR4( w1,w2,w3,w4 ));
-                if (h[2]) pCT->SetVector( lpDevice, h[2], &D3DXVECTOR4( d1,d2,d3,d4 ));
-                if (h[3]) pCT->SetVector( lpDevice, h[3], &D3DXVECTOR4( fscale_now,fbias_now,w_div,0));
+                if (h[1]) pCT->SetVector( lpDevice, h[1], &DX11Vector4( w1,w2,w3,w4 ));
+                if (h[2]) pCT->SetVector( lpDevice, h[2], &DX11Vector4( d1,d2,d3,d4 ));
+                if (h[3]) pCT->SetVector( lpDevice, h[3], &DX11Vector4( fscale_now,fbias_now,w_div,0));
             }
             else
             {
@@ -2421,15 +2421,15 @@ void CPlugin::BlurPasses()
                 //float4 _c6; // w_div, edge_darken_c1, edge_darken_c2, edge_darken_c3
                 //-------------------------------------
                 if (h[0]) pCT->SetVector( lpDevice, h[0], &srctexsize );
-                if (h[5]) pCT->SetVector( lpDevice, h[5], &D3DXVECTOR4( w1,w2,d1,d2 ));
+                if (h[5]) pCT->SetVector( lpDevice, h[5], &DX11Vector4( w1,w2,d1,d2 ));
                 if (h[6])
                 {
                     // note: only do this first time; if you do it many times,
                     // then the super-blurred levels will have big black lines along the top & left sides.
                     if (i==1)
-                        pCT->SetVector( lpDevice, h[6], &D3DXVECTOR4( w_div,(1-edge_darken),edge_darken,5.0f )); //darken edges
+                        pCT->SetVector( lpDevice, h[6], &DX11Vector4( w_div,(1-edge_darken),edge_darken,5.0f )); //darken edges
                     else
-                        pCT->SetVector( lpDevice, h[6], &D3DXVECTOR4( w_div,1.0f,0.0f,5.0f )); // don't darken
+                        pCT->SetVector( lpDevice, h[6], &DX11Vector4( w_div,1.0f,0.0f,5.0f )); // don't darken
                 }
             }
 
@@ -2698,7 +2698,7 @@ void CPlugin::WarpedBlit_NoShaders(int nPass, bool bAlphaBlend, bool bFlipAlpha,
 {
 	MungeFPCW(NULL);	// puts us in single-precision mode & disables exceptions
 
-    LPDIRECT3DDEVICE9 lpDevice = GetDevice();
+    DX11Device* lpDevice = GetDevice();
     if (!lpDevice)
         return;
 
@@ -2933,7 +2933,7 @@ void CPlugin::WarpedBlit_Shaders(int nPass, bool bAlphaBlend, bool bFlipAlpha, b
 
 	MungeFPCW(NULL);	// puts us in single-precision mode & disables exceptions
 
-    LPDIRECT3DDEVICE9 lpDevice = GetDevice();
+    DX11Device* lpDevice = GetDevice();
     if (!lpDevice)
         return;
 
@@ -3051,21 +3051,24 @@ void CPlugin::WarpedBlit_Shaders(int nPass, bool bAlphaBlend, bool bFlipAlpha, b
     RestoreShaderParams();
 }
 
-static bool CopyShapeFeedback(IDirect3DDevice9* device, IDirect3DTexture9* feedback,
-                              IDirect3DSurface9* destination, const D3DSURFACE_DESC& desc,
+static bool CopyShapeFeedback(DX11Device* device, DX11Texture* feedback,
+                              DX11Surface* destination, const D3DSURFACE_DESC& desc,
                               float centerX, float centerY)
 {
-    BeatDropText::ComPtr<IDirect3DSurface9> original;
-    BeatDropText::ComPtr<IDirect3DStateBlock9> state;
-    BeatDropText::ComPtr<IDirect3DPixelShader9> shader;
+    BeatDropText::ComPtr<DX11Surface> original;
+    BeatDropText::ComPtr<DX11StateBlock> state;
+    BeatDropText::ComPtr<DX11PixelShader> shader;
     if (FAILED(device->GetRenderTarget(0, &original.p)) ||
         FAILED(device->CreateStateBlock(D3DSBT_ALL, &state.p)) ||
         FAILED(state.p->Capture()))
         return false;
 
-    // Fixed-function sampling clamps floating-point color. Use a precompiled
-    // tex2D(s0, uv) shader for floating-point feedback.
-    if (desc.Format == D3DFMT_A16B16G16R16F || desc.Format == D3DFMT_A32B32G32R32F)
+    // On Direct3D 9, fixed-function sampling clamps floating-point color. Use a
+    // precompiled tex2D(s0, uv) shader for floating-point feedback there; on
+    // Direct3D 11 the generated fixed-function pixel shader already samples
+    // FP16/FP32 without clamping and is cached by the device.
+    if (DX11UsingDirect3D9() &&
+        (desc.Format == D3DFMT_A16B16G16R16F || desc.Format == D3DFMT_A32B32G32R32F))
     {
         static constexpr DWORD copyCode[] = {
             0xffff0300, // ps_3_0
@@ -3133,7 +3136,7 @@ static bool CopyShapeFeedback(IDirect3DDevice9* device, IDirect3DTexture9* feedb
 
 void CPlugin::DrawCustomShapes(bool background)
 {
-    LPDIRECT3DDEVICE9 lpDevice = GetDevice();
+    DX11Device* lpDevice = GetDevice();
     if (!lpDevice)
         return;
 
@@ -3357,7 +3360,7 @@ void CPlugin::DrawCustomShapes(bool background)
 	lpDevice->SetRenderState(D3DRS_DESTBLEND, D3DBLEND_INVSRCALPHA);
 }
 
-void CPlugin::UpdateShapeTextureCaptures(IDirect3DDevice9* device)
+void CPlugin::UpdateShapeTextureCaptures(DX11Device* device)
 {
     const bool refreshHeldTextures = m_shapeTextureMidpointPending &&
         GetTime() - m_pState->m_fBlendStartTime >= m_pState->m_fBlendDuration * 0.5f;
@@ -3386,9 +3389,9 @@ void CPlugin::UpdateShapeTextureCaptures(IDirect3DDevice9* device)
     if (FAILED(m_lpVS[1]->GetLevelDesc(0, &desc)))
         return;
 
-    auto updateTexture = [&](std::shared_ptr<IDirect3DTexture9>& texture, float x, float y) {
-        BeatDropText::ComPtr<IDirect3DTexture9> replacement;
-        IDirect3DTexture9* target = texture.get();
+    auto updateTexture = [&](std::shared_ptr<DX11Texture>& texture, float x, float y) {
+        BeatDropText::ComPtr<DX11Texture> replacement;
+        DX11Texture* target = texture.get();
         if (!target || texture.use_count() > 1)
         {
             if (FAILED(device->CreateTexture(desc.Width, desc.Height, 1, D3DUSAGE_RENDERTARGET,
@@ -3397,7 +3400,7 @@ void CPlugin::UpdateShapeTextureCaptures(IDirect3DDevice9* device)
             target = replacement.p;
         }
 
-        BeatDropText::ComPtr<IDirect3DSurface9> surface;
+        BeatDropText::ComPtr<DX11Surface> surface;
         if (FAILED(target->GetSurfaceLevel(0, &surface.p)) ||
             !CopyShapeFeedback(device, m_lpVS[1], surface.p, desc, x, y))
             return false;
@@ -3406,7 +3409,7 @@ void CPlugin::UpdateShapeTextureCaptures(IDirect3DDevice9* device)
         {
             try
             {
-                texture.reset(std::exchange(replacement.p, nullptr), [](IDirect3DTexture9* value) {
+                texture.reset(std::exchange(replacement.p, nullptr), [](DX11Texture* value) {
                     value->Release();
                 });
             }
@@ -3548,7 +3551,7 @@ int SmoothWave(WFVERTEX* vi, int nVertsIn, WFVERTEX* vo)
 
 void CPlugin::DrawCustomWaves(bool background, bool publishWaveValues)
 {
-    LPDIRECT3DDEVICE9 lpDevice = GetDevice();
+    DX11Device* lpDevice = GetDevice();
     if (!lpDevice)
         return;
 
@@ -3785,7 +3788,7 @@ void CPlugin::DrawCustomWaves(bool background, bool publishWaveValues)
 
 void CPlugin::DrawWave(float *fL, float *fR)
 {
-    LPDIRECT3DDEVICE9 lpDevice = GetDevice();
+    DX11Device* lpDevice = GetDevice();
     if (!lpDevice)
         return;
 
@@ -5273,7 +5276,7 @@ SKIP_DRAW_WAVE:
 
 void CPlugin::DrawPresetBordersAndCenter()
 {
-    LPDIRECT3DDEVICE9 lpDevice = GetDevice();
+    DX11Device* lpDevice = GetDevice();
     if (!lpDevice)
         return;
 
@@ -5410,9 +5413,9 @@ bool CPlugin::SetMilkdropRenderTarget(LPDIRECTDRAWSURFACE7 lpSurf, int w, int h,
 }
 */
 
-void CPlugin::DrawUserSprites(IDirect3DTexture9* currentFeedback, IDirect3DTexture9* outgoingFeedback)
+void CPlugin::DrawUserSprites(DX11Texture* currentFeedback, DX11Texture* outgoingFeedback)
 {
-    LPDIRECT3DDEVICE9 lpDevice = GetDevice();
+    DX11Device* lpDevice = GetDevice();
     if (!lpDevice)
         return;
 
@@ -5505,10 +5508,10 @@ void CPlugin::DrawUserSprites(IDirect3DTexture9* currentFeedback, IDirect3DTextu
             int k;
             const bool bKillSprite = (*m_texmgr.m_tex[iSlot].var_done != 0.0);
             const bool bBurnIn = (*m_texmgr.m_tex[iSlot].var_burn != 0.0);
-            BeatDropText::ComPtr<IDirect3DSurface9> backBuffer;
+            BeatDropText::ComPtr<DX11Surface> backBuffer;
             if (bBurnIn)
             {
-                BeatDropText::ComPtr<IDirect3DSurface9> target;
+                BeatDropText::ComPtr<DX11Surface> target;
                 if (FAILED(lpDevice->GetRenderTarget(0, &backBuffer.p)) ||
                     FAILED(currentFeedback->GetSurfaceLevel(0, &target.p)))
                     continue;
@@ -5532,7 +5535,7 @@ void CPlugin::DrawUserSprites(IDirect3DTexture9* currentFeedback, IDirect3DTextu
             /*
             int dest_w, dest_h;
             {
-                LPDIRECT3DSURFACE9 pRT;
+                DX11Surface* pRT;
                 lpDevice->GetRenderTarget( 0, &pRT );
 
                 D3DSURFACE_DESC desc;
@@ -5766,7 +5769,7 @@ void CPlugin::DrawUserSprites(IDirect3DTexture9* currentFeedback, IDirect3DTextu
 				if (bSpoutSprite)
 				{
 					unsigned int colorKeyRGB = 0;
-					IDirect3DPixelShader9* pColorKeyPS =
+					DX11PixelShader* pColorKeyPS =
 						m_texmgr.m_tex[iSlot].pMedia->GetColorKey(&colorKeyRGB) ? EnsureSpriteColorKeyPS() : nullptr;
 					if (pColorKeyPS)
 					{
@@ -5872,7 +5875,7 @@ void CPlugin::DrawUserSprites(IDirect3DTexture9* currentFeedback, IDirect3DTextu
                 // Reuse the evaluated sprite and draw its screen overlay once.
                 if (outgoingFeedback)
                 {
-                    BeatDropText::ComPtr<IDirect3DSurface9> target;
+                    BeatDropText::ComPtr<DX11Surface> target;
                     if (SUCCEEDED(outgoingFeedback->GetSurfaceLevel(0, &target.p)) &&
                         SUCCEEDED(lpDevice->SetRenderTarget(0, target.p)))
                         lpDevice->DrawPrimitiveUP(D3DPT_TRIANGLESTRIP, 2, v3, sizeof(SPRITEVERTEX));
@@ -5968,7 +5971,7 @@ void CPlugin::UvToMathSpace(float u, float v, float* rad, float* ang)
 
 void CPlugin::RestoreShaderParams()
 {
-    LPDIRECT3DDEVICE9 lpDevice = GetDevice();
+    DX11Device* lpDevice = GetDevice();
     for (int i=0; i<2; i++)
     {
         lpDevice->SetSamplerState(i, D3DSAMP_ADDRESSU, D3DTADDRESS_WRAP);//texaddr);
@@ -5988,9 +5991,9 @@ void CPlugin::RestoreShaderParams()
 
 }
 
-void CPlugin::ApplyShaderParams(CShaderParams* p, LPD3DXCONSTANTTABLE pCT, CState* pState, bool transition)
+void CPlugin::ApplyShaderParams(CShaderParams* p, DX11ConstantTable* pCT, CState* pState, bool transition)
 {
-    LPDIRECT3DDEVICE9 lpDevice = GetDevice();
+    DX11Device* lpDevice = GetDevice();
 
     //if (p->texbind_vs      >= 0) lpDevice->SetTexture( p->texbind_vs   , m_lpVS[0]   );
     //if (p->texbind_noise   >= 0) lpDevice->SetTexture( p->texbind_noise, m_pTexNoise );
@@ -6052,7 +6055,7 @@ void CPlugin::ApplyShaderParams(CShaderParams* p, LPD3DXCONSTANTTABLE pCT, CStat
     for (i=0; i<N; i++)
     {
         TexSizeParamInfo* q = &(p->texsize_params[i]);
-        pCT->SetVector( lpDevice, q->texsize_param, &D3DXVECTOR4((float)q->w,(float)q->h,1.0f/q->w,1.0f/q->h));
+        pCT->SetVector( lpDevice, q->texsize_param, &DX11Vector4((float)q->w,(float)q->h,1.0f/q->w,1.0f/q->h));
     }
 
     float time_since_preset_start = GetTime() - pState->GetPresetStartTime();
@@ -6087,47 +6090,47 @@ void CPlugin::ApplyShaderParams(CShaderParams* p, LPD3DXCONSTANTTABLE pCT, CStat
     if (p->rand_frame ) pCT->SetVector( lpDevice, p->rand_frame , transition ? &m_transitionRandFrame : &m_rand_frame );
     if (p->rand_preset) pCT->SetVector( lpDevice, p->rand_preset, transition ? &m_transitionRandStatic : &pState->m_rand_preset );
     D3DXHANDLE* h = p->const_handles;
-    if (h[0]) pCT->SetVector( lpDevice, h[0], &D3DXVECTOR4( aspect_x, aspect_y, 1.0f/aspect_x, 1.0f/aspect_y ));
-    if (h[1]) pCT->SetVector( lpDevice, h[1], &D3DXVECTOR4( aspect_x_sd, aspect_y_sd, 1.0f/aspect_x_sd, 1.0f/aspect_y_sd ));
-    if (h[2]) pCT->SetVector( lpDevice, h[2], &D3DXVECTOR4(GetTime(), GetFps(), (float)GetFrame(), progress));
-    if (h[3]) pCT->SetVector( lpDevice, h[3], &D3DXVECTOR4(mysound.imm_rel[0], mysound.imm_rel[1], mysound.imm_rel[2], 0.3333f*(mysound.imm_rel[0]+mysound.imm_rel[1]+mysound.imm_rel[2]) ));
-    if (h[4]) pCT->SetVector( lpDevice, h[4], &D3DXVECTOR4(mysound.avg_rel[0], mysound.avg_rel[1], mysound.avg_rel[2], 0.3333f*(mysound.avg_rel[0]+mysound.avg_rel[1]+mysound.avg_rel[2]) ));
-    if (h[5]) pCT->SetVector( lpDevice, h[5], &D3DXVECTOR4( blur_max[0]-blur_min[0], blur_min[0], blur_max[1]-blur_min[1], blur_min[1] ));
-    if (h[6]) pCT->SetVector( lpDevice, h[6], &D3DXVECTOR4( blur_max[2]-blur_min[2], blur_min[2], blur_min[0], blur_max[0] ));
-    if (h[7]) pCT->SetVector( lpDevice, h[7], &D3DXVECTOR4((float)m_nTexSizeX, (float)m_nTexSizeY, 1.0f/(float)m_nTexSizeX, 1.0f/(float)m_nTexSizeY ));
-    if (h[8]) pCT->SetVector( lpDevice, h[8], &D3DXVECTOR4( 0.5f+0.5f*cosf(time* 0.329f+1.2f),
+    if (h[0]) pCT->SetVector( lpDevice, h[0], &DX11Vector4( aspect_x, aspect_y, 1.0f/aspect_x, 1.0f/aspect_y ));
+    if (h[1]) pCT->SetVector( lpDevice, h[1], &DX11Vector4( aspect_x_sd, aspect_y_sd, 1.0f/aspect_x_sd, 1.0f/aspect_y_sd ));
+    if (h[2]) pCT->SetVector( lpDevice, h[2], &DX11Vector4(GetTime(), GetFps(), (float)GetFrame(), progress));
+    if (h[3]) pCT->SetVector( lpDevice, h[3], &DX11Vector4(mysound.imm_rel[0], mysound.imm_rel[1], mysound.imm_rel[2], 0.3333f*(mysound.imm_rel[0]+mysound.imm_rel[1]+mysound.imm_rel[2]) ));
+    if (h[4]) pCT->SetVector( lpDevice, h[4], &DX11Vector4(mysound.avg_rel[0], mysound.avg_rel[1], mysound.avg_rel[2], 0.3333f*(mysound.avg_rel[0]+mysound.avg_rel[1]+mysound.avg_rel[2]) ));
+    if (h[5]) pCT->SetVector( lpDevice, h[5], &DX11Vector4( blur_max[0]-blur_min[0], blur_min[0], blur_max[1]-blur_min[1], blur_min[1] ));
+    if (h[6]) pCT->SetVector( lpDevice, h[6], &DX11Vector4( blur_max[2]-blur_min[2], blur_min[2], blur_min[0], blur_max[0] ));
+    if (h[7]) pCT->SetVector( lpDevice, h[7], &DX11Vector4((float)m_nTexSizeX, (float)m_nTexSizeY, 1.0f/(float)m_nTexSizeX, 1.0f/(float)m_nTexSizeY ));
+    if (h[8]) pCT->SetVector( lpDevice, h[8], &DX11Vector4( 0.5f+0.5f*cosf(time* 0.329f+1.2f),
                                                               0.5f+0.5f*cosf(time* 1.293f+3.9f),
                                                               0.5f+0.5f*cosf(time* 5.070f+2.5f),
                                                               0.5f+0.5f*cosf(time*20.051f+5.4f)
         ));
-    if (h[9]) pCT->SetVector( lpDevice, h[9], &D3DXVECTOR4( 0.5f+0.5f*sinf(time* 0.329f+1.2f),
+    if (h[9]) pCT->SetVector( lpDevice, h[9], &DX11Vector4( 0.5f+0.5f*sinf(time* 0.329f+1.2f),
                                                               0.5f+0.5f*sinf(time* 1.293f+3.9f),
                                                               0.5f+0.5f*sinf(time* 5.070f+2.5f),
                                                               0.5f+0.5f*sinf(time*20.051f+5.4f)
         ));
-    if (h[10]) pCT->SetVector( lpDevice, h[10], &D3DXVECTOR4( 0.5f+0.5f*cosf(time*0.0050f+2.7f),
+    if (h[10]) pCT->SetVector( lpDevice, h[10], &DX11Vector4( 0.5f+0.5f*cosf(time*0.0050f+2.7f),
                                                                 0.5f+0.5f*cosf(time*0.0085f+5.3f),
                                                                 0.5f+0.5f*cosf(time*0.0133f+4.5f),
                                                                 0.5f+0.5f*cosf(time*0.0217f+3.8f)
         ));
-    if (h[11]) pCT->SetVector( lpDevice, h[11], &D3DXVECTOR4( 0.5f+0.5f*sinf(time*0.0050f+2.7f),
+    if (h[11]) pCT->SetVector( lpDevice, h[11], &DX11Vector4( 0.5f+0.5f*sinf(time*0.0050f+2.7f),
                                                                 0.5f+0.5f*sinf(time*0.0085f+5.3f),
                                                                 0.5f+0.5f*sinf(time*0.0133f+4.5f),
                                                                 0.5f+0.5f*sinf(time*0.0217f+3.8f)
         ));
-    if (h[12]) pCT->SetVector( lpDevice, h[12], &D3DXVECTOR4( mip_x, mip_y, mip_avg, 0 ));
-    if (h[13]) pCT->SetVector( lpDevice, h[13], &D3DXVECTOR4( blur_min[1], blur_max[1], blur_min[2], blur_max[2] ));
-	if (h[14]) pCT->SetVector( lpDevice, h[14], &D3DXVECTOR4( m_mouseX != -1 ? m_mouseX : -1, m_mouseY != -1 ? -m_mouseY + 1 : -1, m_mouseDown ? m_lastMouseX : -m_lastMouseX, m_mouseClicked > 0 ? m_lastMouseY : -m_lastMouseY ));
+    if (h[12]) pCT->SetVector( lpDevice, h[12], &DX11Vector4( mip_x, mip_y, mip_avg, 0 ));
+    if (h[13]) pCT->SetVector( lpDevice, h[13], &DX11Vector4( blur_min[1], blur_max[1], blur_min[2], blur_max[2] ));
+	if (h[14]) pCT->SetVector( lpDevice, h[14], &DX11Vector4( m_mouseX != -1 ? m_mouseX : -1, m_mouseY != -1 ? -m_mouseY + 1 : -1, m_mouseDown ? m_lastMouseX : -m_lastMouseX, m_mouseClicked > 0 ? m_lastMouseY : -m_lastMouseY ));
 	// System time variables are declared in plugin.h; loaded them from MyRenderFn()
-	if (h[15]) pCT->SetVector( lpDevice, h[15], &D3DXVECTOR4((float)m_hour, (float)m_minute, (float)m_second, m_totalSeconds) );
-	if (h[16]) pCT->SetVector( lpDevice, h[16], &D3DXVECTOR4((float)m_year, (float)m_month, (float)m_day, (float)m_weekday) );
+	if (h[15]) pCT->SetVector( lpDevice, h[15], &DX11Vector4((float)m_hour, (float)m_minute, (float)m_second, m_totalSeconds) );
+	if (h[16]) pCT->SetVector( lpDevice, h[16], &DX11Vector4((float)m_year, (float)m_month, (float)m_day, (float)m_weekday) );
 
     // write q vars
     int num_q_float4s = sizeof(p->q_const_handles)/sizeof(p->q_const_handles[0]);
     for (i=0; i<num_q_float4s; i++)
     {
         if (p->q_const_handles[i])
-            pCT->SetVector( lpDevice, p->q_const_handles[i], &D3DXVECTOR4(
+            pCT->SetVector( lpDevice, p->q_const_handles[i], &DX11Vector4(
                 (float)*pState->var_pf_q[i*4+0],
                 (float)*pState->var_pf_q[i*4+1],
                 (float)*pState->var_pf_q[i*4+2],
@@ -6139,16 +6142,16 @@ void CPlugin::ApplyShaderParams(CShaderParams* p, LPD3DXCONSTANTTABLE pCT, CStat
     {
         if (p->rot_mat[i])
         {
-            D3DXMATRIX mx,my,mz,mxlate,temp;
+            DX11Matrix mx,my,mz,mxlate,temp;
 
-            D3DXMatrixRotationX(&mx, pState->m_rot_base[i].x + pState->m_rot_speed[i].x*time);
-            D3DXMatrixRotationY(&my, pState->m_rot_base[i].y + pState->m_rot_speed[i].y*time);
-            D3DXMatrixRotationZ(&mz, pState->m_rot_base[i].z + pState->m_rot_speed[i].z*time);
-            D3DXMatrixTranslation(&mxlate, pState->m_xlate[i].x, pState->m_xlate[i].y, pState->m_xlate[i].z);
+            DX11MatrixRotationX(&mx, pState->m_rot_base[i].x + pState->m_rot_speed[i].x*time);
+            DX11MatrixRotationY(&my, pState->m_rot_base[i].y + pState->m_rot_speed[i].y*time);
+            DX11MatrixRotationZ(&mz, pState->m_rot_base[i].z + pState->m_rot_speed[i].z*time);
+            DX11MatrixTranslation(&mxlate, pState->m_xlate[i].x, pState->m_xlate[i].y, pState->m_xlate[i].z);
 
-            D3DXMatrixMultiply(&temp, &mx, &mxlate);
-            D3DXMatrixMultiply(&temp, &temp, &mz);
-            D3DXMatrixMultiply(&temp, &temp, &my);
+            DX11MatrixMultiply(&temp, &mx, &mxlate);
+            DX11MatrixMultiply(&temp, &temp, &mz);
+            DX11MatrixMultiply(&temp, &temp, &my);
 
             pCT->SetMatrix(lpDevice, p->rot_mat[i], &temp);
         }
@@ -6158,16 +6161,16 @@ void CPlugin::ApplyShaderParams(CShaderParams* p, LPD3DXCONSTANTTABLE pCT, CStat
     {
         if (p->rot_mat[i])
         {
-            D3DXMATRIX mx,my,mz,mxlate,temp;
+            DX11Matrix mx,my,mz,mxlate,temp;
 
-            D3DXMatrixRotationX(&mx, FRAND * 6.28f);
-            D3DXMatrixRotationY(&my, FRAND * 6.28f);
-            D3DXMatrixRotationZ(&mz, FRAND * 6.28f);
-            D3DXMatrixTranslation(&mxlate, FRAND, FRAND, FRAND);
+            DX11MatrixRotationX(&mx, FRAND * 6.28f);
+            DX11MatrixRotationY(&my, FRAND * 6.28f);
+            DX11MatrixRotationZ(&mz, FRAND * 6.28f);
+            DX11MatrixTranslation(&mxlate, FRAND, FRAND, FRAND);
 
-            D3DXMatrixMultiply(&temp, &mx, &mxlate);
-            D3DXMatrixMultiply(&temp, &temp, &mz);
-            D3DXMatrixMultiply(&temp, &temp, &my);
+            DX11MatrixMultiply(&temp, &mx, &mxlate);
+            DX11MatrixMultiply(&temp, &temp, &mz);
+            DX11MatrixMultiply(&temp, &temp, &my);
 
             pCT->SetMatrix(lpDevice, p->rot_mat[i], &temp);
         }
@@ -6178,7 +6181,7 @@ void CPlugin::ShowToUser_NoShaders()//int bRedraw, int nPassOverride)
 {
     // note: this one has to draw the whole screen!  (one big quad)
 
-    LPDIRECT3DDEVICE9 lpDevice = GetDevice();
+    DX11Device* lpDevice = GetDevice();
     if (!lpDevice)
         return;
 
@@ -6501,7 +6504,7 @@ void CPlugin::ShowToUser_NoShaders()//int bRedraw, int nPassOverride)
 
 void CPlugin::ShowToUser_Shaders(int nPass, bool bAlphaBlend, bool bFlipAlpha, bool bCullTiles, bool bFlipCulling)//int bRedraw, int nPassOverride, bool bFlipAlpha)
 {
-    LPDIRECT3DDEVICE9 lpDevice = GetDevice();
+    DX11Device* lpDevice = GetDevice();
     if (!lpDevice)
         return;
 
@@ -6695,11 +6698,11 @@ void CPlugin::ShowSongTitleAnim(int w, int h, float fProgress)
     if (!m_lpDDSTitle)  // this *can* be NULL, if not much video mem!
         return;
 
-    LPDIRECT3DDEVICE9 lpDevice = GetDevice();
+    DX11Device* lpDevice = GetDevice();
     if (!lpDevice)
         return;
 
-	IDirect3DStateBlock9* hdrTitleState = nullptr;
+	DX11StateBlock* hdrTitleState = nullptr;
     if (m_hdr.Active() && SUCCEEDED(lpDevice->CreateStateBlock(D3DSBT_ALL, &hdrTitleState)))
         if (FAILED(hdrTitleState->Capture())) SafeRelease(hdrTitleState);
 

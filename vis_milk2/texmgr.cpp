@@ -69,14 +69,14 @@ namespace
 		return false;
 	}
 
-	void UnbindTextureFromDevice(LPDIRECT3DDEVICE9EX device, LPDIRECT3DBASETEXTURE9 texture)
+	void UnbindTextureFromDevice(DX11Device* device, DX11BaseTexture* texture)
 	{
 		if (!device || !texture)
 			return;
 
 		for (DWORD stage = 0; stage < 16; stage++)
 		{
-			LPDIRECT3DBASETEXTURE9 bound = nullptr;
+			DX11BaseTexture* bound = nullptr;
 			if (SUCCEEDED(device->GetTexture(stage, &bound)) && bound)
 			{
 				if (bound == texture)
@@ -111,7 +111,7 @@ void texmgr::Finish()
 	// DO NOT RELEASE OR DELETE m_lpDD; CLIENT SHOULD DO THIS!
 }
 
-void texmgr::Init(LPDIRECT3DDEVICE9EX lpDD)
+void texmgr::Init(DX11Device* lpDD)
 {
 	m_lpDD = lpDD;
 
@@ -185,22 +185,8 @@ int texmgr::LoadTex(wchar_t *szFilename, int iSlot, char *szInitCode, char *szCo
 		else
 		{
 			D3DXIMAGE_INFO info;
-			HRESULT hr = D3DXCreateTextureFromFileExW(
-			  m_lpDD,
-			  szFilename,
-			  D3DX_DEFAULT,
-			  D3DX_DEFAULT,
-			  D3DX_DEFAULT, // create a mip chain
-			  0,
-			  D3DFMT_UNKNOWN,
-			  D3DPOOL_DEFAULT,
-			  D3DX_DEFAULT,
-			  D3DX_DEFAULT,
-			  0xFF000000 | ck,
-			  &info,
-			  NULL,
-			  &m_tex[iSlot].pSurface
-			);
+			// Loads at the image's own size with a full mip chain.
+			HRESULT hr = DX11CreateTextureFromFileW(m_lpDD, szFilename, 0xFF000000 | ck, &info, &m_tex[iSlot].pSurface);
 			
 			if (hr != D3D_OK)
 			{

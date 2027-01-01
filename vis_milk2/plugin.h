@@ -32,7 +32,7 @@ OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 // =========================================================
 // SPOUT
-#include "..\spoutDX9\SpoutDX9.h" // SpoutDX9 support class
+#include "..\spoutDX11\SpoutDX11.h" // SpoutDX9 support class
 #include <io.h> // for file existence check
 #include <atomic>
 // =========================================================
@@ -195,7 +195,7 @@ td_supertext;
 struct TexInfo
 {
     wchar_t        texname[256] = {};   // ~filename, but without path or extension!
-    LPDIRECT3DBASETEXTURE9 texptr = nullptr;
+    DX11BaseTexture* texptr = nullptr;
     MediaTexture*      pMedia = nullptr;
     int                w = 0,h = 0,d = 0;
     //D3DXHANDLE         texsize_param;
@@ -213,7 +213,7 @@ typedef struct
 
 typedef struct
 {
-    LPDIRECT3DBASETEXTURE9 texptr;
+    DX11BaseTexture* texptr;
     bool               bBilinear;
     bool               bWrap;
 } SamplerInfo;
@@ -253,9 +253,9 @@ public:
     tex_code      m_texcode[16];  // if ==TEX_VS, forget the pointer - texture bound @ that stage is the double-buffered VS.
 
     void Clear();
-    void CacheParams(LPD3DXCONSTANTTABLE pCT, bool bHardErrors, std::string* transitionError = nullptr);
-    void OnTextureEvict(LPDIRECT3DBASETEXTURE9 texptr);
-    void OnTextureReplace(LPDIRECT3DBASETEXTURE9 oldTexPtr, LPDIRECT3DBASETEXTURE9 newTexPtr);
+    void CacheParams(DX11ConstantTable* pCT, bool bHardErrors, std::string* transitionError = nullptr);
+    void OnTextureEvict(DX11BaseTexture* texptr);
+    void OnTextureReplace(DX11BaseTexture* oldTexPtr, DX11BaseTexture* newTexPtr);
     CShaderParams();
     ~CShaderParams();
 };
@@ -263,8 +263,8 @@ public:
 class VShaderInfo
 {
 public:
-    IDirect3DVertexShader9* ptr;
-    LPD3DXCONSTANTTABLE     CT;
+    DX11VertexShader* ptr;
+    DX11ConstantTable*     CT;
     CShaderParams           params;
     VShaderInfo()  { ptr=NULL; CT=NULL; params.Clear(); }
     ~VShaderInfo() { Clear(); }
@@ -274,8 +274,8 @@ public:
 class PShaderInfo
 {
 public:
-    IDirect3DPixelShader9*  ptr;
-    LPD3DXCONSTANTTABLE     CT;
+    DX11PixelShader*  ptr;
+    DX11ConstantTable*     CT;
     CShaderParams           params;
     PShaderInfo()  { ptr=NULL; CT=NULL; params.Clear(); }
     ~PShaderInfo() { Clear(); }
@@ -341,7 +341,7 @@ public:
 
 	// =========================================================
 	// SPOUT variables
-    spoutDX9 spoutsender;	// A spout DX9 sender object
+    spoutDX11 spoutsender;	// A spout DX9 sender object
 	char WinampSenderName[256]; // The sender name
 	bool bInitialized; // did it work ?
 	bool OpenSender(unsigned int width, unsigned int height);
@@ -393,9 +393,9 @@ public:
 	wchar_t	m_szSavedSongTitle[512]; // for saving song tile with Spout on or off
 	// =========================================================
 
-	IDirect3DPixelShader9* m_pSpriteColorKeyPS = nullptr;
+	DX11PixelShader* m_pSpriteColorKeyPS = nullptr;
 	bool m_bSpriteColorKeyPSFailed = false; // don't retry compiling every frame after a failure
-	IDirect3DPixelShader9* EnsureSpriteColorKeyPS();
+	DX11PixelShader* EnsureSpriteColorKeyPS();
 	void ReleaseSpriteColorKeyPS();
 	
 	/// CONFIG PANEL SETTINGS THAT WE'VE ADDED (TAB #2)
@@ -488,8 +488,8 @@ public:
         };
         struct TransitionProgram
         {
-            BeatDropText::ComPtr<IDirect3DPixelShader9> shader;
-            BeatDropText::ComPtr<ID3DXConstantTable> constants;
+            BeatDropText::ComPtr<DX11PixelShader> shader;
+            BeatDropText::ComPtr<DX11ConstantTable> constants;
             CShaderParams params;
             std::wstring filename;
         };
@@ -515,11 +515,11 @@ public:
         std::vector<std::shared_ptr<CustomTransition>> m_customTransitions;
         std::shared_ptr<CustomTransition> m_loadingTransition;
         std::shared_ptr<TransitionProgram> m_pendingTransition, m_activeTransition;
-        BeatDropText::ComPtr<IDirect3DTexture9> m_transitionOld, m_transitionNew;
-        BeatDropText::ComPtr<IDirect3DStateBlock9> m_transitionDrawState;
+        BeatDropText::ComPtr<DX11Texture> m_transitionOld, m_transitionNew;
+        BeatDropText::ComPtr<DX11StateBlock> m_transitionDrawState;
         bool m_transitionFeedbackReady = false;
         bool m_renderingTransitionOutgoing = false;
-        IDirect3DTexture9* m_transitionFeedback[2] = {};
+        DX11Texture* m_transitionFeedback[2] = {};
         std::vector<MYVERTEX> m_transitionWarpMesh;
         int m_transitionBlurUsed = 0;
         float m_transitionPresetStart = 0.0f, m_transitionPresetEnd = 0.0f;
@@ -528,7 +528,7 @@ public:
         float m_transitionStart = 0.0f, m_transitionDuration = 0.0f;
         float m_transitionElapsed = 0.0f, m_transitionDelta = 0.0f;
         int m_transitionLastFrame = -1, m_transitionFrame = 0;
-        D3DXVECTOR4 m_transitionRandStatic, m_transitionRandFrame;
+        DX11Vector4 m_transitionRandStatic, m_transitionRandFrame;
         std::mt19937_64 m_transitionRandom{GetTickCount()};
 
         void RefreshCustomTransitions(bool notify = true);
@@ -543,15 +543,15 @@ public:
         bool FinishPreparingCustomTransition();
         static TransitionBytecode CompileCustomTransition(std::string source, bool shaderModel3, std::string shaderInclude);
         void ReportCustomTransitionError(const std::wstring& filename, const std::string& diagnostic, bool notify = true);
-        void PrepareTransitionFeedback(IDirect3DDevice9* device);
+        void PrepareTransitionFeedback(DX11Device* device);
         void EndCustomTransition();
-        bool RenderOutgoingPreset(IDirect3DDevice9* device, int redraw, float delta);
-        bool RenderPresetScene(IDirect3DDevice9* device, int redraw, float delta, bool deferHighlights, bool& highlightsExpanded);
+        bool RenderOutgoingPreset(DX11Device* device, int redraw, float delta);
+        bool RenderPresetScene(DX11Device* device, int redraw, float delta, bool deferHighlights, bool& highlightsExpanded);
         void ScalePresetWaveform();
         void UpdateCustomTransition();
-        void RenderCustomTransition(IDirect3DDevice9* device, bool incomingDirect);
+        void RenderCustomTransition(DX11Device* device, bool incomingDirect);
         void ResetCustomTransitionDevice();
-        D3DXVECTOR4 NextTransitionRandom();
+        DX11Vector4 NextTransitionRandom();
         void RebaseCustomTransitionClock(float offset)
         {
             if (m_activeTransition)
@@ -594,13 +594,13 @@ public:
         int         m_nMaxBytes;
 
         HFONT       m_gdi_title_font_doublesize;
-        LPD3DXFONT  m_d3dx_title_font_doublesize;
+        DX11Font*  m_d3dx_title_font_doublesize;
 
         // PIXEL SHADERS
         DWORD                   m_dwShaderFlags;       // Shader compilation/linking flags
         //ID3DXFragmentLinker*    m_pFragmentLinker;     // Fragment linker interface
-        //LPD3DXBUFFER            m_pCompiledFragments;  // Buffer containing compiled fragments
-        LPD3DXBUFFER            m_pShaderCompileErrors;
+        //DX11Blob*            m_pCompiledFragments;  // Buffer containing compiled fragments
+        DX11Blob*            m_pShaderCompileErrors;
         VShaderSet              m_fallbackShaders_vs;  // *these are the only vertex shaders used for the whole app.*
         PShaderSet              m_fallbackShaders_ps;  // these are just used when the preset's pixel shaders fail to compile.
         PShaderSet              m_shaders;     // includes shader pointers and constant tables for warp & comp shaders, for cur. preset
@@ -610,13 +610,13 @@ public:
         bool                    m_bWarpShaderLock;
         bool                    m_bCompShaderLock;
         //bool LoadShaderFromFile( char* szFile, char* szFn, char* szProfile,
-        //                         LPD3DXCONSTANTTABLE* ppConstTable, void** ppShader );
+        //                         DX11ConstantTable** ppConstTable, void** ppShader );
         #define SHADER_WARP  0
         #define SHADER_COMP  1
         #define SHADER_BLUR  2
         #define SHADER_OTHER 3
         bool LoadShaderFromMemory( const char* szShaderText, char* szFn, char* szProfile,
-                                   LPD3DXCONSTANTTABLE* ppConstTable, void** ppShader, int shaderType, bool bHardErrors, bool bRecompileOnly);
+                                   DX11ConstantTable** ppConstTable, void** ppShader, int shaderType, bool bHardErrors, bool bRecompileOnly);
         bool RecompileVShader(const char* szShadersText, VShaderInfo *si, int shaderType, bool bHardErrors, bool bRecompileOnly);
         bool RecompilePShader(const char* szShadersText, PShaderInfo *si, int shaderType, bool bHardErrors, int PSVersion, bool bRecompileOnly);
         bool EvictSomeTexture();
@@ -625,11 +625,11 @@ public:
         TexInfoList     m_textures;
         bool m_bNeedRescanTexturesDir;
         // vertex declarations:
-        IDirect3DVertexDeclaration9* m_pSpriteVertDecl;
-        IDirect3DVertexDeclaration9* m_pWfVertDecl;
-        IDirect3DVertexDeclaration9* m_pMyVertDecl;
+        DX11VertexDeclaration* m_pSpriteVertDecl;
+        DX11VertexDeclaration* m_pWfVertDecl;
+        DX11VertexDeclaration* m_pMyVertDecl;
 
-        D3DXVECTOR4 m_rand_frame;  // 4 random floats (0..1); randomized once per frame; fed to pixel shaders.
+        DX11Vector4 m_rand_frame;  // 4 random floats (0..1); randomized once per frame; fed to pixel shaders.
 
         // RUNTIME SETTINGS THAT WE'VE ADDED
         float       m_prev_time;
@@ -791,10 +791,10 @@ public:
         float		m_fRandStart[4];
 
         // DIRECTX 9:
-        IDirect3DTexture9 *m_lpVS[2];
+        DX11Texture *m_lpVS[2];
         struct ShapeTextureCapture
         {
-            std::shared_ptr<IDirect3DTexture9> texture;
+            std::shared_ptr<DX11Texture> texture;
             float centerX = 0.5f;
             float centerY = 0.5f;
             bool used = false;
@@ -805,11 +805,11 @@ public:
         };
         std::array<ShapeTextureCapture, MAX_CUSTOM_SHAPES> m_shapeTextureCaptures;
         std::array<ShapeTextureCapture, MAX_CUSTOM_SHAPES> m_transitionShapes;
-        std::shared_ptr<IDirect3DTexture9> m_transitionCenteredShape;
-        std::shared_ptr<IDirect3DTexture9> m_centeredShapeCapture;
+        std::shared_ptr<DX11Texture> m_transitionCenteredShape;
+        std::shared_ptr<DX11Texture> m_centeredShapeCapture;
         bool m_shapeTextureMidpointPending = false;
-        IDirect3DTexture9* m_lpFFTTexture = nullptr;  // FFT Samplesx2 R32F FFT spectrum texture (row 0: smoothed, row 1: peak hold)
-        IDirect3DTexture9* m_lpWaveTexture = nullptr; // Waveform Samplesx2 R32F Waveform texture (row 0: left, row 1: right)
+        DX11Texture* m_lpFFTTexture = nullptr;  // FFT Samplesx2 R32F FFT spectrum texture (row 0: smoothed, row 1: peak hold)
+        DX11Texture* m_lpWaveTexture = nullptr; // Waveform Samplesx2 R32F Waveform texture (row 0: left, row 1: right)
         struct ShaderFftEnvelope
         {
             float smoothed[MY_FFT_SHADER_SAMPLES] = {};
@@ -817,19 +817,20 @@ public:
             int hold[MY_FFT_SHADER_SAMPLES] = {};
         };
         ShaderFftEnvelope m_shaderFft, m_transitionFft;
-        BeatDropText::ComPtr<IDirect3DTexture9> m_transitionFftTexture;
-        void UploadShaderFft(IDirect3DTexture9* texture, const ShaderFftEnvelope& envelope);
+        BeatDropText::ComPtr<DX11Texture> m_transitionFftTexture;
+        void UploadShaderFft(DX11Texture* texture, const ShaderFftEnvelope& envelope);
         #define NUM_BLUR_TEX 6
         #if (NUM_BLUR_TEX>0)
-	    IDirect3DTexture9 *m_lpBlur[NUM_BLUR_TEX]; // each is successively 1/2 size of prev.
-        IDirect3DTexture9* m_transitionBlur[NUM_BLUR_TEX] = {};
+	    DX11Texture *m_lpBlur[NUM_BLUR_TEX]; // each is successively 1/2 size of prev.
+        DX11Texture* m_transitionBlur[NUM_BLUR_TEX] = {};
         int               m_nBlurTexW[NUM_BLUR_TEX];
         int               m_nBlurTexH[NUM_BLUR_TEX];
         #endif
         int m_nHighestBlurTexUsedThisFrame;
-        IDirect3DTexture9 *m_lpDDSTitle;    // CAREFUL: MIGHT BE NULL (if not enough mem)!
+        DX11Texture *m_lpDDSTitle;    // CAREFUL: MIGHT BE NULL (if not enough mem)!
         int               m_nTitleTexSizeX, m_nTitleTexSizeY;
         UINT              m_adapterId;
+    int m_nRenderer = 11; // 11 = Direct3D 11, 9 = Direct3D 9 (beatdrop.ini nRenderer, or -dx9 / -dx11 on the command line)
         MYVERTEX          *m_verts;
         MYVERTEX          *m_verts_temp;
         td_vertinfo       *m_vertinfo;
@@ -861,7 +862,7 @@ public:
 
         td_supertext m_supertext;	// **contains info about current Song Title or Custom Message.**
 
-        IDirect3DTexture9 *m_tracer_tex;
+        DX11Texture *m_tracer_tex;
 
         int         m_nFramesSinceResize;
 
@@ -916,14 +917,14 @@ public:
         void        CaptureScreenshot();
         void        FinishHdrScreenshot(bool frameReady);
         bool        m_hdrScreenshotRequested = false;
-        bool        SaveScreenshot(IDirect3DSurface9* target, bool hdr);
+        bool        SaveScreenshot(DX11Surface* target, bool hdr);
 
 	    bool		RenderStringToTitleTexture();
-	    void		ShowSongTitleAnim(/*IDirect3DTexture9* lpRenderTarget,*/ int w, int h, float fProgress);
+	    void		ShowSongTitleAnim(/*DX11Texture* lpRenderTarget,*/ int w, int h, float fProgress);
 	    void		DrawWave(float *fL, float *fR);
         void        DrawCustomWaves(bool background, bool publishWaveValues);
         void        DrawCustomShapes(bool background);
-        void        UpdateShapeTextureCaptures(IDirect3DDevice9* device);
+        void        UpdateShapeTextureCaptures(DX11Device* device);
 	    void		DrawPresetBordersAndCenter();
         void        ComputeGridAlphaValues();
         //void        WarpedBlit();
@@ -935,7 +936,7 @@ public:
         void        BlurPasses();
         void        GetSafeBlurMinMax(CState* pState, float* blur_min, float* blur_max);
 	    void		RunPerFrameEquations(int code);
-        void DrawUserSprites(IDirect3DTexture9* currentFeedback, IDirect3DTexture9* outgoingFeedback);
+        void DrawUserSprites(DX11Texture* currentFeedback, DX11Texture* outgoingFeedback);
 	    void		MergeSortPresets(int left, int right);
 	    void		BuildMenus();
         void        SetMenusForPresetVersion(int WarpPSVersion, int CompPSVersion);
@@ -948,10 +949,10 @@ public:
         bool        LoadShaders(PShaderSet* sh, CState* pState, bool bTick, bool bCompileOnly);
         void        CompilePresetShadersToFile(wchar_t* sPresetFile);
         void        UvToMathSpace(float u, float v, float* rad, float* ang);
-        void        ApplyShaderParams(CShaderParams* p, LPD3DXCONSTANTTABLE pCT, CState* pState, bool transition = false);
+        void        ApplyShaderParams(CShaderParams* p, DX11ConstantTable* pCT, CState* pState, bool transition = false);
         void        RestoreShaderParams();
-        void        SaveShaderBytecodeToFile(ID3DXBuffer* pShaderByteCode, uint32_t checksum, char* prefix);
-        ID3DXBuffer*LoadShaderBytecodeFromFile(uint32_t checksum, char* prefix);
+        void        SaveShaderBytecodeToFile(DX11Blob* pShaderByteCode, uint32_t checksum, char* prefix);
+        DX11Blob*LoadShaderBytecodeFromFile(uint32_t checksum, char* prefix);
         uint32_t    crc32(const char* data, size_t length);
         bool        AddNoiseTex(const wchar_t* szTexName, int size, int zoom_factor);
         bool        AddNoiseVol(const wchar_t* szTexName, int size, int zoom_factor);

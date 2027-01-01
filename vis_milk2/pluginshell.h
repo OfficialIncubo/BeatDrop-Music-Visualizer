@@ -46,6 +46,7 @@ OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #define MAX_SONGS_PER_PAGE 40
 #define BEATDROP_TIMER_RIGHT_CLICK_MENU 1026
 #define BEATDROP_TIMER_TOUCH_MENU 1027
+#define BEATDROP_TIMER_MOVE_RENDER 1028 // keeps frames coming while the window is dragged or sized
 
 #define BEATDROP_HOTKEY_DESKTOP_MODE 0xBD01
 extern bool desktopModeHotkeyRegistered;
@@ -105,7 +106,7 @@ protected:
     int          GetWidth();             // returns width of plugin window interior, in pixels.  Note: in windowed mode, this is a fudged, larger, aligned value, and on final display, it gets cropped.
     int          GetHeight();            // returns height of plugin window interior, in pixels. Note: in windowed mode, this is a fudged, larger, aligned value, and on final display, it gets cropped.
     int          GetBitDepth();          // returns 8, 16, 24 (rare), or 32
-	LPDIRECT3DDEVICE9EX  GetDevice();    // returns a pointer to the DirectX 8 Device.  NOT persistent; can change!
+	DX11Device*  GetDevice();    // returns a pointer to the DirectX 8 Device.  NOT persistent; can change!
     D3DCAPS9*    GetCaps();              // returns a pointer to the D3DCAPS9 structer for the device.  NOT persistent; can change.
     D3DFORMAT    GetBackBufFormat();     // returns the pixelformat of the back buffer (probably D3DFMT_R8G8B8, D3DFMT_A8R8G8B8, D3DFMT_X8R8G8B8, D3DFMT_R5G6B5, D3DFMT_X1R5G5B5, D3DFMT_A1R5G5B5, D3DFMT_A4R4G4B4, D3DFMT_R3G3B2, D3DFMT_A8R3G3B2, D3DFMT_X4R4G4B4, or D3DFMT_UNKNOWN)
     D3DFORMAT    GetBackBufZFormat();    // returns the pixelformat of the back buffer's Z buffer (probably D3DFMT_D16_LOCKABLE, D3DFMT_D32, D3DFMT_D15S1, D3DFMT_D24S8, D3DFMT_D16, D3DFMT_D24X8, D3DFMT_D24X4S4, or D3DFMT_UNKNOWN)
@@ -115,7 +116,7 @@ protected:
     // FONTS & TEXT
     // ------------------------------------------------------------
 public:
-    LPD3DXFONT   GetFont(eFontIndex idx);       // returns a D3DX font handle for drawing text; see shell_defines.h for the definition of the 'eFontIndex' enum.
+    DX11Font*   GetFont(eFontIndex idx);       // returns a D3DX font handle for drawing text; see shell_defines.h for the definition of the 'eFontIndex' enum.
     int          GetFontHeight(eFontIndex idx); // returns the height of the font, in pixels; see shell_defines.h for the definition of the 'eFontIndex' enum.
     CTextManager m_text;
     wchar_t      m_szBaseDir[MAX_PATH];
@@ -186,9 +187,9 @@ private:
 	char         m_szConfigIniFileA[MAX_PATH];   // usually 'c:\\program files\\winamp\\plugins\\something.ini' - filename is determined from identifiers in 'defines.h'
 
     // FONTS
-	IDirect3DTexture9* m_lpDDSText;
-    LPD3DXFONT   m_d3dx_font[NUM_BASIC_FONTS + NUM_EXTRA_FONTS];
-    LPD3DXFONT   m_d3dx_desktop_font;
+	DX11Texture* m_lpDDSText;
+    DX11Font*   m_d3dx_font[NUM_BASIC_FONTS + NUM_EXTRA_FONTS];
+    DX11Font*   m_d3dx_desktop_font;
     HFONT        m_font[NUM_BASIC_FONTS + NUM_EXTRA_FONTS];
     HFONT        m_font_desktop;
 
@@ -249,7 +250,7 @@ public:
     int  PluginPreInitialize(HWND hWinampWnd, HINSTANCE hWinampInstance);
     
 	// SPOUT - DX9EX
-	int PluginInitialize(LPDIRECT3DDEVICE9EX device, D3DPRESENT_PARAMETERS* d3dpp, HWND hwnd, int iWidth, int iHeight);
+	int PluginInitialize(DX11Device* device, D3DPRESENT_PARAMETERS* d3dpp, HWND hwnd, int iWidth, int iHeight);
     
 	int  PluginRender(unsigned char *pWaveL, unsigned char *pWaveR);
     void PluginQuit();
@@ -278,7 +279,7 @@ private:
     void AlignWaves();
 	
 	// SPOUT - DX9EX
-	int  InitDirectX(LPDIRECT3DDEVICE9EX device, D3DPRESENT_PARAMETERS* d3dpp, HWND hwnd);
+	int  InitDirectX(DX11Device* device, D3DPRESENT_PARAMETERS* d3dpp, HWND hwnd);
     
     void CleanUpDirectX();
     int  InitGDIStuff();
@@ -289,14 +290,14 @@ private:
     void CleanUpNondx9Stuff();
     int  InitVJStuff(RECT* pClientRect=NULL);
     void CleanUpVJStuff();
-    int  AllocateFonts(IDirect3DDevice9 *pDevice);
+    int  AllocateFonts(DX11Device *pDevice);
     void CleanUpFonts();
     void AllocateTextSurface();
     void OnUserResizeWindow();
     void OnUserResizeTextWindow();
-    void PrepareFor2DDrawing_B(IDirect3DDevice9 *pDevice, int w, int h);
+    void PrepareFor2DDrawing_B(DX11Device *pDevice, int w, int h);
     void RenderBuiltInTextMsgs();
-    void RenderHelp(IDirect3DDevice9* device, RECT viewport);
+    void RenderHelp(DX11Device* device, RECT viewport);
 
     std::vector<BeatDropHelp::Section> m_helpSections;
     std::vector<BeatDropHelp::Page> m_helpPages;
@@ -307,7 +308,7 @@ private:
     SIZE m_helpTextureSize{};
     bool m_helpHeader = false;
     std::vector<std::wstring> m_helpFooter;
-    IDirect3DTexture9* m_helpTexture = nullptr;
+    DX11Texture* m_helpTexture = nullptr;
     int  GetCanvasMarginX();     // returns the # of pixels that exist on the canvas, on each side, that the user will never see.  Mainly here for windowed mode, where sometimes, up to 15 pixels get cropped at edges of the screen.
     int  GetCanvasMarginY();     // returns the # of pixels that exist on the canvas, on each side, that the user will never see.  Mainly here for windowed mode, where sometimes, up to 15 pixels get cropped at edges of the screen.
 public:
@@ -331,8 +332,7 @@ protected:
 	  int		m_nTextWndWidth;
 	  int		m_nTextWndHeight;
 	  bool		m_bTextWindowClassRegistered;
-      LPDIRECT3D9 m_vjd3d9;
-      LPDIRECT3DDEVICE9 m_vjd3d9_device;
+      DX11Device* m_vjd3d9_device;
 	  //HDC		m_memDC;		// memory device context
 	  //HBITMAP m_memBM, m_oldBM;
 	  //HBRUSH  m_hBlackBrush;
@@ -362,7 +362,7 @@ protected:
     void    SaveAdapter(int screenmode);
     void    SaveMaxFps(int screenmode);
     void    OnTabChanged(int nNewTab);
-	LPDIRECT3DDEVICE9 GetTextDevice() { return (m_vjd3d9_device) ? m_vjd3d9_device : m_lpDX->m_lpDevice; }
+	DX11Device* GetTextDevice() { return (m_vjd3d9_device) ? m_vjd3d9_device : m_lpDX->m_lpDevice; }
 
     // CHANGES:
     friend class CShaderParams;

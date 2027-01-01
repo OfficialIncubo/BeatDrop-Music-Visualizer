@@ -5,7 +5,7 @@
 #ifndef BEATDROP_MEDIA_TEXTURE_H
 #define BEATDROP_MEDIA_TEXTURE_H 1
 
-#include <d3d9.h>
+#include "dx11/dx11gfx.h"
 #include <atomic>
 #include <chrono>
 #include <condition_variable>
@@ -21,7 +21,7 @@ struct AVFormatContext;
 struct AVFrame;
 struct AVPacket;
 struct SwsContext;
-class spoutDX9;
+class spoutDX11;
 
 class MediaTexture
 {
@@ -38,14 +38,14 @@ public:
     static bool IsVideoFile(const wchar_t* path);
     static bool IsSupportedFile(const wchar_t* path);
     static bool IsSpoutPath(const wchar_t* path);
-    static MediaTexture* Create(LPDIRECT3DDEVICE9EX device, const wchar_t* path, unsigned int colorKey,
+    static MediaTexture* Create(DX11Device* device, const wchar_t* path, unsigned int colorKey,
         bool allowSpout, bool isVideoSprite = false, bool* outOfMemory = nullptr,
         std::wstring* error = nullptr);
 
     ~MediaTexture();
 
     bool Update(float now, bool* shouldKill, bool wantColorKeyThisFrame = false);
-    LPDIRECT3DTEXTURE9 GetTexture(bool applyColorKey = false) const
+    DX11Texture* GetTexture(bool applyColorKey = false) const
     {
         return applyColorKey && m_kind == KIND_VIDEO ? m_videoKeyedTexture : m_texture;
     }
@@ -75,14 +75,14 @@ private:
         double delaySeconds;
     };
 
-    explicit MediaTexture(LPDIRECT3DDEVICE9EX device);
+    explicit MediaTexture(DX11Device* device);
 
     bool InitGif(const wchar_t* path, unsigned int colorKey);
     bool InitVideo(const wchar_t* path, unsigned int colorKey, bool isVideoSprite, bool* outOfMemory);
     bool InitSpout(const wchar_t* path, unsigned int colorKey);
 
     bool CreateDynamicTexture(int width, int height, bool* outOfMemory = nullptr);
-    bool UploadPixels(LPDIRECT3DTEXTURE9 texture, const unsigned char* pixels, unsigned int colorKey, bool applyColorKey);
+    bool UploadPixels(DX11Texture* texture, const unsigned char* pixels, unsigned int colorKey, bool applyColorKey);
     bool UploadVideoPixels(const unsigned char* pixels, bool applyColorKey);
     struct VideoFrame;
     bool DecodeNextVideoFrame(VideoFrame& frame);
@@ -95,8 +95,8 @@ private:
     void ReleaseVideoReservation();
     void ReleaseSpout(bool waitForSpout);
 
-    LPDIRECT3DDEVICE9EX m_device;
-    LPDIRECT3DTEXTURE9 m_texture;
+    DX11Device* m_device;
+    DX11Texture* m_texture;
     Kind m_kind;
     int m_width;
     int m_height;
@@ -139,7 +139,7 @@ private:
     std::deque<VideoFrame> m_videoQueue;
     std::vector<unsigned char> m_videoFreeBuffer;
     std::vector<unsigned char> m_videoDisplayedPixels;
-    LPDIRECT3DTEXTURE9 m_videoKeyedTexture = nullptr;
+    DX11Texture* m_videoKeyedTexture = nullptr;
     bool m_videoRawTextureCurrent = false;
     bool m_videoKeyedTextureCurrent = false;
     std::chrono::steady_clock::time_point m_videoPlaybackStartClock;
@@ -154,7 +154,7 @@ private:
     double m_videoFrameSeconds;
     unsigned int m_videoColorKey;
 
-    spoutDX9* m_spoutReceiver;
+    spoutDX11* m_spoutReceiver;
     bool m_spoutWasConnected;
     std::string m_spoutSenderName;
     unsigned int m_spoutColorKey;

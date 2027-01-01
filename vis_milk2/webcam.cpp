@@ -457,7 +457,7 @@ struct BeatDropWebcam::Capture
 BeatDropWebcam::BeatDropWebcam() = default;
 BeatDropWebcam::~BeatDropWebcam() { Stop(); }
 
-bool BeatDropWebcam::StartCapture(IDirect3DDevice9* device, bool selectionOnly, bool notify)
+bool BeatDropWebcam::StartCapture(DX11Device* device, bool selectionOnly, bool notify)
 {
     if (m_capture) Stop();
     try
@@ -494,7 +494,7 @@ bool BeatDropWebcam::StartCapture(IDirect3DDevice9* device, bool selectionOnly, 
     }
 }
 
-const wchar_t* BeatDropWebcam::Cycle(IDirect3DDevice9* device)
+const wchar_t* BeatDropWebcam::Cycle(DX11Device* device)
 {
     if (m_mode == Top)
     {
@@ -573,7 +573,7 @@ const wchar_t* BeatDropWebcam::SelectCamera(const std::wstring& id, bool notify)
     return L"";
 }
 
-const wchar_t* BeatDropWebcam::SetMode(Mode mode, IDirect3DDevice9* device)
+const wchar_t* BeatDropWebcam::SetMode(Mode mode, DX11Device* device)
 {
     if (mode == Off) { Stop(); return L"Webcam disabled"; }
     if (m_mode == Off && !StartCapture(device)) return L"Unable to start webcam capture.";
@@ -615,7 +615,7 @@ void BeatDropWebcam::ReleaseDeviceResources()
     std::vector<unsigned char>().swap(m_pixels);
 }
 
-void BeatDropWebcam::Update(IDirect3DDevice9* device, std::wstring& error, std::wstring* notice)
+void BeatDropWebcam::Update(DX11Device* device, std::wstring& error, std::wstring* notice)
 {
     error.clear();
     if (notice) notice->clear();
@@ -692,13 +692,13 @@ void BeatDropWebcam::Update(IDirect3DDevice9* device, std::wstring& error, std::
     }
 }
 
-void BeatDropWebcam::Draw(IDirect3DDevice9* device, int width, int height, bool behind, float opacity)
+void BeatDropWebcam::Draw(DX11Device* device, int width, int height, bool behind, float opacity)
 {
     opacity = ClampWebcamOpacity(opacity, behind ? DefaultDeepOpacity : DefaultTopOpacity);
     DrawTexture(device, m_texture, width, height, behind, true, opacity);
 }
 
-void BeatDropWebcam::DrawBurn(IDirect3DDevice9* device, int width, int height, float opacity, double elapsedSeconds)
+void BeatDropWebcam::DrawBurn(DX11Device* device, int width, int height, float opacity, double elapsedSeconds)
 {
     opacity = ClampWebcamOpacity(opacity, DefaultBurnOpacity);
     if (opacity <= 0.0f) return;
@@ -722,7 +722,7 @@ void BeatDropWebcam::ReleaseDeepResources()
     m_deepInput = m_deepOutput = m_deepBaseline = nullptr;
 }
 
-bool BeatDropWebcam::PrepareDeepInput(IDirect3DDevice9* device, IDirect3DTexture9* reference, float opacity)
+bool BeatDropWebcam::PrepareDeepInput(DX11Device* device, DX11Texture* reference, float opacity)
 {
     opacity = ClampWebcamOpacity(opacity, DefaultDeepOpacity);
     if (opacity <= 0.0f) return false;
@@ -735,7 +735,7 @@ bool BeatDropWebcam::PrepareDeepInput(IDirect3DDevice9* device, IDirect3DTexture
         ReleaseDeepResources();
     if (!m_deepInput)
     {
-        ComPtr<IDirect3DTexture9> input, output, baseline;
+        ComPtr<DX11Texture> input, output, baseline;
         if (FAILED(device->CreateTexture(desc.Width, desc.Height, 1, D3DUSAGE_RENDERTARGET,
                 desc.Format, D3DPOOL_DEFAULT, input.GetAddressOf(), nullptr)) ||
             FAILED(device->CreateTexture(desc.Width, desc.Height, 1, D3DUSAGE_RENDERTARGET,
@@ -747,8 +747,8 @@ bool BeatDropWebcam::PrepareDeepInput(IDirect3DDevice9* device, IDirect3DTexture
         m_deepOutput = output.Detach();
         m_deepBaseline = baseline.Detach();
     }
-    ComPtr<IDirect3DStateBlock9> state;
-    ComPtr<IDirect3DSurface9> saved, input;
+    ComPtr<DX11StateBlock> state;
+    ComPtr<DX11Surface> saved, input;
     if (FAILED(device->CreateStateBlock(D3DSBT_ALL, state.GetAddressOf())) ||
         FAILED(state->Capture()) || FAILED(device->GetRenderTarget(0, saved.GetAddressOf())) ||
         FAILED(m_deepInput->GetSurfaceLevel(0, input.GetAddressOf())))
@@ -766,7 +766,7 @@ bool BeatDropWebcam::PrepareDeepInput(IDirect3DDevice9* device, IDirect3DTexture
     return SUCCEEDED(hr);
 }
 
-void BeatDropWebcam::BlendDeepScene(IDirect3DDevice9* device, IDirect3DTexture9* scene)
+void BeatDropWebcam::BlendDeepScene(DX11Device* device, DX11Texture* scene)
 {
     D3DSURFACE_DESC desc;
     if (!m_deepOutput || FAILED(m_deepOutput->GetLevelDesc(0, &desc))) return;
@@ -776,13 +776,13 @@ void BeatDropWebcam::BlendDeepScene(IDirect3DDevice9* device, IDirect3DTexture9*
     DrawTexture(device, scene, desc.Width, desc.Height, true, false);
 }
 
-bool BeatDropWebcam::DrawTexture(IDirect3DDevice9* device, IDirect3DTexture9* texture,
+bool BeatDropWebcam::DrawTexture(DX11Device* device, DX11Texture* texture,
     int width, int height, bool behind, bool crop, float opacity, bool subtract)
 {
     if (!device || !texture || width <= 0 || height <= 0) return false;
     D3DSURFACE_DESC desc;
     if (FAILED(texture->GetLevelDesc(0, &desc)) || !desc.Height) return false;
-    ComPtr<IDirect3DStateBlock9> state;
+    ComPtr<DX11StateBlock> state;
     if (FAILED(device->CreateStateBlock(D3DSBT_ALL, state.GetAddressOf())) ||
         FAILED(state->Capture())) return false;
 

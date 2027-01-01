@@ -33,8 +33,7 @@ OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #ifdef _DEBUG
     #define D3D_DEBUG_INFO  // declare this before including d3d9.h
 #endif
-#include <d3d9.h>
-#include <d3dx9.h>
+#include "dx11/dx11gfx.h"
 #include "md_defines.h"
 #include "AutoWide.h"
 
@@ -43,7 +42,7 @@ OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 typedef struct
 {
     wchar_t* msg;       // points to some character in g_szMsgPool[2][].
-    LPD3DXFONT pfont;   // note: iff this string is really a dark box, pfont will be NULL!
+    DX11Font* pfont;   // note: iff this string is really a dark box, pfont will be NULL!
     RECT rect;
     DWORD flags;
     DWORD color;
@@ -60,16 +59,16 @@ public:
     ~CTextManager();
 
     // note: if you can't create lpTextSurface full-size, don't create it at all!
-    void Init(LPDIRECT3DDEVICE9 lpDevice, IDirect3DTexture9* lpTextSurface, int bAdditive); // note: ok if lpTextSurface==NULL; in that case, text will be drawn directly to screen (but not til end anyway).
+    void Init(DX11Device* lpDevice, DX11Texture* lpTextSurface, int bAdditive); // note: ok if lpTextSurface==NULL; in that case, text will be drawn directly to screen (but not til end anyway).
     void Finish();
 
     // note: pFont must persist until DrawNow() is called!
-    int  DrawText(LPD3DXFONT pFont, char* szText, RECT* pRect, DWORD flags, DWORD color, bool bBlackBox, DWORD boxColor=0xFF000000); // actually queues the text!
-    int  DrawText(LPD3DXFONT pFont, char* szText, int len, RECT* pRect, DWORD flags, DWORD color, bool bBox, DWORD boxColor=0xFF000000) {
+    int  DrawText(DX11Font* pFont, char* szText, RECT* pRect, DWORD flags, DWORD color, bool bBlackBox, DWORD boxColor=0xFF000000); // actually queues the text!
+    int  DrawText(DX11Font* pFont, char* szText, int len, RECT* pRect, DWORD flags, DWORD color, bool bBox, DWORD boxColor=0xFF000000) {
         return DrawTextW(pFont, AutoWide(szText), pRect, flags, color, bBox, boxColor);
     };
-    int  DrawTextW(LPD3DXFONT pFont, wchar_t* szText, RECT* pRect, DWORD flags, DWORD color, bool bBlackBox, DWORD boxColor=0xFF000000); // actually queues the text!
-    int  DrawTextW(LPD3DXFONT pFont, wchar_t* szText, int len, RECT* pRect, DWORD flags, DWORD color, bool bBox, DWORD boxColor=0xFF000000) {
+    int  DrawTextW(DX11Font* pFont, wchar_t* szText, RECT* pRect, DWORD flags, DWORD color, bool bBlackBox, DWORD boxColor=0xFF000000); // actually queues the text!
+    int  DrawTextW(DX11Font* pFont, wchar_t* szText, int len, RECT* pRect, DWORD flags, DWORD color, bool bBox, DWORD boxColor=0xFF000000) {
         return DrawTextW(pFont, szText, pRect, flags, color, bBox, boxColor);
     };
     void DrawBox(LPRECT pRect, DWORD boxColor);
@@ -78,8 +77,8 @@ public:
     void ClearAll(); // automatically called @ end of DrawNow()
 
 protected:
-    LPDIRECT3DDEVICE9    m_lpDevice;
-    IDirect3DTexture9*   m_lpTextSurface;
+    DX11Device*    m_lpDevice;
+    DX11Texture*   m_lpTextSurface;
     int                  m_blit_additively;
 
     int       m_nMsg[2];
