@@ -6,6 +6,9 @@
   const assets = 'assets/featured/';
   const items = [
     { type: 'channel', title: 'DJ XcitMosphere', image: 'dj-xcitmosphere.jpg', url: 'https://youtube.com/@dj_xcitmosphere' },
+    { type: 'channel', title: 'UltraLiver', image: 'ultraliver.jpg', url: 'https://www.youtube.com/@ultraliversound' },
+    { type: 'channel', title: 'Wunjo', image: 'wunjo.jpg', url: 'https://www.youtube.com/@wunjo7318' },
+    { type: 'video', title: 'Goa Gil - Mahashivaratri', author: "SHIMMY AUS'M WOHNZIMMER", id: 'KfekLfRV-NM', playlist: 'PLTrKjfc6N46Q', image: 'KfekLfRV-NM.jpg' },
     { type: 'video', title: 'Tiësto Energy 2000 Tracklist Recreated | Classic Trance Mix', author: '90s & 00s Trance', id: 'bdf_aLEMfQk', image: 'bdf_aLEMfQk.jpg' },
     { type: 'video', title: 'Rage Against the Machine // 24-Minute Beatdrop Visualizer', author: 'Sonophage', id: 'rZSN1L0LHqQ', image: 'rZSN1L0LHqQ.jpg' },
     { type: 'reddit', title: 'BeatDrop by', id: '1y6qz6k', image: 'reddit-1.jpg' },
@@ -13,7 +16,7 @@
     { type: 'reddit', title: 'BeatDrop 10,000 presets', id: '1yxsn9c', image: 'reddit-3.jpg' }
   ];
   items.forEach(item => {
-    if (item.type === 'video') item.url = 'https://www.youtube.com/watch?v=' + item.id;
+    if (item.type === 'video') item.url = item.playlist ? 'https://www.youtube.com/playlist?list=' + item.playlist : 'https://www.youtube.com/watch?v=' + item.id;
     if (item.type === 'reddit') item.url = 'https://www.reddit.com/comments/' + item.id + '/';
   });
   let filter = 'all', index = 0, paused = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -44,11 +47,11 @@
       row.className = 'featured-profile';
       const img = document.createElement('img');
       img.src = assets + item.image;
-      img.alt = 'DJ XcitMosphere channel avatar';
+      img.alt = item.title + ' channel avatar';
       img.width = 96;
       img.height = 96;
       const p = document.createElement('p');
-      p.textContent = 'DJ mixes featuring BeatDrop music visuals.';
+      p.textContent = item.title === 'UltraLiver' ? 'Featured community visualizer channel.' : item.title === 'Wunjo' ? 'Community creator and longtime visualizer enthusiast.' : 'DJ mixes featuring BeatDrop music visuals.';
       row.append(img, p);
       card.append(row);
     } else {
@@ -74,7 +77,7 @@
           frame.referrerPolicy = 'strict-origin-when-cross-origin';
           frame.allow = 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share';
           frame.allowFullscreen = true;
-          frame.src = item.type === 'reddit' ? 'https://embed.reddit.com/r/Fractalish/comments/' + item.id + '/' : 'https://www.youtube.com/embed/' + item.id + '?autoplay=1';
+          frame.src = item.type === 'reddit' ? 'https://embed.reddit.com/r/Fractalish/comments/' + item.id + '/' : item.playlist ? 'https://www.youtube.com/embed/videoseries?list=' + item.playlist + '&autoplay=1' : 'https://www.youtube.com/embed/' + item.id + '?autoplay=1';
           preview.replaceWith(frame);
         });
       } else {
@@ -92,7 +95,7 @@
     link.href = item.url;
     link.target = '_blank';
     link.rel = 'noopener noreferrer';
-    link.textContent = item.type === 'channel' ? 'Visit YouTube channel ↗' : item.type === 'reddit' ? 'View original Reddit post ↗' : 'Watch on YouTube ↗';
+    link.textContent = item.type === 'channel' ? 'Visit YouTube channel ↗' : item.type === 'reddit' ? 'View original Reddit post ↗' : item.playlist ? 'Open YouTube playlist ↗' : 'Watch on YouTube ↗';
     card.append(link);
     stage.append(card);
     document.querySelector('#featured-count').textContent = (index + 1) + ' / ' + list.length;
