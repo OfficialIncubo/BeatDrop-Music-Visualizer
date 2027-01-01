@@ -1088,6 +1088,171 @@ static bool UseNineAtan2(std::string& source)
     return changed;
 }
 
+// sin, cos and tan as the Direct3D 9 compiler builds them. It first wraps the angle
+// into -pi..pi: y = frac(x * (1 / 2pi) + 0.5) * 2pi - pi. Of one number it then takes
+// the real sine and cosine. Of a vector it works out a polynomial in y * y instead
+// (the cosine series to the tenth power; the sine through a quarter turn), which is
+// up to 0.0001 off. A preset that moves its picture by such a value, frame after
+// frame, drifts away from the Direct3D 9 picture without this. A number the angle is
+// multiplied or divided by goes into the 1 / 2pi, as that compiler does it, so the
+// helpers take that factor as their second argument.
+static const char kNineTrig[] =
+    "float bd_sin(float bd_x,float bd_k){return sin(frac(bd_x*bd_k+0.5)*6.28318548-3.14159274);} "
+    "float bd_cos(float bd_x,float bd_k){return cos(frac(bd_x*bd_k+0.5)*6.28318548-3.14159274);} "
+    "float bd_tan(float bd_x,float bd_k){float bd_y=frac(bd_x*bd_k+0.5)*6.28318548-3.14159274;return sin(bd_y)*clamp(1/cos(bd_y),-3.4e38,3.4e38);} "
+#define BD_NINE_TRIG(T) \
+    #T " bd_pl(" #T " bd_q){return ((((-2.52398507e-007*bd_q+2.47609005e-005)*bd_q-0.00138883968)*bd_q+0.0416666418)*bd_q-0.5)*bd_q+1;} " \
+    #T " bd_sin(" #T " bd_x,float bd_k){" #T " bd_y=frac(bd_x*bd_k+0.25)*6.28318548-3.14159274;return bd_pl(bd_y*bd_y);} " \
+    #T " bd_cos(" #T " bd_x,float bd_k){" #T " bd_y=frac(bd_x*bd_k+0.5)*6.28318548-3.14159274;return bd_pl(bd_y*bd_y);} " \
+    #T " bd_tan(" #T " bd_x,float bd_k){return bd_sin(bd_x,bd_k)*clamp(1/bd_cos(bd_x,bd_k),-3.4e38,3.4e38);} "
+    BD_NINE_TRIG(float2) BD_NINE_TRIG(float3) BD_NINE_TRIG(float4);
+#undef BD_NINE_TRIG
+
+// Reads a number written out at "at" (digits, a point, an exponent, a final f) and
+// returns where it ends, or "at" when there is none.
+static size_t NumberEnd(const std::string& text, size_t at, size_t end)
+{
+    size_t i = at;
+    bool digits = false;
+    while (i < end && isdigit(static_cast<unsigned char>(text[i]))) { i++; digits = true; }
+    if (i < end && text[i] == '.') { i++; while (i < end && isdigit(static_cast<unsigned char>(text[i]))) { i++; digits = true; } }
+    if (!digits) return at;
+    if (i < end && (text[i] == 'e' || text[i] == 'E'))
+    {
+        size_t e = i + 1;
+        if (e < end && (text[e] == '-' || text[e] == '+')) e++;
+        if (e < end && isdigit(static_cast<unsigned char>(text[e]))) { while (e < end && isdigit(static_cast<unsigned char>(text[e]))) e++; i = e; }
+    }
+    if (i < end && (text[i] == 'f' || text[i] == 'F')) i++;
+    if (i < end && IsWord(text[i])) return at; // part of a name or of another kind of number
+    return i;
+}
+
+// Turns each call of sin(), cos() and tan() into one of the helpers above:
+// "sin(a)" becomes "bd_sin(a, 0.159154937)" and "sin(1.33 * a)" becomes
+// "bd_sin(a, 0.211676061)". A call of numbers only is left to the compiler.
+static bool UseNineTrig(std::string& source)
+{
+    static const char* const names[] = { "sin", "cos", "tan" };
+    auto blank = [](char c) { return c == ' ' || c == '\t' || c == '\r' || c == '\n'; };
+    std::string plain = WithoutComments(source);
+    std::vector<size_t> calls; // where each call's name starts
+    for (const char* name : names)
+    {
+        for (size_t at = 0; (at = plain.find(name, at)) != std::string::npos; at += 3)
+        {
+            if (at > 0 && (IsWord(plain[at - 1]) || plain[at - 1] == '.')) continue;
+            size_t open = at + 3;
+            while (open < plain.size() && (plain[open] == ' ' || plain[open] == '\t')) open++;
+            if (open >= plain.size() || plain[open] != '(') continue;
+            // "float sin(" would be a function of the preset's own: leave it alone.
+            size_t before = at;
+            while (before > 0 && blank(plain[before - 1])) before--;
+            size_t start = before;
+            while (start > 0 && IsWord(plain[start - 1])) start--;
+            const std::string previous = plain.substr(start, before - start);
+            if (previous.compare(0, 5, "float") == 0 || previous.compare(0, 4, "half") == 0 || previous.compare(0, 3, "int") == 0 ||
+                previous.compare(0, 6, "double") == 0 || previous == "define") continue;
+            calls.push_back(at);
+        }
+    }
+    if (calls.empty()) return false;
+    // From the last to the first: a call inside another one's argument is done before it.
+    std::sort(calls.begin(), calls.end());
+    bool changed = false;
+    for (size_t n = calls.size(); n-- > 0;)
+    {
+        const size_t at = calls[n];
+        const size_t open = plain.find('(', at);
+        size_t close = std::string::npos;
+        bool simple = true; // a product of factors, with nothing added, compared or chosen
+        struct Factor { size_t from, to; bool divides; };
+        std::vector<Factor> factors;
+        size_t from = open + 1;
+        bool divides = false;
+        int depth = 0;
+        for (size_t i = open; i < plain.size(); i++)
+        {
+            const char c = plain[i];
+            if (c == '(' || c == '[') depth++;
+            else if (c == ')' || c == ']') { if (--depth == 0) { close = i; break; } }
+            else if (c == ';' || c == '{' || c == '}') break;
+            else if (depth == 1)
+            {
+                if (c == '*' || c == '/') { factors.push_back({ from, i, divides }); from = i + 1; divides = c == '/'; }
+                else if (c == ',' ) { close = std::string::npos; break; } // not the sin of one value
+                else if (c == '+' || c == '-')
+                {
+                    // A sign in front of a factor, or inside a number such as 1e-5, is not a sum.
+                    size_t back = i;
+                    while (back > from && blank(plain[back - 1])) back--;
+                    const bool leading = back == from;
+                    const bool exponent = i > from + 1 && (plain[i - 1] == 'e' || plain[i - 1] == 'E') &&
+                        (isdigit(static_cast<unsigned char>(plain[i - 2])) || plain[i - 2] == '.');
+                    if (!leading && !exponent) simple = false;
+                }
+                else if (c == '?' || c == ':' || c == '<' || c == '>' || c == '=' || c == '&' || c == '|' || c == '%' || c == '!' || c == '^') simple = false;
+            }
+        }
+        if (close == std::string::npos) continue;
+        factors.push_back({ from, close, divides });
+
+        double factor = 1;
+        std::string rest; // the argument without the numbers that went into the factor
+        bool numbersOnly = false;
+        if (simple)
+        {
+            bool folded = false, other = false;
+            for (const Factor& f : factors)
+            {
+                size_t a = f.from, b = f.to;
+                while (a < b && blank(plain[a])) a++;
+                while (b > a && blank(plain[b - 1])) b--;
+                bool negative = false;
+                size_t digits = a;
+                if (digits < b && (plain[digits] == '-' || plain[digits] == '+')) { negative = plain[digits] == '-'; digits++; while (digits < b && blank(plain[digits])) digits++; }
+                const size_t numberEnd = NumberEnd(plain, digits, b);
+                if (numberEnd == b && numberEnd > digits)
+                {
+                    const double value = atof(plain.substr(digits, numberEnd - digits).c_str());
+                    if (f.divides && value == 0) { simple = false; break; }
+                    factor = f.divides ? factor / value : factor * value;
+                    if (negative) factor = -factor;
+                    folded = true;
+                    continue;
+                }
+                if (a == b || f.divides) { simple = false; break; } // "a / b": left as it is written
+                if (negative) { factor = -factor; folded = true; a = digits; }
+                if (!rest.empty()) rest += "*";
+                rest += plain.substr(a, b - a);
+                other = true;
+            }
+            if (simple && !other) numbersOnly = true;
+            if (!simple || !folded) { factor = 1; rest.clear(); }
+        }
+        if (numbersOnly) continue;
+        // The compiler divides by 2pi as a float holds it, and rounds the result to a float.
+        static const double kTwoPi = 6.2831854820251465;
+        char number[48];
+        sprintf_s(number, "%.9g", static_cast<double>(static_cast<float>(factor / kTwoPi)));
+        if (rest.empty())
+            source.insert(close, std::string(",") + number);
+        else
+        {
+            // Line ends of the old argument are kept, so the line numbers stay.
+            for (char& ch : rest) if (ch == '\r' || ch == '\n') ch = ' ';
+            std::string ends;
+            for (size_t i = open + 1; i < close; i++) if (source[i] == '\n') ends += "\r\n";
+            source.replace(open + 1, close - open - 1, rest + "," + number + ends);
+        }
+        source.insert(at, "bd_");
+        plain = WithoutComments(source);
+        changed = true;
+    }
+    if (changed) InsertHelpers(source, kNineTrig);
+    return changed;
+}
+
 static bool UseNineMath(std::string& source)
 {
     // Before the divisions: those put a float1 divisor inside a call, where it would not be found.
@@ -1181,7 +1346,9 @@ static bool UseNineMath(std::string& source)
         changed = true;
     }
     if (arcs) InsertHelpers(source, kNineArc);
-    return changed || divided || truncated || rooted || turned;
+    // Last, so that no other step looks inside the helpers it puts in.
+    const bool waved = UseNineTrig(source);
+    return changed || divided || truncated || rooted || turned || waved;
 }
 
 // Puts helper functions in front of the shader without adding a line, so the line

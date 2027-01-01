@@ -34,7 +34,7 @@ int DX11GetRenderer() { return g_renderer; }
 // The number goes up whenever the source fixes in dx11shader.cpp change what a shader
 // compiles to, so that older cached results are not picked up again.
 // The legacy Direct3D 9 path keeps the original program's extension: its cached shaders are the same.
-const char* DX11ShaderCacheExtension() { return DX9LegacyActive() ? "shader" : g_renderer == DX11_RENDERER_D3D9 ? "dx9shader3" : "dx11shader11"; }
+const char* DX11ShaderCacheExtension() { return DX9LegacyActive() ? "shader" : g_renderer == DX11_RENDERER_D3D9 ? "dx9shader3" : "dx11shader12"; }
 
 namespace
 {
