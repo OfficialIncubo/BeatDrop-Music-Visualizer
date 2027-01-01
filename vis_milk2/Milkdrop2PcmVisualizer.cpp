@@ -1058,6 +1058,39 @@ std::wstring PresetArgumentPath(const wchar_t* argument)
     return IsAbsolutePresetPath(path) ? path : std::wstring{};
 }
 
+// The renderer menu: BeatDrop closes and starts again, so that the Direct3D device
+// is made anew on the renderer chosen. The preset on screen is opened again.
+std::wstring BeatDropExecutablePath();
+bool g_restartAfterExit = false;
+std::wstring g_restartPreset;
+void RequestRestartAfterExit()
+{
+    g_restartPreset = g_plugin.m_szCurrentPresetFile;
+    g_restartAfterExit = true;
+}
+void RestartBeatDropNow()
+{
+    const std::wstring executable = BeatDropExecutablePath();
+    if (executable.empty())
+        return;
+    // No -dx9 or -dx11 here: the choice just saved in beatdrop.ini decides.
+    std::wstring command = L"\"" + executable + L"\"";
+    // A preset argument is handed to a BeatDrop that is already running, so it is
+    // only passed when this was the only one.
+    if (!g_restartPreset.empty() && g_restartPreset.find(L'"') == std::wstring::npos &&
+        GetFileAttributesW(g_restartPreset.c_str()) != INVALID_FILE_ATTRIBUTES &&
+        !FindWindowExW(nullptr, nullptr, L"Direct3DWindowClass", nullptr))
+        command += L" \"" + g_restartPreset + L"\"";
+    STARTUPINFOW startup{};
+    startup.cb = sizeof(startup);
+    PROCESS_INFORMATION process{};
+    if (CreateProcessW(executable.c_str(), &command[0], nullptr, nullptr, FALSE, 0, nullptr, nullptr, &startup, &process))
+    {
+        CloseHandle(process.hThread);
+        CloseHandle(process.hProcess);
+    }
+}
+
 std::wstring BeatDropExecutablePath()
 {
     std::wstring path(maxPresetPath, L'\0');
@@ -1161,6 +1194,9 @@ LSTATUS WriteAssociationValue(const wchar_t* subkey, const wchar_t* name, const 
     return written;
 }
 }
+
+// Called from the renderer menu (pluginshell.cpp).
+void BeatDropRestartAfterExit() { RequestRestartAfterExit(); }
 
 LSTATUS SetMilkFileRegistration(bool enable, MilkRegistrationChange& change)
 {
@@ -2715,6 +2751,8 @@ int StartThreads(HINSTANCE instance) {
         StartCrashReporter();
         const int result = g_plugin.CheckForDirectX9c() ? StartThreads(hInstance) : 0;
         StopCrashReporter();
+        if (g_restartAfterExit)
+            RestartBeatDropNow();
         return result;
     }
 #endif

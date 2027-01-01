@@ -194,6 +194,7 @@ static HWND trayIconOwnerHwnd = NULL;
 void UpdateTrayIconForHiddenWindow();
 void UpdateTrayIconForShownWindow();
 void UpdateTrayIconForDesktopMode();
+void BeatDropRestartAfterExit(); // Milkdrop2PcmVisualizer.cpp
 
 static void HandleCtrlW(HWND hwnd)
 {
@@ -319,6 +320,8 @@ enum TrayMenuCommand
     TRAY_MENU_DESKTOP_SELECT = 2845,
     TRAY_MENU_REGISTER_MILK = 2846,
     TRAY_MENU_REMOVE_MILK_REGISTRATION = 2847,
+    TRAY_MENU_RENDERER_DX9 = 2848,
+    TRAY_MENU_RENDERER_DX11 = 2849,
     TRAY_MENU_WEBCAM_DEVICE_BASE = 10000
 };
 
@@ -681,6 +684,17 @@ static void ShowTrayContextMenu(const ContextMenuRequest& request)
     AppendMenuW(menu, MF_STRING | (request.hdrActive ? MF_CHECKED : MF_UNCHECKED),
         TRAY_MENU_HDR, L"HDR output");
     AppendMenuW(menu, MF_STRING, TRAY_MENU_HDR_CALIBRATION, L"HDR calibration...");
+    // The renderer in use is ticked. Choosing the other one saves it as the default
+    // and restarts BeatDrop on it at once.
+    if (HMENU rendererMenu = CreatePopupMenu())
+    {
+        const bool nine = DX11UsingDirect3D9();
+        AppendMenuW(rendererMenu, MF_STRING | (nine ? MF_CHECKED : MF_UNCHECKED), TRAY_MENU_RENDERER_DX9, L"DirectX 9");
+        AppendMenuW(rendererMenu, MF_STRING | (nine ? MF_UNCHECKED : MF_CHECKED), TRAY_MENU_RENDERER_DX11, L"DirectX 11");
+        CheckMenuRadioItem(rendererMenu, TRAY_MENU_RENDERER_DX9, TRAY_MENU_RENDERER_DX11,
+            nine ? TRAY_MENU_RENDERER_DX9 : TRAY_MENU_RENDERER_DX11, MF_BYCOMMAND);
+        AppendMenuW(menu, MF_POPUP, reinterpret_cast<UINT_PTR>(rendererMenu), L"DirectX renderer");
+    }
 	AppendMenuW(menu, MF_STRING | (g_plugin.bSpoutOut ? MF_CHECKED : MF_UNCHECKED),
 		TRAY_MENU_SPOUT, L"Spout output");
     AppendMenuW(menu, MF_STRING | (request.discordPresenceEnabled ? MF_CHECKED : MF_UNCHECKED),
@@ -1050,6 +1064,19 @@ static void ExecuteTrayMenuCommand(HWND hwnd, UINT command, LPARAM value)
     if (command == TRAY_MENU_HDR)
     {
         g_plugin.ToggleHdr(false);
+        return;
+    }
+    if (command == TRAY_MENU_RENDERER_DX9 || command == TRAY_MENU_RENDERER_DX11)
+    {
+        // Saved as the default on the way out (nRenderer in beatdrop.ini).
+        const int wanted = command == TRAY_MENU_RENDERER_DX9 ? 9 : 11;
+        g_plugin.m_nRenderer = wanted;
+        if (wanted != (DX11UsingDirect3D9() ? 9 : 11))
+        {
+            // The device cannot change its kind while it runs: close, and start again on the other one.
+            BeatDropRestartAfterExit();
+            PostMessage(hwnd, WM_CLOSE, 0, 0);
+        }
         return;
     }
 
