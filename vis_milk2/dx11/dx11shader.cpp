@@ -644,18 +644,31 @@ static bool UseNineDivision(std::string& source)
         // One or more names, separated by commas outside any bracket.
         int depth = 0;
         bool expectName = true;
+        bool afterName = false; // nothing but blanks since a name
         for (; at < plain.size(); at++)
         {
             const char c = plain[at];
             if (blank(c)) continue;
+            // "int f(int a, int b)": the bracket after a name opens a parameter list. Stop
+            // here, so that the scan goes through the list and finds its whole numbers.
+            if (afterName && depth == 0 && c == '(') break;
+            afterName = false;
             if (expectName && depth == 0)
             {
                 if (!(isalpha(static_cast<unsigned char>(c)) || c == '_')) break;
                 size_t nameEnd = at;
                 while (nameEnd < plain.size() && word(plain[nameEnd])) nameEnd++;
-                wholeNumbers.push_back(plain.substr(at, nameEnd - at));
+                const std::string name = plain.substr(at, nameEnd - at);
                 at = nameEnd - 1;
+                // A parameter list names the type again: "int a, int b", "int a, inout int b".
+                if (name == "int" || name == "uint" || name == "int2" || name == "int3" || name == "int4" ||
+                    name == "in" || name == "out" || name == "inout" || name == "const") continue;
+                // "int a, float b": what follows is not a whole number.
+                if (name.compare(0, 5, "float") == 0 || name.compare(0, 4, "half") == 0 || name.compare(0, 4, "bool") == 0 ||
+                    name.compare(0, 6, "double") == 0 || name.compare(0, 7, "sampler") == 0) break;
+                wholeNumbers.push_back(name);
                 expectName = false;
+                afterName = true;
             }
             else if (c == '(' || c == '[') depth++;
             else if (c == ')' || c == ']') { if (--depth < 0) break; }
@@ -1020,12 +1033,57 @@ static bool UseNineRootReciprocal(std::string& source)
     return true;
 }
 
+// atan2(0, 0) is 0 in Direct3D 9 shader code and not-a-number in Direct3D 11, where it
+// blackens a ray-marched picture that starts at the camera. Each call "atan2(y, x)"
+// becomes "atan2(y, (x)+((abs(x)+abs(y))==0?1e-30:0))": a tiny x, only at that point,
+// gives the 0. Written into the call so that it suits numbers and vectors alike.
+static bool UseNineAtan2(std::string& source)
+{
+    bool changed = false;
+    std::string plain = WithoutComments(source);
+    for (size_t from = plain.size();;)
+    {
+        const size_t at = from ? plain.rfind("atan2", from - 1) : std::string::npos;
+        if (at == std::string::npos) break;
+        from = at;
+        if (at > 0 && (IsWord(plain[at - 1]) || plain[at - 1] == '.')) continue;
+        size_t open = at + 5;
+        while (open < plain.size() && (plain[open] == ' ' || plain[open] == '\t')) open++;
+        if (open >= plain.size() || plain[open] != '(') continue;
+        // "float atan2(" would be a function of the preset's own: leave it alone.
+        size_t before = at;
+        while (before > 0 && (plain[before - 1] == ' ' || plain[before - 1] == '\t' || plain[before - 1] == '\r' || plain[before - 1] == '\n')) before--;
+        if (before > 0 && IsWord(plain[before - 1])) continue;
+        size_t comma = std::string::npos, close = std::string::npos;
+        int depth = 0;
+        for (size_t i = open; i < plain.size(); i++)
+        {
+            const char c = plain[i];
+            if (c == '(' || c == '[') depth++;
+            else if (c == ')' || c == ']') { if (--depth == 0) { close = i; break; } }
+            else if (c == ',' && depth == 1) { if (comma != std::string::npos) break; comma = i; }
+            else if (c == ';' || c == '{' || c == '}') break;
+        }
+        if (comma == std::string::npos || close == std::string::npos) continue;
+        // The copies are taken without comments and line ends, so the line numbers stay.
+        std::string y = plain.substr(open + 1, comma - open - 1), x = plain.substr(comma + 1, close - comma - 1);
+        for (char& ch : y) if (ch == '\r' || ch == '\n') ch = ' ';
+        for (char& ch : x) if (ch == '\r' || ch == '\n') ch = ' ';
+        source.insert(close, ")+((abs(" + x + ")+abs(" + y + "))==0?1e-30:0)");
+        source.insert(comma + 1, "(");
+        plain = WithoutComments(source);
+        changed = true;
+    }
+    return changed;
+}
+
 static bool UseNineMath(std::string& source)
 {
     // Before the divisions: those put a float1 divisor inside a call, where it would not be found.
     const bool truncated = UseNineFloat1(source);
     const bool divided = UseNineDivision(source);
     const bool rooted = UseNineRootReciprocal(source);
+    const bool turned = UseNineAtan2(source);
     static const char* const names[] = { "sqrt", "log", "log2", "log10", "pow", "asin", "acos" };
     auto word = [](char c) { return isalnum(static_cast<unsigned char>(c)) || c == '_'; };
     std::string plain = WithoutComments(source);
@@ -1071,6 +1129,33 @@ static bool UseNineMath(std::string& source)
             else if (c == ';' || c == '{' || c == '}') break;
         }
         if (end == std::string::npos) continue;
+        if (power)
+        {
+            // pow(x, 3): with a whole number written out as the exponent, the compiler multiplies
+            // (the Direct3D 9 one too), and that keeps the sign of x. Only a general power is
+            // worked out from the size of x alone.
+            size_t from = end + 1, to = from;
+            for (int inner = 0; to < plain.size(); to++)
+            {
+                const char c = plain[to];
+                if (c == '(' || c == '[') inner++;
+                else if (c == ')' || c == ']') { if (inner-- == 0) break; }
+                else if (c == ';' || c == '{' || c == '}') { to = plain.size(); break; }
+            }
+            if (to < plain.size())
+            {
+                while (from < to && (plain[from] == ' ' || plain[from] == '\t' || plain[from] == '\r' || plain[from] == '\n')) from++;
+                while (to > from && (plain[to - 1] == ' ' || plain[to - 1] == '\t' || plain[to - 1] == '\r' || plain[to - 1] == '\n')) to--;
+                size_t digit = from;
+                if (digit < to && (plain[digit] == '-' || plain[digit] == '+')) digit++;
+                const size_t firstDigit = digit;
+                while (digit < to && isdigit(static_cast<unsigned char>(plain[digit]))) digit++;
+                bool whole = digit > firstDigit;
+                if (whole && digit < to && plain[digit] == '.') { digit++; while (digit < to && plain[digit] == '0') digit++; }
+                if (whole && digit < to && (plain[digit] == 'f' || plain[digit] == 'F')) digit++;
+                if (whole && digit == to) continue;
+            }
+        }
         const bool arc = nameEnd != std::string::npos && (plain[nameEnd] == 'n' || plain[nameEnd] == 's');
         const char* const head = arc ? "clamp(" : "abs(";
         const char* const tail = arc ? ",-1,1)" : ")";
@@ -1078,7 +1163,7 @@ static bool UseNineMath(std::string& source)
         source.insert(open + 1, head); plain.insert(open + 1, head);
         changed = true;
     }
-    return changed || divided || truncated || rooted;
+    return changed || divided || truncated || rooted || turned;
 }
 
 // Puts helper functions in front of the shader without adding a line, so the line
