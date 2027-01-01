@@ -457,6 +457,10 @@ enum { D3DXIFF_PNG = 3 };
 // Legacy Direct3D 9 path only: the caller chooses the compiler itself, so a
 // compile that fails without the legacy flag is not tried again with it.
 #define DX11SHADER_NO_LEGACY_RETRY (1u << 29)
+// Legacy Direct3D 9 path only: compile this one shader with d3dcompiler_47.dll
+// for the Direct3D 9 device, as the Direct3D 11 path's compiler does, because
+// the D3DX compiler failed on it. The next shader goes to D3DX again.
+#define DX11SHADER_FAILOVER (1u << 28)
 // True when the Direct3D 9 renderer is chosen and the D3DX helpers are loaded:
 // shaders then go through D3DX exactly as in the original program.
 bool DX9LegacyActive();

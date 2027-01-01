@@ -1196,8 +1196,8 @@ HRESULT DX11CompileShader(LPCSTR text, UINT length, const D3DXMACRO* defines, vo
     if (errors) *errors = nullptr;
     if (table) *table = nullptr;
     if (!text || !function || !profile || !code) return D3DERR_INVALIDCALL;
-    if (DX9LegacyActive()) return CompileLegacy(text, length, defines, include, function, profile, flags, code, errors, table);
-    flags &= ~(D3DXSHADER_USE_LEGACY_D3DX9_31_DLL | DX11SHADER_BACKGROUND | DX11SHADER_NO_LEGACY_RETRY);
+    if (DX9LegacyActive() && !(flags & DX11SHADER_FAILOVER)) return CompileLegacy(text, length, defines, include, function, profile, flags, code, errors, table);
+    flags &= ~(D3DXSHADER_USE_LEGACY_D3DX9_31_DLL | DX11SHADER_BACKGROUND | DX11SHADER_NO_LEGACY_RETRY | DX11SHADER_FAILOVER);
     if (!DX11CompilerPresent()) return D3DERR_NOTAVAILABLE;
     const bool vertex = profile[0] == 'v' || profile[0] == 'V';
     // Presets are written in Direct3D 9 HLSL; this mode keeps tex2D, old

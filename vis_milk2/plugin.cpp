@@ -5287,6 +5287,7 @@ bool CPlugin::LoadShaderFromMemory( const char* szOrigShaderText, char* szFn, ch
         flags &= ~D3DXSHADER_USE_LEGACY_D3DX9_31_DLL;
 
     bool retried = false;
+    bool failedOver = false;
     bool crashed = false;
     std::string diagnostics;
     std::string finalDiagnostics;
@@ -5297,6 +5298,8 @@ bool CPlugin::LoadShaderFromMemory( const char* szOrigShaderText, char* szFn, ch
             sprintf_s(header, "%s %s shader (%s, HRESULT 0x%08lX)\r\n%s\r\n",
                 profile, szWhichShader, (flags & D3DXSHADER_USE_LEGACY_D3DX9_31_DLL) ?
                 "legacy compiler" : "newer compiler", (unsigned long)hr, reason);
+        if (legacy && failedOver)
+            strcat_s(header, "d3dcompiler_47.dll was tried after the Direct3D 9 compiler and failed as well.\r\n");
         else
             sprintf_s(header, "%s %s shader (compiled as %s, HRESULT 0x%08lX)\r\n%s\r\n",
                 profile, szWhichShader, DX11ShaderTarget(profile[0] == 'v'), (unsigned long)hr, reason);
@@ -5461,6 +5464,34 @@ bool CPlugin::LoadShaderFromMemory( const char* szOrigShaderText, char* szFn, ch
         flags &= ~D3DXSHADER_USE_LEGACY_D3DX9_31_DLL;
         hr = compile();
     }
+    // Legacy Direct3D 9 path: a shader the D3DX compiler cannot do, or that makes it
+    // crash, goes to d3dcompiler_47.dll, the Direct3D 11 path's compiler, for the same
+    // Direct3D 9 shader model. Only this shader: nothing is remembered, so the next one
+    // starts with the D3DX compiler again.
+    if (FAILED(hr) && legacy && !model4)
+    {
+        const std::string legacyErrors = finalDiagnostics;
+        const char* const legacyProfile = profile;
+        const DWORD legacyFlags = flags;
+        const bool legacyCrashed = crashed;
+        failedOver = true;
+        flags |= DX11SHADER_FAILOVER;
+        profile = szProfile;
+        hr = compile();
+        if (FAILED(hr) && !crashed && !strcmp(profile, "ps_2_a"))
+        {
+            profile = "ps_2_b";
+            hr = compile();
+        }
+        if (FAILED(hr))
+        {
+            // Report what the Direct3D 9 compiler said: that is the one the preset is meant for.
+            finalDiagnostics = legacyErrors;
+            profile = legacyProfile;
+            flags = legacyFlags;
+            crashed = legacyCrashed;
+        }
+    }
     if (FAILED(hr))
         return reportFailure(hr, crashed ? "The shader compiler crashed. Shader skipped." : "Shader compilation failed.");
 
@@ -5477,7 +5508,12 @@ bool CPlugin::LoadShaderFromMemory( const char* szOrigShaderText, char* szFn, ch
     }
     if (cacheable)
         SaveShaderBytecodeToFile(pShaderByteCode, checksum, szProfile);
-    if (retried && !bCompileOnly)
+    if (failedOver && !bCompileOnly)
+    {
+        wchar_t note[] = L"Legacy shader compiler failed. d3dcompiler_47 compiled this shader.";
+        AddErrorNotif(note);
+    }
+    else if (retried && !bCompileOnly)
     {
         wchar_t note[] = L"Legacy shader compiler crashed. The newer compiler succeeded.";
         AddErrorNotif(note);
