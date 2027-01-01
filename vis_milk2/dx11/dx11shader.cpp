@@ -594,10 +594,21 @@ static const char kGuardedPow[] =
 // Direct3D 11 gives not-a-number instead, which the feedback then spreads until
 // the picture is black. Presets rely on the old rule, so for Direct3D 11 the
 // argument is wrapped: sqrt(a) becomes sqrt(abs(a)), pow(a, b) becomes
-// pow(abs(a), b). The arcsine and arccosine there are built on that square root
-// and stay finite outside -1..1; here their argument is kept inside that range.
+// pow(abs(a), b). The arcsine and arccosine there are built on that square root:
+// acos(x) is a polynomial in |x| times sqrt(|1 - |x||), which stays finite outside
+// -1..1 and goes on along that curve. Presets feed them brighter values than 1 and
+// show the result, so asin and acos go to helpers with the same formula.
 // No line is added or removed.
 static void InsertHelpers(std::string& source, const char* helpers);
+static const char kNineArc[] =
+    "float bd_acos(float bd_x){float bd_t=abs(bd_x);float bd_r=(((-0.0187293*bd_t+0.0742610)*bd_t-0.2121144)*bd_t+1.5707288)*sqrt(abs(1-bd_t));return bd_x<0?3.14159265-bd_r:bd_r;} "
+    "float bd_asin(float bd_x){return 1.5707963-bd_acos(bd_x);} "
+    "float2 bd_acos(float2 bd_x){float2 bd_t=abs(bd_x);float2 bd_r=(((-0.0187293*bd_t+0.0742610)*bd_t-0.2121144)*bd_t+1.5707288)*sqrt(abs(1-bd_t));return bd_x<0?3.14159265-bd_r:bd_r;} "
+    "float2 bd_asin(float2 bd_x){return 1.5707963-bd_acos(bd_x);} "
+    "float3 bd_acos(float3 bd_x){float3 bd_t=abs(bd_x);float3 bd_r=(((-0.0187293*bd_t+0.0742610)*bd_t-0.2121144)*bd_t+1.5707288)*sqrt(abs(1-bd_t));return bd_x<0?3.14159265-bd_r:bd_r;} "
+    "float3 bd_asin(float3 bd_x){return 1.5707963-bd_acos(bd_x);} "
+    "float4 bd_acos(float4 bd_x){float4 bd_t=abs(bd_x);float4 bd_r=(((-0.0187293*bd_t+0.0742610)*bd_t-0.2121144)*bd_t+1.5707288)*sqrt(abs(1-bd_t));return bd_x<0?3.14159265-bd_r:bd_r;} "
+    "float4 bd_asin(float4 bd_x){return 1.5707963-bd_acos(bd_x);} ";
 
 // A reciprocal as Direct3D 9 shader code computes it: 1/0 is the largest number
 // rather than infinity, so a later "times zero" gives 0 and not not-a-number.
@@ -1110,7 +1121,7 @@ static bool UseNineMath(std::string& source)
     }
     // From the last to the first, so that what is inserted never moves a call still to come.
     std::sort(calls.begin(), calls.end());
-    bool changed = false;
+    bool changed = false, arcs = false;
     for (size_t n = calls.size(); n-- > 0;)
     {
         const size_t open = calls[n];
@@ -1157,12 +1168,19 @@ static bool UseNineMath(std::string& source)
             }
         }
         const bool arc = nameEnd != std::string::npos && (plain[nameEnd] == 'n' || plain[nameEnd] == 's');
-        const char* const head = arc ? "clamp(" : "abs(";
-        const char* const tail = arc ? ",-1,1)" : ")";
-        source.insert(end, tail); plain.insert(end, tail);
-        source.insert(open + 1, head); plain.insert(open + 1, head);
+        if (arc)
+        {
+            // "asin(" becomes "bd_asin(": the name is the four letters that end at nameEnd.
+            source.insert(nameEnd - 3, "bd_"); plain.insert(nameEnd - 3, "bd_");
+            arcs = true;
+            changed = true;
+            continue;
+        }
+        source.insert(end, ")"); plain.insert(end, ")");
+        source.insert(open + 1, "abs("); plain.insert(open + 1, "abs(");
         changed = true;
     }
+    if (arcs) InsertHelpers(source, kNineArc);
     return changed || divided || truncated || rooted || turned;
 }
 
