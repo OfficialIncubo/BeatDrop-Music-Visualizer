@@ -52,6 +52,7 @@
   <link rel="stylesheet" href="styles.css">
   <script src="site-widgets.js" defer></script>
   <script src="script.js" defer></script>
+  <script src="featured.js" defer></script>
 </head>
 <body>
   <svg class="svg-defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -67,7 +68,7 @@
       <a class="brand" href="#top" aria-label="BeatDrop Music Visualizer home"><img class="brand-icon" src="assets/beatdrop-icon.png" width="48" height="48" alt=""><span class="brand-wordmark-clip" aria-hidden="true"><img class="brand-wordmark-text" src="assets/beatdrop-wordmark-text.png" width="2505" height="286" alt=""></span></a>
       <button class="menu-toggle" aria-expanded="false" aria-controls="site-nav" type="button"><span>Menu</span><span class="menu-bars" aria-hidden="true"></span></button>
       <nav id="site-nav" class="site-nav" aria-label="Main navigation">
-        <a href="#gallery">Gallery</a><a href="#usage">Usage</a><a href="#features">Features</a><a href="#getting-started">Get started</a><a href="#public-use">Preset permissions</a><a href="#contact">Get in touch</a>
+        <a href="#gallery">Gallery</a><a href="#usage">Usage</a><a href="#features">Features</a><a href="#featured">Spotlight</a><a href="#getting-started">Get started</a><a href="#public-use">Preset permissions</a><a href="#contact">Get in touch</a>
         <a class="source-link" href="https://github.com/OfficialIncubo/BeatDrop-Music-Visualizer">GitHub <span aria-hidden="true">↗</span></a>
         <a href="#support">Support</a><a class="button button-small button-dark" href="#download">Download <svg class="icon" aria-hidden="true"><use href="#icon-download"/></svg></a>
       </nav>
@@ -377,6 +378,38 @@
         <article><span class="note-number">01</span><h3>Load and edit MilkDrop presets</h3><p>Load .milk presets with drag and drop. Edit up to 16 custom shapes and waves, with new waveforms, code and shader variables to experiment with.</p></article>
         <article><span class="note-number">02</span><h3>Shader precaching and caching</h3><p>Precache shaders or let them cache as you go. Cached shaders reduce compilation waits when you revisit a preset.</p></article>
         <article><span class="note-number">03</span><h3>Audio from your PC</h3><p>Capture system sound or switch to a microphone. BeatDrop follows default audio-device changes and supports high sample rates.</p></article>
+      </div>
+    </section>
+    <section class="featured-section container" id="featured" aria-labelledby="featured-title">
+      <div class="section-heading">
+        <div><p class="eyebrow">From the community</p><h2 id="featured-title">Community Spotlight</h2></div>
+        <p>Discover DJ mixes and visual experiments made with BeatDrop. Explore the original videos and community posts below.</p>
+      </div>
+      <div class="featured-carousel" aria-label="Featured community content" aria-roledescription="carousel">
+        <div class="featured-filters" aria-label="Filter featured content">
+          <button type="button" data-feature-filter="all" aria-pressed="true">All</button>
+          <button type="button" data-feature-filter="video" aria-pressed="false">YouTube</button>
+          <button type="button" data-feature-filter="reddit" aria-pressed="false">Reddit</button>
+        </div>
+        <div id="featured-stage" class="featured-stage"></div>
+        <div class="featured-controls">
+          <button type="button" id="featured-prev" class="video-arrow" aria-label="Previous featured item">←</button>
+          <span id="featured-count"></span>
+          <button type="button" id="featured-next" class="video-arrow" aria-label="Next featured item">→</button>
+          <button type="button" id="featured-pause" class="community-button">Pause slideshow</button>
+        </div>
+        <p id="featured-status" class="sr-only" aria-live="polite"></p>
+        <noscript><p>Visit <a href="https://youtube.com/@dj_xcitmosphere">DJ XcitMosphere</a> or open the featured links below.</p></noscript>
+        <details class="featured-archive"><summary>All featured links</summary>
+          <ul>
+            <li><a href="https://youtube.com/@dj_xcitmosphere">DJ XcitMosphere</a></li>
+            <li><a href="https://www.youtube.com/watch?v=bdf_aLEMfQk">YouTube video 1</a></li>
+            <li><a href="https://www.youtube.com/watch?v=rZSN1L0LHqQ">YouTube video 2</a></li>
+            <li><a href="https://www.reddit.com/r/Fractalish/s/CEDvznoQPd">Fractalish post 1</a></li>
+            <li><a href="https://www.reddit.com/r/Fractalish/s/FbbhDA8pAY">Fractalish post 2</a></li>
+            <li><a href="https://www.reddit.com/r/Fractalish/s/WeN2P8imRc">Fractalish post 3</a></li>
+          </ul>
+        </details>
       </div>
     </section>
     <section class="download-section" id="download" aria-labelledby="download-title">
